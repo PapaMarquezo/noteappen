@@ -1,0 +1,90 @@
+// Noteappen on its own: what the app is given when it runs inside Claude, done with what the browser has.
+'use strict';
+(()=>{
+  /* ---------- the songs, kept on this device ---------- */
+  const STORE='songs',cache=new Map(),listeners=new Set();
+  let opened,loaded;
+  const open=()=>opened??=new Promise((ok,no)=>{
+    const request=indexedDB.open('noteappen',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore(STORE);
+    request.onsuccess=()=>ok(request.result);
+    request.onerror=()=>{opened=undefined;no(request.error);};
+  });
+  async function run(mode,use){
+    const base=await open();
+    return new Promise((ok,no)=>{
+      const t=base.transaction(STORE,mode),result=use(t.objectStore(STORE));
+      t.oncomplete=()=>ok(result);
+      t.onerror=t.onabort=()=>no(t.error);
+    });
+  }
+  const load=()=>loaded??=(async()=>{
+    await run('readonly',store=>{
+      const walk=store.openCursor();
+      walk.onsuccess=()=>{const at=walk.result;if(at){cache.set(at.key,at.value);at.continue();}};
+    });
+  })();
+  const snapshot=()=>({docs:[...cache].map(([id,data])=>({id,data:()=>structuredClone(data)}))});
+  const tell=()=>{for(const listener of listeners)listener(snapshot());};
+  const db={
+    doc(path){
+      const id=path.slice(path.indexOf('/')+1);
+      return{
+        async set(data){await load();await run('readwrite',store=>store.put(data,id));cache.set(id,structuredClone(data));tell();},
+        async delete(){await load();await run('readwrite',store=>store.delete(id));cache.delete(id);tell();}
+      };
+    },
+    collection:()=>({onSnapshot(next,failed){
+      load().then(()=>{listeners.add(next);next(snapshot());},failed);
+      return()=>listeners.delete(next);
+    }})
+  };
+
+  /* ---------- a finished file: share it or save it ---------- */
+  const TYPES={pdf:'application/pdf',json:'application/json'};
+  const button=(text,act,main)=>{const b=document.createElement('button');b.textContent=text;if(main)b.className='main';b.onclick=act;return b;};
+  const downloads={save:({filename,data})=>new Promise((done,no)=>{
+    const file=new File([data],filename,{type:TYPES[filename.split('.').pop()]??'application/octet-stream'});
+    const sheet=document.createElement('div'),name=document.createElement('b'),row=document.createElement('div');
+    sheet.className='filesheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Fila er klar');
+    name.textContent=filename;
+    const close=()=>{sheet.remove();};
+    const save=()=>{
+      const url=URL.createObjectURL(file),link=document.createElement('a');
+      link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      close();done({status:'saved'});
+    };
+    // the share sheet opens only straight from a touch, so the finished file gets its own button
+    if(navigator.canShare?.({files:[file]})){
+      row.append(button('Del …',async()=>{
+        try{await navigator.share({files:[file]});close();done({status:'saved'});}
+        catch(e){if(e.name!=='AbortError'){console.error(e);save();}}
+      },true),button('Last ned',save));
+    }else row.append(button('Last ned',save,true));
+    row.append(button('Lukk',()=>{close();no(Object.assign(new Error('avbrutt'),{code:'declined'}));}));
+    const card=document.createElement('div');card.append(name,row);sheet.append(card);document.body.append(sheet);
+  })};
+
+  window.claude={use:async name=>{
+    if(name==='downloads')return downloads;
+    if(name==='db'){try{await load();return db;}catch(e){console.error(e);return null;}}
+    return null;
+  }};
+
+  /* ---------- kept when the browser clears up, and ready without a network ---------- */
+  navigator.storage?.persist?.().catch(()=>{});
+  const stored='Låtene lagres på denne enheten. Ta en sikkerhetskopi av og til.';
+  window.LOCAL=stored;
+  const say=extra=>{
+    window.LOCAL=stored+extra;
+    const where=document.getElementById('where');
+    if(where?.textContent.startsWith(stored))where.textContent=window.LOCAL;
+  };
+  if('serviceWorker' in navigator){
+    addEventListener('load',()=>{
+      navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready)
+        .then(()=>say(' Appen virker nå også uten nett.'),e=>console.error(e));
+    });
+  }
+})();

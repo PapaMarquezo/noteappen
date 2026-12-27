@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function eier() {
+      return request.auth != null && request.auth.uid == 'LIM_INN_BRUKER_UID_HER';
+    }
+    match /eier/{dokument} {
+      allow read, write: if eier();
+    }
+    match /bibliotek/{kode}/songs/{id} {
+      allow read: if true;
+      allow write: if eier();
+    }
+  }
+}

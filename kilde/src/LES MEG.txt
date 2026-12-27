@@ -1,0 +1,25 @@
+NOTEAPPEN MED FELLES BIBLIOTEK
+
+FIREBASE (én gang, console.firebase.google.com)
+1. Lag et prosjekt.
+2. Security > Authentication > Sign-in method: slå på Email/Password.
+   Users > Add user: lag din egen bruker og kopier «User UID».
+3. Databases & Storage > Firestore > Create database: sted i Europa, Production mode.
+   Fanen Rules: lim inn innholdet i firestore.rules, bytt ut LIM_INN_BRUKER_UID_HER, trykk Publish.
+4. Prosjektets forside: web-ikonet </> . Kopier firebaseConfig inn i config.js:
+   window.NOTEAPP_FIREBASE={apiKey:"…",authDomain:"…",projectId:"…",appId:"…"};
+
+FØRSTE GANG
+- Du: åpne siden, velg «Jeg eier biblioteket» og logg inn.
+- De andre: du trykker Innstillinger > «Del lenken til biblioteket» og sender lenken.
+  Alle som har lenken, kan se låtene.
+
+PÅ HVER IPAD
+Åpne lenken i Safari, trykk Del og «Legg til på Hjem-skjerm».
+Spør appen om lenken når den åpnes fra ikonet, limer du den inn én gang.
+
+SIKKERHETSKOPI
+«Lagre sikkerhetskopi» tar med alle låtene og setlistene. Hent dem inn med «Legg til fil».
+
+UTEN FIREBASE
+Står det window.NOTEAPP_FIREBASE=null i config.js, lagres låtene på hver enkelt enhet.

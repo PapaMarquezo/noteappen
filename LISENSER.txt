@@ -1,0 +1,10 @@
+Noteappen bruker disse delene laget av andre:
+
+webmscore 1.2.1 (MuseScore-motoren), GPL-3.0. Kildekode: https://github.com/LibreScore/webmscore
+JSZip 3.10.1, MIT. https://github.com/Stuk/jszip
+pdf-lib 1.17.1, MIT. https://github.com/Hopding/pdf-lib
+PDF.js 3.11.174, Apache 2.0. https://github.com/mozilla/pdf.js
+Firebase JavaScript SDK, Apache 2.0. https://github.com/firebase/firebase-js-sdk
+Atkinson Hyperlegible (skrifttype), SIL Open Font License 1.1.
+
+Appens egen kode ligger uforkortet i denne mappen. Lisensteksten for GPL-3.0 ligger i GPL-3.0.txt.
