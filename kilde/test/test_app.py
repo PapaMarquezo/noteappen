@@ -97,6 +97,53 @@ async def drag(page, ul, start, end, touch):
     await page.wait_for_timeout(300)
 
 
+async def tool(page, selector):
+    """trykker på en knapp som ligger under «Verktøy» (eller ute på linja når man redigerer)"""
+    if not await page.is_visible(selector):
+        await page.click('#more-open')
+    await page.click(selector)
+
+
+IPAD = ('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
+        '(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
+
+
+async def first_time(browser, url, songs, shots):
+    """en helt ny iPad: bildet av hvor man trykker, og kortet om Hjem-skjermen"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, user_agent=IPAD)
+    page = await context.new_page()
+    await page.goto(url)
+    await page.wait_for_timeout(1500)
+    await page.click('#tab-songs')
+    check('ikke noe Hjem-skjerm-kort før det finnes låter', await page.locator('#home-card').is_hidden())
+    for i, name in enumerate(['lang', 'dur']):
+        await page.set_input_files('#file', str(songs / f'{name}.mscz'))
+        await page.wait_for_function(f'songs.length=={i + 1}', timeout=120000)
+    check('i Safari på iPad vises kortet om Hjem-skjermen', await page.locator('#home-card').is_visible())
+    await page.wait_for_function("document.getElementById('offline').textContent==='✓ Klar uten nett'", timeout=120000)
+    check('«Klar uten nett» når appen og låtene ligger på enheten', True)
+    await page.screenshot(path=str(shots / '17-hjemskjerm.png'))
+    await page.click('#home-ok')
+    check('«Skjønner» tar kortet bort', await page.locator('#home-card').is_hidden())
+
+    await open_song(page, 'Lang vise')
+    check('første låt: bildet av hvor man trykker', await page.locator('#taps').is_visible())
+    await page.screenshot(path=str(shots / '18-forste-gang.png'))
+    box = await page.locator('#stage').bounding_box()
+    await page.mouse.click(box['x'] + box['width'] * .5, box['y'] + box['height'] * .4)
+    check('et trykk på bildet går ikke igjennom til arket, og lukker det ikke',
+          await page.locator('#taps').is_visible() and not await page.evaluate("$('song').classList.contains('focus')"))
+    await page.click('#taps-ok')
+    check('«Skjønner» tar det bort', await page.locator('#taps').is_hidden())
+    await page.reload()
+    await page.wait_for_timeout(2500)
+    await page.click('#tab-songs')
+    check('kortet kommer ikke igjen', await page.locator('#home-card').is_hidden())
+    await open_song(page, 'Testvise i F')
+    check('og bildet kommer aldri igjen', await page.locator('#taps').is_hidden())
+    await context.close()
+
+
 def release(copy, tag):
     """later som om en ny utgave er lagt ut"""
     sw = copy / 'sw.js'
@@ -183,6 +230,8 @@ async def main(shots):
             browser = await pw.chromium.launch()
             context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True,
                                                 service_workers='block', accept_downloads=True)
+            # bildet av hvor man trykker prøves for seg, i first_time
+            await context.add_init_script("localStorage.setItem('noteapp-taps','1')")
             page = await context.new_page()
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))
@@ -293,12 +342,13 @@ async def main(shots):
             check('ingen tilbake-knapp i original toneart', not await page.is_visible('#orig'))
             await page.click('#up')
             await settled(page)
-            check('tilbake-knappen dukker opp', await page.inner_text('#orig') == 'Tilbake til Dm')
+            back_to = await page.inner_text('#orig')
+            check('tilbake-knappen dukker opp', back_to.startswith('↺') and back_to.endswith('Dm'), back_to)
             await shot('06-transponert')
             await page.click('#orig')
             await settled(page)
             check('tilbake til original', await page.evaluate('view.key===view.song.orig'))
-            await page.click('#edit')
+            await tool(page, '#edit')
             await page.click('#as-major')
             await page.wait_for_timeout(500)
             shown = await page.evaluate("$('key').selectedOptions[0].text")
@@ -331,7 +381,7 @@ async def main(shots):
                 await shot(f'07-{hb}')
                 keys = await page.locator('#key option').all_inner_texts()
                 async with page.expect_download() as wait:
-                    await page.click('#pdf')
+                    await tool(page, '#pdf')
                     await page.locator('.filesheet button', has_text='Last ned').click()
                 download = await wait.value
                 size = pathlib.Path(await download.path()).stat().st_size
@@ -516,22 +566,22 @@ async def main(shots):
             await drawn('Tett med akkorder', 'chords')
             normal = await layout()
             for _ in range(3):
-                await page.click('#bigger')
+                await tool(page, '#bigger')
                 bigger = await layout()
             check('større akkorder gir færre takter per linje',
                   bigger['size'] > normal['size'] * 1.4 and bigger['perLine'] < normal['perLine'], (normal, bigger))
             await shot('16-storre')
             saved = await page.evaluate("localStorage.getItem('noteapp-size')")
             check('størrelsen huskes på enheten', saved and 3 in json.loads(saved).values(), saved)
-            await page.click('#size-auto')
+            await tool(page, '#size-auto')
             again = await layout()
             check('«Auto» gir arket slik det var', again == normal, (normal, again))
             for _ in range(2):
-                await page.click('#smaller')
+                await tool(page, '#smaller')
                 smaller = await layout()
             check('A− gjør akkordene mindre', smaller['size'] < normal['size'] * .85, (normal, smaller))
             check('A− stopper på det minste', await page.is_disabled('#smaller'))
-            await page.click('#size-auto')
+            await tool(page, '#size-auto')
             await layout()
             await page.click('#back')
 
@@ -557,12 +607,12 @@ async def main(shots):
             check('akkordene heter det samme som i notene',
                   got == ['', 'm', '', 'm7', '7', '', 'm7b5', '7#5', 'dim7', 'maj9', ''], got)
             check('akkorden i parentes står over som et alternativ', 'class="Alternative"' in sheet[0])
-            await page.click('#easy')
+            await tool(page, '#easy')
             await settled(page)
             got = await names()
             check('«Enkel» forenkler bare det som blir lettere av det',
                   got == ['', 'm', '', 'm', '', '', 'm7b5', '7#5', 'dim7', '', ''], got)
-            await page.click('#full')
+            await tool(page, '#full')
             await settled(page)
             await page.click('#back')
 
@@ -631,9 +681,10 @@ async def main(shots):
                 return sum(svg.count('class="Words"') for svg in svgs), len(svgs)
 
             await drawn('Sang med ord', 'chords')
+            await page.click('#more-open')
             check('«Tekst» finnes når noten har ord', await page.locator('#words').is_visible())
             check('ordene er av til du slår dem på', (await words_drawn())[0] == 0)
-            await page.click('#words')
+            await tool(page, '#words')
             await settled(page)
             await shot('15-ord')
             got = await page.evaluate(said)
@@ -645,12 +696,12 @@ async def main(shots):
             await page.click('#back')
             await drawn('Sang med ord', 'chords')
             check('valget huskes for sangen', (await words_drawn())[0] >= 3)
-            await page.click('#words')
+            await tool(page, '#words')
             await settled(page)
             check('og kan slås av igjen', (await words_drawn())[0] == 0)
             await page.click('#back')
             await drawn('Salme med vers', 'chords')
-            await page.click('#words')
+            await tool(page, '#words')
             await settled(page)
             await shot('15-salme')
             got = await page.evaluate(said)
@@ -662,6 +713,7 @@ async def main(shots):
                   lines == ['Snøen faller', 'ned på byen,', 'lyset brenner', 'i vårt vindu.'], lines)
             await page.click('#back')
             await drawn('Lang vise', 'chords')
+            await page.click('#more-open')
             check('uten ord i noten er det ingen «Tekst»-knapp', await page.locator('#words').is_hidden())
             await page.click('#back')
 
@@ -684,11 +736,154 @@ async def main(shots):
             over = await page.evaluate(drop, [data, 'dratt-inn.mscz', 'dragover'])
             check('lista viser at den tar imot filen', over == [True, True], over)
             dropped = await page.evaluate(drop, [data, 'dratt-inn.mscz', 'drop'])
+            await page.locator('.ask button', has_text='Erstatt').click()
             await page.wait_for_function('document.getElementById("msg").textContent.startsWith("Lagt til")', timeout=120000)
             check('en fil som slippes på lista, legges til', dropped == [True, False] and await page.evaluate('songs.length') >= had,
                   (dropped, had))
 
+            print('Verktøylinja')
+
+            async def bar():
+                return await page.evaluate("""(()=>{
+                    const r=id=>document.querySelector(id).getBoundingClientRect(),t=r('#tools'),k=r('.keybox');
+                    const seen=[...document.querySelectorAll('#tools button,#tools .keybox')]
+                        .filter(e=>e.offsetParent&&!e.closest('#more')).map(e=>e.getBoundingClientRect());
+                    return{off:Math.round(k.x+k.width/2-(t.x+t.width/2)),high:Math.round(t.height),key:Math.round(k.height),
+                        out:seen.filter(b=>b.left<t.left-1||b.right>t.right+1).length,
+                        over:seen.some((a,i)=>seen.some((b,j)=>i<j&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1))};
+                })()""")
+
+            await drawn('Prøvelåt i G', 'chords')
+            for width, height in [(744, 1000), (834, 1110), (1194, 750)]:
+                await page.set_viewport_size({'width': width, 'height': height})
+                await page.click('#up')
+                await settled(page)
+                got = await bar()
+                check(f'{width}: tonearten står midt på, på én linje, også transponert',
+                      abs(got['off']) <= 1 and got['high'] <= 66 and got['key'] >= 60 and not got['out'] and not got['over'], got)
+                await shot(f'19-linja-{width}')
+                await page.click('#orig')
+                await settled(page)
+            await page.set_viewport_size({'width': 744, 'height': 1000})
+            await page.click('#m-notes')
+            await settled(page)
+            await page.click('#up')
+            await settled(page)
+            got = await bar()
+            check('i notene står oktav på hver side av tonearten, fortsatt på én linje',
+                  await page.locator('#oct-up').is_visible() and abs(got['off']) <= 1 and got['high'] <= 66
+                  and not got['out'] and not got['over'], got)
+            await shot('19-linja-noter')
+            await page.set_viewport_size({'width': 375, 'height': 700})
+            await page.wait_for_timeout(500)
+            got = await bar()
+            check('på en telefon deler linja seg uten at noe stikker ut eller overlapper',
+                  not got['out'] and not got['over'], got)
+            await shot('19-linja-telefon')
+            await page.set_viewport_size({'width': 834, 'height': 1110})
+            await page.click('#m-chords')
+            await settled(page)
+            await page.click('#orig')
+            await settled(page)
+
+            check('«Verktøy» er lukket til man trykker', await page.locator('#more').is_hidden())
+            await page.click('#more-open')
+            await shot('20-verktoy')
+            check('menyen står innenfor skjermen', await page.evaluate(
+                "(r=>r.top>=0&&r.left>=0&&r.right<=innerWidth)(document.getElementById('more').getBoundingClientRect())"))
+            focus = await page.evaluate("$('song').classList.contains('focus')")
+            box = await page.locator('#stage').bounding_box()
+            await page.mouse.click(box['x'] + box['width'] * .5, box['y'] + 60)
+            check('et trykk på arket lukker menyen, og gjør ikke noe annet',
+                  await page.locator('#more').is_hidden()
+                  and await page.evaluate("$('song').classList.contains('focus')") == focus)
+            await page.click('#more-open')
+            await page.keyboard.press('Escape')
+            check('Esc lukker den også', await page.locator('#more').is_hidden())
+            await page.click('#back')
+
+            print('Enkel huskes for hver låt')
+            await drawn('Akkorder til valg', 'chords')
+            await tool(page, '#easy')
+            await settled(page)
+            await page.click('#back')
+            await drawn('Akkorder til valg', 'chords')
+            check('«Enkel» står når låta åpnes igjen', await page.get_attribute('#easy', 'aria-pressed') == 'true')
+            await page.click('#back')
+            await drawn('Testvise i F', 'chords')
+            check('men ikke på de andre låtene', await page.get_attribute('#easy', 'aria-pressed') == 'false')
+            await page.click('#back')
+            await page.click('#tab-sets')
+            await page.click('#set-new')
+            await page.click('#set-more')
+            await page.locator('#set-add .open', has_text='Akkorder til valg').click()
+            await page.click('#pick-done')
+            await page.click('#set-start')
+            await settled(page)
+            check('og også fra en setliste', await page.evaluate('view.easy') is True)
+            await page.click('#m-chords')
+            await settled(page)
+            await tool(page, '#full')
+            await settled(page)
+            await page.click('#back')
+            await drawn('Akkorder til valg', 'chords')
+            check('det siste valget gjelder overalt', await page.get_attribute('#full', 'aria-pressed') == 'true')
+            await page.click('#back')
+
+            print('Angre på en setliste')
+            await page.click('#tab-sets')
+            before = await page.evaluate('JSON.stringify(setlists.map(s=>[s.id,s.name,s.items.length]).sort())')
+            await page.locator('#sets .open').last.click()
+            name = await page.inner_text('#set-title')
+            check('uten delt bibliotek er det ingen lenke å dele', await page.locator('#set-share').is_hidden())
+            await page.click('#set-del')
+            await page.wait_for_timeout(300)
+            check('ett trykk sletter setlisten, med en angreknapp',
+                  name in await page.inner_text('#undo') and await page.evaluate('setlists.length') == len(json.loads(before)) - 1)
+            await shot('21-angre-setliste')
+            await page.locator('#undo button').click()
+            await page.wait_for_timeout(500)
+            after = await page.evaluate('JSON.stringify(setlists.map(s=>[s.id,s.name,s.items.length]).sort())')
+            check('«Angre» henter den tilbake som den var', after == before and await page.inner_text('#set-title') == name,
+                  (before, after))
+
+            print('Samme tittel')
+            await page.click('#tab-songs')
+
+            async def again(choice):
+                await page.set_input_files('#file', str(songs / 'dur.mscz'))
+                await page.locator('.ask').wait_for(timeout=120000)
+                if choice == 'Avbryt':
+                    await shot('22-samme-tittel')
+                await page.locator('.ask button', has_text=choice).click()
+                await page.wait_for_function("document.getElementById('msg').textContent!=='Leser …'", timeout=120000)
+
+            async def held():
+                return sorted(await page.evaluate("songs.filter(s=>s.title.startsWith('Testvise i F')).map(s=>[s.title,s.added,s.id])"))
+
+            was = await held()
+            await again('Avbryt')
+            check('«Avbryt» endrer ingenting', await held() == was, await held())
+            await again('Behold begge')
+            both = await held()
+            check('«Behold begge» gir den nye et nummer', [t for t, _, _ in both] == ['Testvise i F', 'Testvise i F (2)']
+                  and both[0] == was[0], both)
+            await again('Behold begge')
+            check('og neste får neste nummer', [t for t, _, _ in await held()][-1] == 'Testvise i F (3)', await held())
+            three = await held()
+            await again('Erstatt')
+            now = await held()
+            check('«Erstatt» bytter ut den gamle', [t for t, _, _ in now] == [t for t, _, _ in three] and now[0][1] > three[0][1]
+                  and now[0][2] == three[0][2], (three[0], now[0]))
+            await shot('23-byttet-ut')
+            await page.locator('#undo button').click()
+            await page.wait_for_timeout(800)
+            check('og «Angre» henter den gamle tilbake', await held() == three, (three, await held()))
+
             check('ingen feil i konsollen', not errors, errors[:5])
+
+            print('Første gang på en iPad')
+            await first_time(browser, url, songs, shots)
 
             print('Ny versjon')
             await new_version(browser, shots)

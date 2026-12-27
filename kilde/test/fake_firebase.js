@@ -17,7 +17,7 @@
     const all=read();edit(all);write(all);tell();
   };
   window.firebaseKit={
-    initializeApp:()=>({}),initializeFirestore:()=>({}),persistentLocalCache:()=>({}),persistentMultipleTabManager:()=>({}),getAuth:()=>({}),
+    initializeApp:()=>({}),initializeFirestore:()=>({}),persistentLocalCache:()=>{indexedDB.open('firestore/fake');return{};},persistentMultipleTabManager:()=>({}),getAuth:()=>({}),
     collection:ref(true),doc:ref(false),
     setDoc:(r,v)=>change('set',r.path,all=>{all[r.path]=structuredClone(v);}),
     deleteDoc:r=>change('delete',r.path,all=>{delete all[r.path];}),

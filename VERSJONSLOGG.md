@@ -2,6 +2,19 @@
 
 Nyeste øverst. Nummeret står også nederst på hovedsiden i appen.
 
+## v.6 – 27.12.2026
+Ny knapperad, og tryggere å bruke.
+- Transponeringen står midt nederst med større knapper. Tonearten står stort mellom − og +, og i notene har du oktavknappene på hver side.
+- Enkel og Vanlig, størrelsen og «Tekst» ligger nå under «Verktøy».
+- Appen husker Enkel eller Vanlig for hver låt på din enhet.
+- Første gang du åpner en låt, viser et bilde hvor du trykker for å bla.
+- «Klar uten nett» øverst på hovedsiden viser at appen og låtene er lagret på enheten.
+- I Safari på iPad og iPhone står det hvordan du legger appen på Hjem-skjermen.
+- Eieren kan sende en lenke rett til en setliste med «Del lenken».
+- Eieren blir spurt når en fil har samme tittel som en låt som finnes, og kan angre byttet.
+- En slettet setliste kan hentes tilbake med «Angre».
+- «Hent setliste fra fil» er tatt bort. Gamle setlistefiler kan fortsatt legges inn med «Legg til fil».
+
 ## v.5.1 – 27.12.2026
 Rettelser og justeringer.
 - Akkordsiden: en akkord som står over linja, vises lite over hovedakkorden. Før kunne den ta plassen til hovedakkorden.

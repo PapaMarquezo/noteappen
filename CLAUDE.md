@@ -45,4 +45,14 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   whole number (v.6), fixes and adjustments a decimal (v.5.1).
 - «Fast lenke» is a code that holds no songs, only a pointer (`songs/peker`) that follows «Ny lenke». The owner makes
   it and closes it. A library or fixed link never goes into the repository.
+- Transposing is what the toolbar is for: − key + in the middle and big, «Tilbake til» to the left, the rest under
+  «Verktøy» (not shown when it would be empty). What belongs to editing stands on a line of its own while editing.
+- «Enkel»/«Vanlig» is kept for each song on the device.
+- A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt», and replacing can be
+  undone, like removing a song or a setlist.
+- «Del lenken» on a setlist gives the library link with `&liste=<id>`; a fixed link a reader has is not given up.
+- A reader's address keeps the code, so the Home Screen app starts with it; a code that a pasted one has taken the
+  place of does not come back from that address (`noteapp-avlost`).
+- «Klar uten nett» only when both the app's files and the songs have been seen to be on the device.
+- The picture of where to tap is shown once on a device.
 - Push only when the owner asks: a push changes the live site.

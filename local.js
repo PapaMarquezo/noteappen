@@ -1,6 +1,9 @@
 // Noteappen on its own: what the app is given when it runs inside Claude, done with what the browser has.
 'use strict';
 (()=>{
+  // what is known about being ready without a network: the app's files, and the songs (cloud.js tells about its own)
+  const offline=window.NOTEAPP_OFFLINE={app:null,songs:null};
+  const offlineNews=window.noteappOffline=(what,ready)=>{offline[what]=ready;dispatchEvent(new Event('noteapp-offline'));};
   /* ---------- the songs, kept on this device ---------- */
   const STORE='songs',cache=new Map(),listeners=new Set();
   let opened,loaded;
@@ -68,19 +71,19 @@
 
   window.claude={use:async name=>{
     if(name==='downloads')return downloads;
-    if(name==='db'){try{await load();return db;}catch(e){console.error(e);return null;}}
+    if(name==='db'){try{await load();offlineNews('songs',true);return db;}catch(e){console.error(e);offlineNews('songs',false);return null;}}
     return null;
   }};
 
   /* ---------- kept when the browser clears up, and ready without a network ---------- */
   navigator.storage?.persist?.().catch(()=>{});
-  const stored='Låtene lagres på denne enheten. Ta en sikkerhetskopi av og til.';
-  window.LOCAL=stored;
-  const say=extra=>{
-    window.LOCAL=stored+extra;
-    const where=document.getElementById('where');
-    if(where?.textContent.startsWith(stored))where.textContent=window.LOCAL;
+  window.LOCAL='Låtene lagres på denne enheten. Ta en sikkerhetskopi av og til.';
+  // The worker puts every file in its store at once, or none: with the page there, the whole app is there.
+  const kept=async()=>{
+    for(const key of await caches.keys())if(key.startsWith('noteappen-')&&await (await caches.open(key)).match('./index.html'))return true;
+    return false;
   };
+  const settle=async()=>offlineNews('app',await kept().catch(()=>false));
   /* ---------- a new version is ready ---------- */
   // Right after opening or refreshing there is nothing to disturb, so it is taken at once. Once you have started
   // using the app it only says so, on the start screen, and waits for «Oppdater». (oppdater:2, see sw.js)
@@ -125,7 +128,10 @@
   };
   const watch=registration=>{
     if(!registration)return; // some browsers give nothing back when the app may not be stored
-    const follow=worker=>worker?.addEventListener('statechange',()=>{if(worker.state==='installed')offer(worker);});
+    const follow=worker=>worker?.addEventListener('statechange',()=>{
+      if(worker.state==='installed')offer(worker);
+      if(worker.state==='redundant'&&!offline.app)settle(); // it could not store the files
+    });
     if(registration.waiting)offer(registration.waiting);
     follow(registration.installing);
     registration.addEventListener('updatefound',()=>follow(registration.installing));
@@ -136,7 +142,7 @@
     navigator.serviceWorker.addEventListener('controllerchange',reload);
     addEventListener('load',()=>{
       navigator.serviceWorker.register('./sw.js').then(registration=>{watch(registration);return navigator.serviceWorker.ready;})
-        .then(()=>say(' Appen virker nå også uten nett.'),e=>console.error(e));
+        .then(settle,e=>{console.error(e);offlineNews('app',false);});
     });
-  }
+  }else offlineNews('app',false);
 })();

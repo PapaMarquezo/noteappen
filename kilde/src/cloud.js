@@ -12,6 +12,7 @@
   const CODE=/^[a-z0-9]{16,40}$/;
   const codeIn=text=>{const t=String(text).trim();return t.match(/[#&]k=([a-z0-9]{16,40})(?![a-z0-9])/)?.[1]??(CODE.test(t)?t:null);};
   const fixedIn=text=>String(text).match(/[#&]f=([a-z0-9]{16,40})(?![a-z0-9])/)?.[1]??null;
+  const listIn=text=>String(text).match(/[#&]liste=([a-z0-9-]{1,90})(?![a-z0-9-])/)?.[1]??null;
   const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>'abcdefghjkmnpqrstuvwxyz23456789'[n%31]).join('');
 
   const app=fb.initializeApp(config);
@@ -30,7 +31,7 @@
     if(where)where.textContent=text;
   };
   const about=()=>tell(window.NOTEAPP_VIEWER
-    ?'Låtene hentes fra det felles biblioteket og virker også uten nett. Ser du ingen låter, er lenken stengt eller koden feil (se Innstillinger).'
+    ?'Låtene hentes fra det felles biblioteket. Ser du ingen låter, er lenken stengt eller koden feil (se Innstillinger).'
     :'Du er logget inn. Det du legger inn her, ser alle som har lenken.');
   window.LOCAL='Henter låtene …';
 
@@ -47,6 +48,11 @@
     if(navigator.onLine===false)return Promise.resolve();
     return Promise.race([answer,new Promise(ok=>setTimeout(ok,8000))]);
   };
+  // Firestore keeps its copy of the library in a database of its own, unless the browser will not let it
+  const onDevice=async()=>{
+    try{return(await indexedDB.databases()).some(d=>d.name?.startsWith('firestore/'));}
+    catch(e){console.error(e);return false;}
+  };
   const place=path=>fb.doc(store,'bibliotek',code,'songs',path.slice(path.indexOf('/')+1));
   const db={
     doc:path=>({
@@ -60,8 +66,12 @@
         stop=fb.onSnapshot(fb.collection(store,'bibliotek',code,'songs'),{includeMetadataChanges:true},snap=>{
           // nothing on the device and no answer yet is not the same as an empty library
           if(snap.empty&&snap.metadata.fromCache)return;
-          if(told&&!snap.docChanges().length)return;
-          told=true;window.NOTEAPP_LOADING=false;
+          const confirmed=!snap.metadata.fromCache;
+          // read from the device when the page opens, they are there; fetched, they are once the browser has stored them
+          if(!told&&!confirmed)window.noteappOffline?.('songs',true);
+          else if(confirmed)onDevice().then(ready=>window.noteappOffline?.('songs',ready));
+          if(told&&!snap.docChanges().length&&!(confirmed&&window.NOTEAPP_CACHED))return;
+          told=true;window.NOTEAPP_LOADING=false;window.NOTEAPP_CACHED=!confirmed;
           const docs=[];
           for(const d of snap.docs){
             let data;try{data=JSON.parse(d.data().json);}catch(e){console.error(d.id,e);continue;}
@@ -99,9 +109,14 @@
       e.preventDefault();
       const found=codeIn(input.value),fixed=fixedIn(input.value);
       if(!found&&!fixed){msg.textContent='Det ser ikke ut som en lenke eller kode herfra.';return;}
+      // the codes this one takes the place of: an app on the Home Screen may still have one of them in its address
+      const past=[...(stored('noteapp-avlost')??'').split(' '),codeIn(location.hash),fixedIn(location.hash),stored('noteapp-kode'),stored('noteapp-fast')]
+        .filter(c=>c&&c!==found&&c!==fixed);
+      stored('noteapp-avlost',[...new Set(past)].slice(-10).join(' '));
       if(found)stored('noteapp-kode',found);
       stored('noteapp-fast',fixed??'');
-      history.replaceState(null,'',location.pathname);
+      const set=listIn(input.value);
+      history.replaceState(null,'',location.pathname+(set?'#liste='+set:''));
       location.reload();
     };
     open('Noteappen',form);
@@ -231,6 +246,19 @@
     },e=>console.error(e));
   }
 
+  /* ---------- a link to one setlist ---------- */
+  // it opens the library and goes straight to the setlist
+  window.NOTEAPP_SHARE_SET=(id,name)=>{
+    if(!code)return;
+    const address=link()+'&liste='+id,[box,input]=field('Lenken gir også tilgang til resten av biblioteket.',{type:'text',value:address,readOnly:true,id:'set-link'}),msg=say();
+    if(navigator.onLine===false)msg.textContent='Du er uten nett nå. Lenken virker når setlisten er sendt.';
+    const copy=async()=>{try{await navigator.clipboard.writeText(address);msg.textContent='Kopiert.';}catch(e){input.select();msg.textContent='Merk lenken og kopier den.';}};
+    open(`Lenke til «${name}»`,box,msg,make('div',{},
+      make('button',{className:'main',textContent:'Kopier lenken',onclick:copy}),
+      ...navigator.share?[make('button',{textContent:'Del …',onclick:()=>navigator.share({url:address}).catch(()=>{})})]:[],
+      make('button',{textContent:'Lukk',onclick:close})));
+  };
+
   /* ---------- the choices under «Innstillinger» ---------- */
   const link=()=>location.origin+location.pathname+'#k='+code;
   function share(first){
@@ -288,8 +316,15 @@
   }
 
   /* ---------- who is this, and which library? ---------- */
-  const fromLink=codeIn(location.hash),fromFixed=fixedIn(location.hash);
-  if(fromLink){stored('noteapp-kode',fromLink);stored('noteapp-fast','');}
+  // Opened from the Home Screen, the address is the same every time: a code in it that a pasted one has
+  // taken the place of since, is left alone. (Links are never opened there, they open in Safari.)
+  const atHome=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  const fresh=c=>c&&!(atHome&&(stored('noteapp-avlost')??'').split(' ').includes(c))?c:null;
+  const fromLink=fresh(codeIn(location.hash)),fromFixed=fresh(fixedIn(location.hash));
+  // a link to one setlist: whoever has a fixed link already keeps it
+  const listed=listIn(location.hash);
+  window.NOTEAPP_SETLIST=listed;
+  if(fromLink){stored('noteapp-kode',fromLink);if(!listed)stored('noteapp-fast','');}
   if(fromFixed)stored('noteapp-fast',fromFixed);
   addEventListener('hashchange',()=>{if(codeIn(location.hash)||fixedIn(location.hash))location.reload();});
 
@@ -341,8 +376,15 @@
       const msg=document.getElementById('msg');
       if(msg){msg.textContent=trouble;msg.hidden=false;}
     }
-    if(byFixed)code=await pointed(fixed);
+    let through=byFixed;
+    if(byFixed){
+      code=await pointed(fixed);
+      // the fixed link is closed, but the setlist link has a code of its own
+      if(!code&&listed&&fromLink){code=fromLink;through=false;stored('noteapp-fast','');}
+    }
     if(code&&CODE.test(code)){
+      // the address keeps the code, so that «Legg til på Hjem-skjerm» takes it along (that app stores things for itself)
+      if(!owner)history.replaceState(null,'',location.pathname+location.search+(through?'#f='+fixed:'#k='+code)+(listed?'&liste='+listed:''));
       haveCode();
       if(owner){
         follow(user);

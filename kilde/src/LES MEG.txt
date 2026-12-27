@@ -14,6 +14,9 @@ FØRSTE GANG
 - De andre: du trykker Innstillinger > «Del lenken til biblioteket» og sender lenken.
   Alle som har lenken, kan se låtene.
 
+ÉN SETLISTE
+Åpne setlisten og trykk «Del lenken». Lenken går rett til setlisten, og gir også tilgang til resten av biblioteket.
+
 STENGE FOR NOEN
 Innstillinger > «Ny lenke» flytter biblioteket til en ny lenke. Den gamle slutter å virke for alle,
 så send den nye til dem som fortsatt skal ha tilgang.
