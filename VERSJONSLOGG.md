@@ -2,6 +2,17 @@
 
 Nyeste øverst. Nummeret står også nederst på hovedsiden i appen.
 
+## v.7 – 27.12.2026
+Avspilling.
+- «▶ Spill» øverst spiller låta: piano, bass og trommer etter akkordene, og melodien etter notene.
+- Trykk på en takt for å starte der, eller velg «Fra start».
+- Velg tempo med − og +. Et trykk på tempoet går tilbake til tempoet i låta.
+- Hvert instrument og «Tell inn» kan slås av og på.
+- Takta som spilles er merket, og siden blar selv.
+- Du hører den tonearten du har valgt.
+- PDF-låter har bare komp, ikke melodi. Tekstark kan ikke spilles.
+- Rettet: i noter fra nyere MuseScore kjente ikke appen igjen trommer og instrumenter med egen stemming, så de kunne bli transponert feil.
+
 ## v.6 – 27.12.2026
 Ny knapperad, og tryggere å bruke.
 - Transponeringen står midt nederst med større knapper. Tonearten står stort mellom − og +, og i notene har du oktavknappene på hver side.

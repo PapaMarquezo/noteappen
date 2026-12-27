@@ -36,6 +36,18 @@ li .del{color:#a11}
 .paper img{display:block;width:100%;height:100%}
 #busy{position:absolute;inset:0 0 auto 0;margin:30px auto;width:max-content;max-width:90%;z-index:3;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 #song.focus .bar{display:none}
+/* playing: its own row over the toolbar, and the bar that sounds is lit on the page */
+#player{flex-direction:column;align-items:stretch;background:#fff;border-radius:12px;padding:6px;gap:6px}
+#player>div{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;align-items:center}
+#player button{background:var(--desk);padding:0 13px}
+#player button[aria-pressed="true"]{background:var(--ink);color:#fff}
+#player #pl-go{background:var(--blue);color:#fff;font-weight:700;min-width:100px}
+#player .group{flex-wrap:wrap;gap:4px}
+#pl-tempo{min-width:104px;font-weight:700;font-variant-numeric:tabular-nums}
+#pl-slower,#pl-faster,#pl-close{min-width:48px;font-size:22px;font-weight:700}
+#pl-note{font-size:15px;text-align:center}
+.now{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.now rect{fill:rgba(31,90,166,.13);stroke:#1f4b99}
 /* transposing is what is done while playing: it stands in the middle, big, and stays put */
 #tools{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
 #tools>.left{justify-self:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
@@ -196,6 +208,7 @@ button[data-sure],#set-items li button[data-sure]{background:#a11;color:#fff;fon
   <div class="bar">
     <button id="back">‹ Låter</button><span class="note" id="setpos"></span><span class="grow"></span>
     <div class="group"><button id="m-notes">Noter</button><button id="m-chords">Akkorder</button></div><span class="grow"></span>
+    <button id="play-open" aria-pressed="false" hidden>▶ Spill</button>
     <button id="prev" aria-label="Forrige side">‹</button><span id="pno" class="note"></span><button id="next" aria-label="Neste side">›</button>
   </div>
   <div id="stage"><div class="msg" id="busy" hidden></div><div id="spread"></div>
@@ -204,6 +217,19 @@ button[data-sure],#set-items li button[data-sure]{background:#a11;color:#fff;fon
   <div class="bar" id="edit-row" hidden>
     <span class="note" id="hint">Trykk på en akkord for å endre den, eller på en ring for å legge til.</span>
     <span id="mode-group" class="group" hidden><button id="as-major">Dur</button><button id="as-minor">Moll</button></span>
+  </div>
+  <div class="bar" id="player" hidden>
+    <div>
+      <button id="pl-go">▶ Spill</button>
+      <button id="pl-first">Fra start</button>
+      <div class="group"><button id="pl-slower" aria-label="Saktere">−</button><button id="pl-tempo" title="Tilbake til tempoet i låta"></button><button id="pl-faster" aria-label="Raskere">+</button></div>
+      <button data-mix="count">Tell inn</button>
+      <button id="pl-close" aria-label="Lukk avspilleren">✕</button>
+    </div>
+    <div>
+      <div class="group" id="pl-mix"><button data-mix="piano">Piano</button><button data-mix="bass">Bass</button><button data-mix="drums">Trommer</button><button data-mix="melody">Melodi</button></div>
+      <span class="note" id="pl-note" role="status"></span>
+    </div>
   </div>
   <div class="bar toolbar" id="tools">
     <div class="left"><button class="edge" id="orig" hidden></button><span class="note" id="reads" hidden></span></div>
@@ -412,12 +438,15 @@ const NARROW=.75;
 // in the file stay as they are, for the chord sheet and the key changes.
 const jazzSigns=x=>x.replace(/<Harmony>[\s\S]*?<\/Harmony>/g,h=>h.replace(/<name>(\^|o(?=\d*<))/,(all,sign)=>'<name>'+(sign==='^'?'\u25b3':'\u00b0')));
 // ids of the staves whose instrument is written in another key than it sounds
-const shiftedStaves=score=>new Set(kids(score,'Part').filter(p=>mod(Number(p.querySelector('Instrument > transposeChromatic')?.textContent??0),12)).flatMap(p=>kids(p,'Staff').map(x=>x.getAttribute('id'))));
+// the numbers of the staves of the parts that pass the test. Newer files give no number inside the part: they are counted
+const stavesOf=(score,test)=>{let n=0;return new Set(kids(score,'Part').flatMap(p=>{const own=kids(p,'Staff').map(()=>String(++n));return test(p)?own:[];}));};
+const isDrums=p=>!!p.querySelector('Instrument Drum');
+const shiftedStaves=score=>stavesOf(score,p=>mod(Number(p.querySelector('Instrument > transposeChromatic')?.textContent??0),12));
 const capTpc=t=>{while(t>26)t-=12;while(t<6)t+=12;return t;};
 function transposeMscx(xml,target){
   const doc=new DOMParser().parseFromString(xml,'application/xml'),score=kid(doc.documentElement,'Score');
   const make=(tag,value)=>{const e=doc.createElement(tag);if(value!=null)e.textContent=value;return e;};
-  const drums=new Set(kids(score,'Part').filter(p=>p.querySelector('Instrument Drum')).flatMap(p=>kids(p,'Staff').map(x=>x.getAttribute('id'))));
+  const drums=stavesOf(score,isDrums);
   const startOf=staff=>Number((staff&&kid(staff,'Measure'))?.querySelector('KeySig accidental')?.textContent??0);
   // the chosen key is the one that sounds: it is counted from the first staff of an instrument that does not transpose
   const played=kids(score,'Staff').filter(s=>!drums.has(s.getAttribute('id'))&&kid(s,'Measure')),moved=shiftedStaves(score);
@@ -462,7 +491,7 @@ function transposeMscx(xml,target){
 // the notes an octave up or down; rhythm slashes and drums stay where they are
 function shiftOctave(mscx,octave){
   const doc=new DOMParser().parseFromString(mscx,'application/xml'),score=kid(doc.documentElement,'Score');
-  const drums=new Set(kids(score,'Part').filter(p=>p.querySelector('Instrument Drum')).flatMap(p=>kids(p,'Staff').map(x=>x.getAttribute('id'))));
+  const drums=stavesOf(score,isDrums);
   for(const staff of kids(score,'Staff')){
     if(drums.has(staff.getAttribute('id')))continue;
     for(const note of staff.querySelectorAll('Note')){
@@ -1005,7 +1034,7 @@ function cueWords(verses){
 
 function readChart(xml,easy,opt={}){
   const doc=new DOMParser().parseFromString(xml,'application/xml'),score=kid(doc.documentElement,'Score');
-  const drums=new Set(kids(score,'Part').filter(p=>p.querySelector('Instrument Drum')).flatMap(p=>kids(p,'Staff').map(x=>x.getAttribute('id'))));
+  const drums=stavesOf(score,isDrums);
   const staves=kids(score,'Staff'),master=staves[0];
   const pitched=staves.filter(s=>s===master||!drums.has(s.getAttribute('id'))),columns=pitched.map(s=>kids(s,'Measure'));
   const moved=shiftedStaves(score),sounding=pitched.map(s=>!moved.has(s.getAttribute('id')));
@@ -1925,7 +1954,7 @@ async function noteCorrections(song,plain){
 }
 function writeCorrections(mscx,list,jazz,plain){
   const doc=new DOMParser().parseFromString(mscx,'application/xml'),score=kid(doc.documentElement,'Score');
-  const drums=new Set(kids(score,'Part').filter(p=>p.querySelector('Instrument Drum')).flatMap(p=>kids(p,'Staff').map(x=>x.getAttribute('id'))));
+  const drums=stavesOf(score,isDrums);
   const staves=kids(score,'Staff'),columns=staves.filter((x,i)=>!i||!drums.has(x.getAttribute('id'))).map(x=>kids(x,'Measure'));
   const lengths=[];let sig={n:4,d:4};
   columns[0].forEach((m,i)=>{
@@ -2631,7 +2660,7 @@ async function render(){
   const token=++view.token;
   try{
     const pages=await songPages(token);
-    if(view.mode==='score'&&view.editing&&view.song.pdfData)await scorePlaces(view.song,written());
+    if(view.mode==='score'&&(view.editing||play.open)&&view.song.pdfData)await scorePlaces(view.song,written());
     if(token!==view.token)return;
     busy('');view.failed=false;view.pages=pages;wordsButton();layout();firstTaps();
     if(view.set)setTimeout(()=>{if(token===view.token)preload();},400);
@@ -2663,6 +2692,7 @@ function layout(){
     const info=view.editing&&infoNow();
     if(info)addDots(p,info.hits[view.pages.indexOf(p)]??[],info.page);
   }
+  drawPlace();
   const last=Math.min(n,view.page+view.per);
   $('pno').textContent=`Side ${view.page+1}${last>view.page+1?'–'+last:''} av ${n}`;
   $('prev').disabled=!view.page&&neighbour(-1)==null;$('next').disabled=last>=n&&neighbour(1)==null;
@@ -2692,7 +2722,7 @@ function sync(){
   // away from the key of the song, one tap leads back
   const home=view.song.orig;$('orig').hidden=view.key===home;$('orig').innerHTML=`↺ <span class="long">Tilbake til </span>${esc(keyName(home,view.song.minor))}`;
   $('oct-down').disabled=view.octave<0;$('oct-up').disabled=view.octave>0;
-  $('m-chords').hidden=!view.song.views.includes('chords');
+  $('m-chords').hidden=!view.song.views.includes('chords');$('play-open').hidden=!canPlay(view.song);
   $('key').value=view.key;$('key-shown').textContent=keyName(view.key,view.song.minor);$('easy').setAttribute('aria-pressed',view.easy);$('full').setAttribute('aria-pressed',!view.easy);
   $('m-notes').setAttribute('aria-pressed',view.mode==='notes'||view.mode==='score');$('m-chords').setAttribute('aria-pressed',view.mode==='chords');
   for(const g of document.querySelectorAll('.chordonly'))g.hidden=view.mode==='notes'||view.mode==='score';
@@ -2741,7 +2771,7 @@ function setEasy(on){
   try{localStorage.setItem('noteapp-easy',JSON.stringify(eased));}catch(e){}
   closePanels();sync();render();
 }
-function setKey(f){view.key=f;closePanels();sync();render();}
+function setKey(f){view.key=f;closePanels();sync();render();replay();}
 // the words are offered where the file has them; whether they show is kept for each song on the device
 const wordsButton=()=>{$('words-group').hidden=view.mode!=='chords'||!view.song.hasWords;$('words').setAttribute('aria-pressed',!!view.song.lyrics);$('words').textContent=view.song.lyrics?'På':'Av';};
 let worded={};try{worded=JSON.parse(localStorage.getItem('noteapp-words'))||{};}catch(e){}
@@ -2812,6 +2842,7 @@ const modeFor=(rec,song,at)=>at?.mode&&song.views.includes(at.mode)?at.mode:rec.
 // at: how the song is to be shown, when it is opened from a setlist
 function openSong(rec,at){
   const mine=view.opening=(view.opening||0)+1;
+  closePlayer();
   if(!at)view.set=null;
   view.failed=false;
   loadSong(rec).then(song=>{
@@ -3145,13 +3176,197 @@ $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
 $('stage').onclick=e=>{
   if(e.target.closest('#taps'))return;
   if(view.editing&&view.mode!=='sheet'){editAt(e);return;}
+  // while the player is open, a tap on a bar plays from there
+  if(play.open){const hit=barAt(e);if(hit){wake();play.from=hit.at;startPlaying();return;}}
   const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
   if(x<.3)turn(-1);else if(x>.7)turn(1);else{$('song').classList.toggle('focus');layout();}
 };
 $('back').onclick=()=>{
-  view.token++;view.opening=(view.opening||0)+1;closePanels();closeMenu();$('taps').hidden=true;busy('');$('song').hidden=true;$('lib').hidden=false;sleep();
+  view.token++;view.opening=(view.opening||0)+1;closePlayer();closePanels();closeMenu();$('taps').hidden=true;busy('');$('song').hidden=true;$('lib').hidden=false;sleep();
   const set=view.set&&setById(view.set.id);view.set=null;showLib(set?set.id:libView==='songs'?'songs':'sets');
 };
+/* ---------- playing ---------- */
+// The sound is made in spill.js. Here: what the song holds, the buttons, and the bar that sounds lit on the page.
+const MIX={piano:true,bass:true,drums:true,melody:true,count:true};
+try{Object.assign(MIX,JSON.parse(localStorage.getItem('noteapp-mix'))||{});}catch(e){}
+let tempos={};try{tempos=JSON.parse(localStorage.getItem('noteapp-tempo'))||{};}catch(e){}
+// from: the bar a new start is made at (null: the beginning); place: where in the playing order it is now
+const play={open:false,run:null,tune:null,arr:null,ctx:null,token:0,from:null,place:-1,shown:null,page:-1};
+const Sound=window.AudioContext||window.webkitAudioContext;
+const canPlay=song=>!!window.Spill&&!!Sound&&(!song.kind||song.kind==='score'&&!!song.pdfData&&song.views.includes('chords'));
+// the melody and the order of the bars, asked of the note engine: the notes of the first instrument only,
+// and no sound from chord signs or rhythm slashes
+async function engineTune(files,name){
+  const copy={...files},doc=new DOMParser().parseFromString(files[name],'application/xml'),score=kid(doc.documentElement,'Score');
+  const parts=kids(score,'Part'),mine=parts.find(p=>!isDrums(p))??parts[0],own=stavesOf(score,p=>p===mine);
+  for(const staff of kids(score,'Staff'))for(const note of staff.querySelectorAll('Note'))
+    if(!own.has(staff.getAttribute('id'))||txt(note,'head')==='slash'){const off=doc.createElement('play');off.textContent='0';note.append(off);}
+  for(const h of score.querySelectorAll('Harmony,FretDiagram'))h.remove();
+  copy[name]=new XMLSerializer().serializeToString(doc);
+  for(const n of Object.keys(copy))if(n.endsWith('.mss'))copy[n]=setStyle(copy[n],'createMultiMeasureRests',0);
+  return withScore('mscz',await pack(copy),async engine=>{
+    const order=(await engine.rpc('measurePositions')).events.map(e=>e.elid);
+    const{notes,tempo}=Spill.midiOf(await engine.rpc('saveMidi',[true,true]));
+    return{order,melody:notes,tempo,piano:own.size>1};
+  });
+}
+async function tuneOf(song){
+  const edits=JSON.stringify(song.edits);
+  if(song.tune?.edits===edits)return song.tune;
+  song.m??=await(song.kind==='score'?fromNotePdf(song):fromMusicXml(song.doc));
+  await ensureFile(song);
+  const{files}=await prepare(song.m,null),name=Object.keys(files).find(n=>/^[^\/]*\.mscx$/.test(n)),mscx=files[name];
+  const chart=readChart(mscx,false,{edits:song.edits,file:song.file,keys:song.keys});
+  const staff=kids(kid(new DOMParser().parseFromString(mscx,'application/xml').documentElement,'Score'),'Staff')[0];
+  let sig={n:4,d:4};
+  const bars=kids(staff,'Measure').map(m=>{
+    const ts=m.querySelector('TimeSig');if(ts)sig={n:num(ts,'sigN',4),d:num(ts,'sigD',4)};
+    return{len:m.getAttribute('len')?fraction(m.getAttribute('len')):sig.n*1920/sig.d,sig,chords:[],carry:null};
+  });
+  for(const b of chart.bars){bars[b.at].chords=b.chords.map(c=>({pos:c.pos,...c.p}));bars[b.at].carry=b.carry?.p??null;}
+  const said=[...chart.bars.flatMap(b=>[...b.texts.map(t=>t.x),...b.labels]),...chart.tail].join(' ');
+  const written=()=>Spill.playOrder(Spill.marksOf(chart.bars,bars.length));
+  let out={order:null,melody:[],tempo:[],piano:false,lost:false};
+  if(song.kind==='score'){
+    // notes read from a PDF hold no melody, and the engine does not follow their jumps
+    const mark=song.pdfData.bars.flatMap(b=>b.texts??[]).find(t=>t.kind==='tempo'&&/=\D*\d{2,3}/.test(t.words))?.words;
+    const bpm=mark?Number(mark.match(/=\D*(\d{2,3})/)[1])*(/\u2669\s*\./.test(mark)?1.5:1):100;
+    out={...out,order:written(),tempo:[{t:0,bpm}]};
+  }else try{out={...out,...await engineTune(files,name)};}
+  catch(e){console.error(e);out={...out,order:written(),lost:true};}
+  // a simpler version written out after the song is not part of it
+  if(chart.section){const end=Math.max(...chart.bars.map(b=>b.at)),cut=out.order.findIndex(i=>i>end);if(cut>0)out.order=out.order.slice(0,cut);}
+  return song.tune={...out,edits,bars,swing:/swing|shuffle/i.test(said),chords:chart.chords>0};
+}
+const arranged=(tune,song)=>{
+  let semis=mod(tonic(view.key)[1]-tonic(song.orig)[1],12);if(semis>=6)semis-=12;
+  return Spill.arrange({bars:tune.bars,order:tune.order,melody:tune.melody,semis,swing:tune.swing,lead:tune.piano});
+};
+// the tempo of the song, and what you have set for it: counted in quarter notes, shown in the beat of the bar
+const ownTempo=()=>play.tune?.tempo[0]?.bpm??120;
+const chosenTempo=()=>tempos[view.song.rec.id]??ownTempo();
+const dotted=()=>{const sig=play.tune?.bars[0]?.sig;return!!sig&&sig.d===8&&sig.n>3&&sig.n%3===0;};
+function setTempo(bpm){
+  const id=view.song.rec.id;
+  if(bpm==null||Math.round(bpm)===Math.round(ownTempo()))delete tempos[id];
+  else tempos[id]=Math.round(Math.max(30,Math.min(260,bpm)));
+  try{localStorage.setItem('noteapp-tempo',JSON.stringify(tempos));}catch(e){}
+  play.run?.rate(chosenTempo()/ownTempo());playUi();
+}
+function playUi(){
+  $('play-open').setAttribute('aria-pressed',play.open);
+  $('pl-go').textContent=play.run?'■ Stopp':'▶ Spill';
+  $('pl-tempo').textContent=play.tune?(dotted()?'♩. = ':'♩ = ')+Math.round(chosenTempo()/(dotted()?1.5:1)):'Tempo';
+  for(const b of $('player').querySelectorAll('[data-mix]')){
+    const part=b.dataset.mix,none=!!play.tune&&(part==='melody'&&!play.tune.melody.length||(part==='piano'||part==='bass')&&!play.tune.chords);
+    b.disabled=none;b.setAttribute('aria-pressed',!none&&MIX[part]);
+  }
+}
+const usualNote=()=>!play.tune?'':play.tune.lost?'Melodien kunne ikke hentes fra denne noten.'
+  :view.song.kind==='score'?'Trykk på en takt for å starte der. PDF-låter har ikke melodi.':'Trykk på en takt for å starte der.';
+function stopPlaying(){play.token++;play.run?.stop();play.run=null;}
+// bar: a measure of the song; place: a spot in the playing order (to carry on in the same round of a repeat)
+async function startPlaying({place=null,count=MIX.count}={}){
+  stopPlaying();
+  const token=play.token,song=view.song;
+  $('pl-note').textContent='Gjør klar …';playUi();
+  try{
+    const[tune,buffers]=await Promise.all([tuneOf(song),Spill.load(play.ctx)]);
+    if(view.mode==='score')await scorePlaces(song,written());
+    if(token!==play.token||!play.open||view.song!==song)return;
+    play.tune=tune;
+    const arr=play.arr=arranged(tune,song);
+    let from=place!=null&&arr.bars[place]?place:play.from==null?0:arr.bars.findIndex(b=>b.at===play.from);
+    if(from<0)from=0;
+    if(!arr.bars.length)throw new Error('fant ingen takter');
+    // the clock of the sound runs on only when the browser allows it
+    if(play.ctx.state!=='running')await play.ctx.resume();
+    if(token!==play.token)return;
+    play.page=-1;play.place=from;
+    play.run=Spill.start(play.ctx,buffers,arr,{tempo:tune.tempo,from,rate:chosenTempo()/ownTempo(),count,
+      mute:Object.fromEntries(['piano','bass','drums','melody'].map(k=>[k,!MIX[k]])),
+      onPlace:({bar,beat})=>{
+        $('pl-note').textContent=bar<0?'Teller inn: '+beat:usualNote();
+        const i=bar<0?from:bar,now=arr.bars[i],next=arr.bars[i+1];
+        play.place=i;
+        // the page is turned one beat early, so that the eye gets there first
+        showPlace(now.at,bar>=0&&next&&beat>=Math.round(now.len/now.beat)-1?next.at:now.at);
+      },
+      onEnd:()=>{play.run=null;play.shown=null;drawPlace();$('pl-note').textContent=usualNote();playUi();}});
+    $('pl-note').textContent=usualNote();playUi();
+  }catch(e){
+    if(token!==play.token)return;
+    console.error(e);$('pl-note').textContent='Kunne ikke spille av: '+(e.message||e)+'.';playUi();
+  }
+}
+// after a change of key: go on from where it was
+const replay=()=>{if(play.run)startPlaying({place:play.place,count:false});};
+// lights the bar, and turns to its page when the music goes over to another one
+function showPlace(at,ahead){
+  play.shown=at;
+  const pages=infoNow()?.hits??[],page=pages.findIndex(list=>list.some(h=>h.at===ahead));
+  if(page>=0&&page!==play.page){
+    play.page=page;
+    if(page<view.page||page>=view.page+view.per){view.page=page-page%view.per;layout();$('stage').scrollTop=0;return;}
+  }
+  drawPlace();
+}
+function drawPlace(){
+  for(const m of $('spread').querySelectorAll('.now'))m.remove();
+  const info=play.open&&play.shown!=null&&infoNow();
+  if(!info)return;
+  const NS='http://www.w3.org/2000/svg';
+  for(const paper of $('spread').querySelectorAll('.paper'))for(const h of info.hits[view.pages.indexOf(paper)]??[]){
+    if(h.at!==play.shown)continue;
+    const svg=document.createElementNS(NS,'svg'),r=document.createElementNS(NS,'rect');
+    svg.setAttribute('class','now');svg.setAttribute('viewBox',`0 0 ${info.page.w} ${info.page.h}`);svg.setAttribute('preserveAspectRatio','xMidYMin meet');
+    for(const[k,v]of[['x',h.l],['y',h.base-h.sp*3.4],['width',h.r-h.l],['height',h.bottom-h.base+h.sp*3.4],['rx',h.sp*.8],['stroke-width',h.sp*.22]])r.setAttribute(k,v);
+    svg.append(r);paper.append(svg);
+  }
+}
+// the bar under the finger
+function barAt(e){
+  const paper=e.target.closest('.paper'),info=infoNow();
+  if(!paper||!info)return null;
+  const fit=fitOf(info.page),r=paper.getBoundingClientRect(),x=((e.clientX-r.left)/r.width*794-fit.left)/fit.k,y=(e.clientY-r.top)/r.height*1123/fit.k;
+  return(info.hits[view.pages.indexOf(paper)]??[]).filter(h=>x>=h.l&&x<h.r&&y>=h.top&&y<h.bottom).sort((a,b)=>Math.abs(y-a.base)-Math.abs(y-b.base))[0]??null;
+}
+// sound may only be started by a tap, and on an iPad it is heard with the silent switch on only if it says what it is
+function wake(){
+  play.ctx??=new Sound();play.ctx.resume().catch(()=>{});
+  try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
+}
+function openPlayer(){
+  wake();closeMenu();
+  // from the page you are on
+  const here=view.page?(infoNow()?.hits[view.page]??[]):[];
+  Object.assign(play,{open:true,from:here.length?Math.min(...here.map(h=>h.at)):null,shown:null,tune:view.song.tune??null});
+  $('player').hidden=false;playUi();layout();
+  startPlaying();
+}
+function closePlayer(){
+  if(!play.open)return;
+  stopPlaying();Object.assign(play,{open:false,shown:null,from:null,tune:null,arr:null});
+  $('player').hidden=true;playUi();drawPlace();layout();
+}
+$('play-open').onclick=()=>{if(play.open)closePlayer();else openPlayer();};
+$('pl-close').onclick=closePlayer;
+$('pl-go').onclick=()=>{
+  if(play.run){stopPlaying();$('pl-note').textContent=usualNote();playUi();return;}
+  wake();startPlaying();
+};
+$('pl-first').onclick=()=>{wake();play.from=null;view.page=0;layout();startPlaying();};
+const tempoStep=d=>{if(play.tune)setTempo((Math.round(chosenTempo()/(dotted()?1.5:1)/4)+d)*4*(dotted()?1.5:1));};
+$('pl-slower').onclick=()=>tempoStep(-1);$('pl-faster').onclick=()=>tempoStep(1);
+$('pl-tempo').onclick=()=>{if(play.tune)setTempo(null);};
+for(const b of $('player').querySelectorAll('[data-mix]'))b.onclick=()=>{
+  const part=b.dataset.mix;MIX[part]=!MIX[part];
+  try{localStorage.setItem('noteapp-mix',JSON.stringify(MIX));}catch(e){}
+  if(part!=='count')play.run?.mute(part,!MIX[part]);
+  playUi();
+};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'&&play.run){stopPlaying();playUi();}});
+
 /* ---------- correcting chords ---------- */
 // A correction lies on top of the file, stored in the file's own key. "Enkel" has corrections of its own.
 let spot=null; // the place being corrected

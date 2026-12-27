@@ -108,6 +108,88 @@ IPAD = ('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 '
         '(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
 
 
+async def playing(browser, url, songs, shots):
+    """avspillingen: komp av akkordene, melodi av notene, og takta som lyder er merket på siden"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    await context.add_init_script("localStorage.setItem('noteapp-taps','1')")
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(800)
+    await page.set_input_files('#file', str(songs / 'sang.mscz'))
+    await page.wait_for_function('songs.length>0', timeout=120000)
+
+    async def started():
+        await page.wait_for_function("play.run&&document.querySelectorAll('.now rect').length>0", timeout=60000)
+
+    async def tap(at):
+        spot = await page.evaluate("""at=>{const i=infoNow(),h=i.hits[view.page].find(x=>x.at===at),r=document.querySelector('.paper').getBoundingClientRect(),f=fitOf(i.page);
+            return{x:r.x+((h.l+h.r)/2*f.k+f.left)/794*r.width,y:r.y+h.base*f.k/1123*r.height}}""", at)
+        await page.mouse.click(spot['x'], spot['y'])
+
+    await open_song(page, 'Sang med ord')
+    await page.evaluate("window.said=[];new MutationObserver(()=>said.push(document.querySelector('#pl-note').textContent))"
+                        ".observe(document.querySelector('#pl-note'),{childList:true,characterData:true,subtree:true})")
+    await page.click('#play-open')
+    await started()
+    await page.wait_for_function("(i=>i>=0&&said.slice(i).some(t=>!t.startsWith('Teller')))(said.findIndex(t=>t.startsWith('Teller')))",
+                                 timeout=20000)
+    counted = await page.evaluate("[...new Set(said.filter(t=>t.startsWith('Teller')))]")
+    check('opptellingen går 1, 2, 3, 4', counted == [f'Teller inn: {n}' for n in (1, 2, 3, 4)], counted)
+    check('«Spill» åpner avspilleren og starter', await page.locator('#player').is_visible() and await page.inner_text('#pl-go') == '■ Stopp')
+    parts = await page.evaluate("[...new Set(play.arr.events.map(e=>e.part))].sort()")
+    check('piano, bass, trommer og melodi', parts == ['bass', 'drums', 'melody', 'piano'], parts)
+    order = await page.evaluate('play.tune.order')
+    check('repetisjonen spilles', order == [0, 1, 0, 1, 2, 3], order)
+    await tap(2)
+    await page.wait_for_function('play.from===2&&play.run')
+    await page.wait_for_function('play.shown===2', timeout=20000)
+    check('et trykk på en takt starter der', await page.evaluate('play.arr.bars[play.place].at') == 2)
+    await page.screenshot(path=str(shots / '40-spiller.png'))
+    was = await page.inner_text('#pl-tempo')
+    await page.click('#pl-faster')
+    quicker = await page.inner_text('#pl-tempo')
+    await page.click('#pl-tempo')
+    check('tempoet kan økes, og et trykk på det går tilbake', was != quicker and await page.inner_text('#pl-tempo') == was,
+          (was, quicker))
+    await page.click('[data-mix="drums"]')
+    check('et instrument kan slås av', await page.get_attribute('[data-mix="drums"]', 'aria-pressed') == 'false')
+    await page.click('[data-mix="drums"]')
+    low = await page.evaluate("Math.min(...play.arr.events.filter(e=>e.part==='melody').map(e=>e.p))")
+    await page.click('#up')
+    await page.wait_for_function(f"play.run&&Math.min(...play.arr.events.filter(e=>e.part==='melody').map(e=>e.p))==={low}+1", timeout=60000)
+    check('ny toneart høres med en gang', True)
+    await page.click('#m-chords')
+    await settled(page)
+    await started()
+    check('takta er merket på akkordarket også', await page.locator('.now rect').count() == 1)
+    await page.screenshot(path=str(shots / '41-spiller-akkorder.png'))
+    peak = await page.evaluate("""async()=>{const ctx=new OfflineAudioContext(1,44100*6,44100),buffers=await Spill.load(ctx);
+        Spill.render(ctx,buffers,play.arr,{tempo:play.tune.tempo,count:false});
+        const d=(await ctx.startRendering()).getChannelData(0);let top=0;for(const v of d)top=Math.max(top,Math.abs(v));return top;}""")
+    check('det kommer lyd, uten å klippe', .1 < peak < 1, peak)
+    await page.click('#pl-close')
+    check('lukket: stille og umerket', await page.locator('#player').is_hidden() and await page.locator('.now').count() == 0
+          and await page.evaluate('!play.run'))
+
+    # newer MuseScore files give no number on the staves inside a part, and a part may be drums
+    heard = await page.evaluate(r"""async()=>{const{files}=await prepare(view.song.m,null),name=Object.keys(files).find(n=>/^[^\/]*\.mscx$/.test(n));
+        files[name]=files[name].replace(/(<Part[^>]*>\s*)<Staff id="1">/,'$1<Staff>');
+        return(await engineTune(files,name)).melody.length;}""")
+    check('melodien finnes også når notelinja ikke har nummer i instrumentet', heard > 0, heard)
+    drum = await page.evaluate(r"""()=>{const note='<Measure><voice><KeySig><accidental>0</accidental></KeySig><Chord><durationType>whole</durationType><Note><pitch>38</pitch><tpc>16</tpc></Note></Chord></voice></Measure>';
+        const xml='<museScore><Score><Part><Staff/><Instrument/></Part><Part><Staff/><Instrument><Drum pitch="38"/></Instrument></Part><Staff id="1">'+note+'</Staff><Staff id="2">'+note+'</Staff></Score></museScore>';
+        return[...transposeMscx(xml,2).matchAll(/<pitch>(\d+)<\/pitch>/g)].map(m=>Number(m[1]));}""")
+    check('trommenoter flyttes ikke', drum == [40, 38], drum)
+
+    await page.click('#back')
+    check('tilbake til lista: stille', await page.evaluate('!play.run&&!play.open'))
+    check('ingen feil i konsollen under avspilling', not errors, errors[:5])
+    await context.close()
+
+
 async def first_time(browser, url, songs, shots):
     """en helt ny iPad: bildet av hvor man trykker, og kortet om Hjem-skjermen"""
     context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, user_agent=IPAD)
@@ -881,6 +963,9 @@ async def main(shots):
             check('og «Angre» henter den gamle tilbake', await held() == three, (three, await held()))
 
             check('ingen feil i konsollen', not errors, errors[:5])
+
+            print('Avspilling')
+            await playing(browser, url, songs, shots)
 
             print('Første gang på en iPad')
             await first_time(browser, url, songs, shots)

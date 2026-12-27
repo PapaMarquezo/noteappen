@@ -55,4 +55,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   place of does not come back from that address (`noteapp-avlost`).
 - «Klar uten nett» only when both the app's files and the songs have been seen to be on the device.
 - The picture of where to tap is shown once on a device.
+- «▶ Spill»: the chords give piano, bass and drums, the notes give the melody (PDF songs have none, text sheets are
+  not played). It plays what the sheet says (repeats, endings, D.S., coda) in the sounding key shown, and a tap on a
+  bar starts there. The logic is in `kilde/src/spill.js` (`node kilde/test/test_spill.js`); the sounds in `lyd/` are
+  made by `kilde/lyd/lag_lyder.py`.
 - Push only when the owner asks: a push changes the live site.
