@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import functools
 import http.server
+import json
 import pathlib
 import re
 import shutil
@@ -138,6 +139,39 @@ async def new_version(browser, shots):
             await page.locator('#update button').click()
         check('«Oppdater» bytter til den nye', await runs(page, 'tre'))
         check('varselet er borte etterpå', await page.locator('#update').count() == 0)
+
+        # den nye svarer ikke på beskjeden (slik Safari kan gjøre): knappen skal likevel hente den
+        await page.wait_for_timeout(1500)
+        await page.click('#tab-songs')
+        release(copy, 'fire')
+        sw = copy / 'sw.js'
+        sw.write_text(sw.read_text().replace("if(e.data==='update')self.skipWaiting();", ''))
+        await page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
+        await page.locator('#update').wait_for(timeout=120000)
+        async with page.expect_navigation(timeout=90000):
+            await page.locator('#update button').click()
+        check('«Oppdater» virker også når den nye ikke svarer', await runs(page, 'fire'))
+        check('og varselet er borte', await page.locator('#update').count() == 0)
+        await context.close()
+
+
+async def stuck_version(browser):
+    """en eldre utgave, der «Oppdater» kunne bli stående: den nye tar over selv og laster siden på nytt"""
+    with site() as (url, copy):
+        local = copy / 'local.js'
+        current = local.read_text()
+        local.write_text(current.replace('oppdater:2', 'gammel'))
+        context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True)
+        page = await context.new_page()
+        await page.goto(url)
+        await page.wait_for_function('navigator.serviceWorker.controller', timeout=120000)
+        await page.click('#tab-songs')
+        local.write_text(current)
+        release(copy, 'ny')
+        async with page.expect_navigation(timeout=120000):
+            await page.evaluate('navigator.serviceWorker.getRegistration().then(r=>{r.update()})')
+        check('en utgave som sto fast blir byttet av seg selv', await runs(page, 'ny'))
+        check('uten varsel etterpå', await page.locator('#update').count() == 0)
         await context.close()
 
 
@@ -198,7 +232,15 @@ async def main(shots):
             check('setlisten har tre låter', await titles(page, '#set-items') == order, await titles(page, '#set-items'))
             await page.wait_for_timeout(500)
             options = await page.locator('#set-items select').nth(2).locator('option').all_inner_texts()
-            check('moll-låta får moll-tonearter', options[0] == 'Original (Dm)' and 'D moll' in options, options[:3])
+            check('moll-låta får moll-tonearter', options[0] == 'Original (Dm)' and 'Dm' in options and 'F' not in options, options[:3])
+
+            top = page.locator('#set-items li').nth(2).locator('.top')
+            check('den øverste kan ikke flyttes opp', await page.locator('#set-items li .top').first.is_disabled())
+            await top.click()
+            await page.wait_for_timeout(300)
+            got = await titles(page, '#set-items')
+            check('«Flytt øverst» flytter låta øverst', got == ['1. Mollvise', '2. Testvise i F', '3. Prøvelåt i G'], got)
+            await drag(page, '#set-items', 0, 2, touch=False)
             await shot('04-setliste')
 
             await drag(page, '#set-items', 2, 0, touch=False)
@@ -231,7 +273,7 @@ async def main(shots):
             await open_song(page, 'Mollvise')
             check('moll oppdages', await page.evaluate('view.song.minor') is True)
             shown = await page.evaluate("$('key').selectedOptions[0].text")
-            check('tonearten heter D moll', shown == 'D moll', shown)
+            check('tonearten heter Dm', shown == 'Dm', shown)
             check('ingen tilbake-knapp i original toneart', not await page.is_visible('#orig'))
             await page.click('#up')
             await settled(page)
@@ -244,7 +286,7 @@ async def main(shots):
             await page.click('#as-major')
             await page.wait_for_timeout(500)
             shown = await page.evaluate("$('key').selectedOptions[0].text")
-            check('kan bytte til dur', shown == 'F dur', shown)
+            check('kan bytte til dur', shown == 'F', shown)
             await page.click('#as-minor')
             await page.click('#edit')
             await page.click('#back')
@@ -281,9 +323,9 @@ async def main(shots):
                 return keys, download.suggested_filename, size
 
             keys, filename, size = await key_names('B')
-            check('med B som valg heter tonearten B', 'B dur' in keys and 'H dur' not in keys, keys)
+            check('med B som valg heter tonearten B', 'B' in keys and 'H' not in keys, keys)
             keys, filename, size = await key_names('H')
-            check('med H som valg heter tonearten H', 'H dur' in keys and 'B dur' not in keys, keys)
+            check('med H som valg heter tonearten H', 'H' in keys and 'B' not in keys, keys)
             check('PDF kan eksporteres', filename.startswith('Prøvelåt i G - G') and size > 5000, (filename, size))
 
             print('Akkordarket med mange akkorder')
@@ -296,6 +338,152 @@ async def main(shots):
             lines = await page.evaluate('view.song.plan.lines.map(l=>l.length)')
             check('trange linjer deles når siden har plass', max(lines) == 4, lines)
             await shot('08-tett')
+            await page.click('#back')
+
+            print('Innstillinger')
+            await page.click('#tab-songs')
+            await page.locator('#settings').evaluate('d=>d.open=true')
+            got = await texts(page, '#inst option')
+            check('instrumentene heter C, B♭ og E♭', got == ['C-instrument', 'B♭-instrument', 'E♭-instrument'], got)
+            got = await texts(page, '#hb option')
+            check('tonenavnene vises som rekker', got == ['A, H, C', 'A, B, C'], got)
+            boxes = [await page.locator(s).bounding_box() for s in ['#inst', '#hb']]
+            check('de to valgene står rett under hverandre',
+                  abs(boxes[0]['x'] - boxes[1]['x']) < 1 and abs(boxes[0]['width'] - boxes[1]['width']) < 1
+                  and boxes[1]['y'] - boxes[0]['y'] - boxes[0]['height'] >= 4, boxes)
+            check('sikkerhetskopien ligger i innstillingene', await page.is_visible('#settings #backup'))
+            await shot('11-innstillinger')
+
+            print('Delnavn, ringtall og toneart')
+            own = await page.evaluate("""(()=>{
+                const xml=adaptScore('<StaffText><text>VERS</text></StaffText><StaffText><text>rit.</text></StaffText>');
+                return xml.split('</StaffText>').map(x=>x.includes('<frameType>1</frameType>')&&x.includes('<b>'));
+            })()""")
+            check('delnavn får boks i notene, annen tekst får det ikke', own[:2] == [True, False], own)
+            letter = await page.evaluate("adaptScore('<RehearsalMark><text>A</text></RehearsalMark>')")
+            check('en enkelt bokstav får sirkel', '<frameType>2</frameType>' in letter, letter)
+
+            async def add(name):
+                await page.click('#tab-songs')
+                had = await page.evaluate('songs.length')
+                await page.set_input_files('#file', str(songs / f'{name}.mscz'))
+                await page.wait_for_function(f'songs.length>{had}', timeout=120000)
+
+            async def drawn(title, mode):
+                """sidene slik de vises, som SVG"""
+                await open_song(page, title)
+                if await page.evaluate(f"view.mode!=='{mode}'"):
+                    await page.click(f'#m-{mode}')
+                    await settled(page)
+                return await page.evaluate("Promise.all(view.pages.map(p=>fetch(p.querySelector('img').src).then(r=>r.text())))")
+
+            await add('deler')
+            notes = await drawn('Vise med deler', 'notes')
+            await shot('12-deler-noter')
+            await page.click('#back')
+            sheet = await drawn('Vise med deler', 'chords')
+            await shot('12-deler-akkorder')
+            check('tonearten står i en boks i notene og i akkordene',
+                  'class="KeyBadge"' in notes[0] and 'class="KeyBadge"' in sheet[0])
+            head = await page.evaluate('view.song.look.head')
+            check('overskriften med ringtallet er den samme i akkordene',
+                  head['body'] in sheet[0] and len(head['boxes']) >= 4, len(head['boxes']))
+            marks = [(float(h), float(r)) for h, r in
+                     re.findall(r'<rect [^>]*height="([\d.]+)" rx="([\d.]+)" class="Mark"', sheet[0])]
+            check('delnavnene har helt runde ender i akkordene',
+                  len(marks) >= 3 and all(abs(r - h / 2) < .2 for h, r in marks), marks)
+            framed = re.findall(r'<path\b[^>]*class="(?:RehearsalMark|StaffText)"[^>]*stroke[^>]*>', notes[0])
+            check('delnavnene tegnes om i notene også', framed and '#000100' not in notes[0], len(framed))
+            await page.click('#back')
+
+            print('Større og mindre akkorder')
+
+            async def layout():
+                await page.evaluate("view.song.charts.get(chartId())")
+                await settled(page)
+                return await page.evaluate("""(()=>{
+                    const hits=view.song.info.get(chartId()).hits,rows={};
+                    for(const h of hits[0])rows[Math.round(h.base)]=(rows[Math.round(h.base)]||0)+1;
+                    return{zoom:view.song.zoom,perLine:Math.max(...Object.values(rows)),
+                        size:Math.round(hits[0].flatMap(h=>h.chords)[0].w),pages:view.pages.length};
+                })()""")
+
+            await drawn('Tett med akkorder', 'chords')
+            normal = await layout()
+            for _ in range(3):
+                await page.click('#bigger')
+                bigger = await layout()
+            check('større akkorder gir færre takter per linje',
+                  bigger['size'] > normal['size'] * 1.4 and bigger['perLine'] < normal['perLine'], (normal, bigger))
+            await shot('16-storre')
+            saved = await page.evaluate("localStorage.getItem('noteapp-size')")
+            check('størrelsen huskes på enheten', saved and 3 in json.loads(saved).values(), saved)
+            await page.click('#size-auto')
+            again = await layout()
+            check('«Auto» gir arket slik det var', again == normal, (normal, again))
+            for _ in range(2):
+                await page.click('#smaller')
+                smaller = await layout()
+            check('A− gjør akkordene mindre', smaller['size'] < normal['size'] * .85, (normal, smaller))
+            check('A− stopper på det minste', await page.is_disabled('#smaller'))
+            await page.click('#size-auto')
+            await layout()
+            await page.click('#back')
+
+            print('Takter med mange akkorder')
+            await add('blandet')
+            await drawn('Blandet', 'chords')
+            widths = await page.evaluate("[...view.song.info.values()].pop().hits.flat().slice(0,4).map(h=>Math.round(h.r-h.l))")
+            check('takten med mange akkorder er bredere', widths[2] > widths[0] * 1.15, widths)
+            await shot('13-blandet')
+            await page.click('#back')
+
+            print('Akkordene likt i noter og akkorder')
+            await add('valg')
+
+            async def names():
+                return await page.evaluate("[...view.song.info.get(view.key+(view.easy?' enkel':'')).hits]"
+                                           ".flat().sort((a,b)=>a.at-b.at).flatMap(h=>h.chords.filter(c=>!c.carried)"
+                                           ".map(c=>c.p.n))")
+
+            sheet = await drawn('Akkorder til valg', 'chords')
+            await shot('15-valg-akkorder')
+            got = await names()
+            check('akkordene heter det samme som i notene',
+                  got == ['', 'm', '', 'm7', '7', '', 'm7b5', '7#5', 'dim7', 'maj9', ''], got)
+            check('akkorden i parentes står over som et alternativ', 'class="Alternative"' in sheet[0])
+            await page.click('#easy')
+            await settled(page)
+            got = await names()
+            check('«Enkel» forenkler bare det som blir lettere av det',
+                  got == ['', 'm', '', 'm', '', '', 'm7b5', '7#5', 'dim7', '', ''], got)
+            await page.click('#full')
+            await settled(page)
+            await page.click('#back')
+
+            await drawn('Akkorder til valg', 'notes')
+            await shot('15-valg-noter')
+            # høyden på hvert tegn over den øverste linja, regnet i mellomrom mellom notelinjene
+            over = await page.evaluate("""Promise.all(view.pages.slice(0,1).map(p=>fetch(p.querySelector('img').src)
+                .then(r=>r.text()).then(svg=>{
+                    const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
+                    const top=Math.min(...[...doc.querySelectorAll('polyline.StaffLines')]
+                        .map(l=>Number(l.getAttribute('points').split(/[ ,]+/)[1])));
+                    return [...doc.querySelectorAll('path.Harmony')].map(pathBox).filter(b=>b.b<top&&b.b>top-SP*12)
+                        .map(b=>[(top-b.b)/SP,b.l/SP,b.r/SP]);
+                }))).then(x=>x[0])""")
+            low = min(o[0] for o in over)
+            raised = [o for o in over if o[0] > low + 1]
+            width = max(o[2] for o in raised) - min(o[1] for o in raised) if raised else 0
+            check('akkordene på en linje står på lik høyde, bare alternativet over', 0 < width < 6,
+                  (round(low, 1), len(over), len(raised), round(width, 1)))
+            await page.click('#back')
+
+            print('Én side')
+            await add('nesten')
+            pages = await drawn('Nesten to sider', 'notes')
+            check('noter som nesten får plass, trekkes sammen til én side', len(pages) == 1, len(pages))
+            await shot('14-en-side')
             await page.click('#back')
 
             print('Korte og lange låter')
@@ -311,23 +499,26 @@ async def main(shots):
                     return Math.max(...info.hits.flat().map(h=>h.bottom/info.page.h));
                 })()""")
                 pages = await page.evaluate('view.pages.length')
+                notes = await page.evaluate('view.song.look.reach')
                 await shot(f'10-{title}')
                 await page.click('#back')
-                return found, pages
+                return found, pages, notes
 
             for name in ['lang']:
                 had = await page.evaluate('songs.length')
                 await page.set_input_files('#file', str(songs / f'{name}.mscz'))
                 await page.wait_for_function(f'songs.length>{had}', timeout=120000)
-            low, pages = await lowest('Lang vise')
-            check('en lang låt fyller siden', low > .8 and pages == 1, (low, pages))
-            low, pages = await lowest('Testvise i F')
+            low, pages, notes = await lowest('Lang vise')
+            check('akkordene tar omtrent like stor plass som notene', abs(low - notes) < .15 and pages == 1,
+                  (low, notes, pages))
+            low, pages, notes = await lowest('Testvise i F')
             check('en kort låt blir stående øverst', low < .4, low)
 
             check('ingen feil i konsollen', not errors, errors[:5])
 
             print('Ny versjon')
             await new_version(browser, shots)
+            await stuck_version(browser)
             await browser.close()
     print(f'\n{len(FAILED)} feil' if FAILED else '\nAlt gikk bra.')
     return 1 if FAILED else 0

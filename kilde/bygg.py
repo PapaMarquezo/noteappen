@@ -53,10 +53,11 @@ def wrap(files, names):
 (OUT / 'engine' / 'pdfnotes.js').write_text(
     "// Note PDFs made by MuseScore or Sibelius: read the page, move the notes, write the page back. The glyph outlines are MuseScore's own fonts (SIL OFL).\n"
     "'use strict';\nwindow.NotePdf=(()=>{\nconst parts={};\n" + wrap(['parse.js', 'sib.js'], 'readPage')
-    + wrap(['transpose.js'], 'openSheet,transposePdf') + wrap(['chart.js'], 'chartData')
+    + wrap(['transpose.js'], 'openSheet,transposePdf,dressPdf') + wrap(['chart.js'], 'chartData')
     + f"const glyphs={(PDF / 'glyphs.json').read_text()};\n"
     "return{open:(lib,bytes)=>parts.openSheet(lib,bytes,parts.readPage),\n"
     "  transpose:(lib,bytes,key,octave,more)=>parts.transposePdf(lib,bytes,key,glyphs,parts.readPage,octave,{...more,chart:parts.chartData}),\n"
+    "  dress:(lib,bytes,badge)=>parts.dressPdf(lib,bytes,parts.readPage,badge),\n"
     "  chart:async(lib,bytes)=>parts.chartData(await parts.openSheet(lib,bytes,parts.readPage))};\n})();\n")
 
 # The engine's worker is made from a text in memory. Such a worker cannot count on the stored files

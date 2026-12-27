@@ -110,9 +110,26 @@ function chordsOf(page,model){
     if(y>s.top||y<s.top-s.sp*12)return;
     // the whole rest of the word must be chord writing, so "Coda" and "Bro" stay words
     if(m&&(!SUFFIX.test(m[3])||/[.,]$/.test(text)))return;
-    out.push({el:i,text,x:el.glyphs[0].x,y,s});
+    out.push({el:i,text,x:el.glyphs[0].x,y,s,pre:[],post:[]});
   });
+  bracketsOf(page,model,out);
   return out;
+}
+// Jazz chord fonts draw the brackets as signs of their own. Each one belongs to the chord beside it, so that it
+// is read with the name and moves with it.
+const BRACKET={'\ue875':'(','\ue876':')','\ue879':'(','\ue87a':')','(':'(',')':')'};
+const rightOf=(page,c)=>Math.max(...page.els[c.el].glyphs.map(g=>g.x+g.w));
+function bracketsOf(page,model,chords){
+  page.els.forEach((el,i)=>{
+    if(!el.glyphs.length||!el.glyphs.every(g=>BRACKET[g.ch]))return;
+    for(const g of el.glyphs){
+      const side=BRACKET[g.ch],sp=model.near(g.y).sp;
+      const apart=c=>side==='('?c.x-(g.x+g.w):g.x-rightOf(page,c);
+      const c=chords.filter(c=>Math.abs(c.y-g.y)<sp*.8&&apart(c)>-sp*.7&&apart(c)<sp*1.5).sort((a,b)=>apart(a)-apart(b))[0];
+      if(!c)continue;
+      if(side==='('){c.pre.push(i);c.text='('+c.text;}else{c.post.push(i);c.text+=')';}
+    }
+  });
 }
 function rootsIn(glyphs){   // where the root and the bass note sit in the run
   const spots=[{at:glyphs.findIndex(g=>/^[A-H]$/.test(g.ch)),len:1}];
@@ -269,42 +286,62 @@ function splice(page,out,extra){
 }
 const chordSet=(glyphs,page)=>glyphs[page.els.some(e=>e.glyphs.some(g=>/MuseJazz/.test(g.base)))?'MuseJazzText':'Edwin'];
 // Chords that would run into each other make room. With "mine" set, only where a corrected chord is involved.
+// A chord written above another (an alternative) is not in its way.
 function makeRoom(room,staffs,chordEl,mine){
   for(const s of staffs){
-    const row=room.filter(r=>r.c.s===s).sort((a,b)=>a.x0-b.x0),gap=s.sp*.55;
-    for(let i=1;i<row.length;i++){
-      const prev=row[i-1],r=row[i];
+    const all=room.filter(r=>r.c.s===s).sort((a,b)=>a.x0-b.x0),gap=s.sp*.55,rows=[];
+    for(const r of all){
+      let row=rows.find(o=>Math.abs(o.y-r.y)<s.sp*1.5);
+      if(!row)rows.push(row={y:r.y,list:[]});
+      row.list.push(r);
+    }
+    for(const{list}of rows)for(let i=1;i<list.length;i++){
+      const prev=list[i-1],r=list[i];
       let need=prev.x1+prev.push+gap-r.x0;if(need<=0||mine&&!prev.mine&&!r.mine)continue;
       // first the one before steps left, as far as it has room; then this one steps right
-      const free=prev.x0+prev.push-(i>1?row[i-2].x1+row[i-2].push+gap:s.x0),left=Math.max(0,Math.min(need,free,s.sp*1.6));
+      const free=prev.x0+prev.push-(i>1?list[i-2].x1+list[i-2].push+gap:s.x0),left=Math.max(0,Math.min(need,free,s.sp*1.6));
       prev.push-=left;r.push+=need-left;r.mine=true;
     }
-    for(const r of row)if(r.push)chordEl.set(r.c.el,`q 1 0 0 1 ${n2(r.push)} 0 cm\n${chordEl.get(r.c.el)}Q\n`);
+    for(const r of all)if(r.push)for(const el of[r.c.el,...(r.c.pre||[]),...(r.c.post||[])])
+      if(chordEl.get(el))chordEl.set(el,`q 1 0 0 1 ${n2(r.push)} 0 cm\n${chordEl.get(el)}Q\n`);
   }
 }
+const slid=(page,i,dx)=>{const src=page.src.slice(page.els[i].s,page.els[i].e);return dx?`q 1 0 0 1 ${n2(dx)} 0 cm\n${src}\nQ\n`:src+'\n';};
+// Brackets that stand apart from a chord's name: they follow its two ends. left and right say how far each end
+// has moved; a name written anew with brackets of its own, or taken away, takes the old ones with it.
+function sideBrackets(page,c,chordEl,left,right,gone){
+  const beside=(list,side)=>{for(const i of list)chordEl.set(i,gone?'':slid(page,i,side));};
+  beside(c.pre,left);beside(c.post,right);
+}
+// how far a chord reaches, brackets and all
+const spanOf=(page,c)=>{const g=[c.el,...c.pre,...c.post].flatMap(i=>page.els[i].glyphs);return[Math.min(...g.map(o=>o.x)),Math.max(...g.map(o=>o.x+o.w))];};
 // The page is not moved: only the corrections, and B or H where another naming is asked for
 function correctPage(page,model,opt){
   const chords=chordsOf(page,model),set=opt.fixes&&chordSet(opt.glyphs,page),sup=opt.fixes&&raisedOn(page,chords),chordEl=new Map(),room=[],extra=[],added=[];
   for(const c of chords){
     const g=page.els[c.el].glyphs,el=page.els[c.el],mine=!!opt.fixes?.swap.has(c.el);
-    let width=Math.max(...g.map(o=>o.x+o.w))-g[0].x,anew=mine;
+    const end=rightOf(page,c),[from,to]=spanOf(page,c);
+    let width=end-g[0].x,anew=mine,grown=0;
     if(mine){
-      const w=corrected(set,opt.fixes.swap.get(c.el),g[0].x,g[0].y,g[0].size,c.s,sup,opt);
-      chordEl.set(c.el,w.ops);width=w.width;
+      const fix=opt.fixes.swap.get(c.el),w=corrected(set,fix,g[0].x,g[0].y,g[0].size,c.s,sup,opt);
+      const gone=!fix?.name||fix.name.includes('(')||fix.name.includes(')');
+      chordEl.set(c.el,w.ops);width=w.width;grown=g[0].x+w.width-end;
+      sideBrackets(page,c,chordEl,0,grown,gone);
     }else{
       const other=opt.rename&&lettered(g,0,opt.glyphs,(l,a)=>renamed(l,a,opt.naming));
-      if(other?.changed){chordEl.set(c.el,other.ops);width=other.end-g[0].x;anew=true;}
+      if(other?.changed){chordEl.set(c.el,other.ops);width=other.end-g[0].x;grown=other.end-end;anew=true;}
       else chordEl.set(c.el,page.src.slice(el.s,el.e)+'\n');
+      sideBrackets(page,c,chordEl,0,grown,false);
     }
-    if(width)room.push({c,x0:g[0].x,x1:g[0].x+width,push:0,mine:anew});
+    if(width)room.push({c,y:c.y,x0:from,x1:Math.max(g[0].x+width,to+grown),push:0,mine:anew});
   }
   (opt.fixes?.add||[]).forEach((a,i)=>{
     const id='add'+i,w=corrected(set,a,a.x,a.y,a.size,a.s,sup,opt);
-    added.push(id);chordEl.set(id,w.ops);room.push({c:{el:id,s:a.s},x0:a.x,x1:a.x+w.width,push:0,mine:true});
+    added.push(id);chordEl.set(id,w.ops);room.push({c:{el:id,s:a.s},y:a.y,x0:a.x,x1:a.x+w.width,push:0,mine:true});
   });
   makeRoom(room,model.staffs,chordEl,true);
   const out=new Map();
-  for(const c of chords)if(chordEl.get(c.el)!==page.src.slice(page.els[c.el].s,page.els[c.el].e)+'\n')out.set(c.el,chordEl.get(c.el));
+  for(const c of chords)for(const i of[c.el,...c.pre,...c.post])if(chordEl.get(i)!==page.src.slice(page.els[i].s,page.els[i].e)+'\n')out.set(i,chordEl.get(i));
   for(const id of added)extra.push(chordEl.get(id));
   return{src:splice(page,out,extra)};
 }
@@ -497,9 +534,10 @@ function transposePage(page,model,opt){
     if(!(na&&nb&&na!==nb||na&&atEdge(b)||nb&&atEdge(a)))continue;
     const dy=s.shift(a[0]);
     const turned=n=>{if(!n)return true;const u=stemOf.get(n);if(u)return u.flipped;const k=s.sec(n.x).k;return(n.step>=-4)!==(n.step+k>=-4);};
-    if(na&&nb&&turned(na)&&turned(nb)){
-      const x0=na.x+na.w/2,x1=nb.x+nb.w/2,mid=x=>na.y+(nb.y-na.y)*(x1===x0?0:(x-x0)/(x1-x0))+dy;
-      setPath(c,shifted(c.p.segs,(x,y)=>[x,2*mid(x)-y-0]));
+    if(turned(na)&&turned(nb)){
+      // the stem has turned: the curve is mirrored about its notes, and then moves as far as they do (once)
+      const from=na||nb,to=nb||na,x0=from.x+from.w/2,x1=to.x+to.w/2,mid=x=>from.y+(to.y-from.y)*(x1===x0?0:(x-x0)/(x1-x0));
+      setPath(c,shifted(c.p.segs,(x,y)=>[x,2*mid(x)-y+dy]));
     }else lower(c,dy);
   }
   // ledger lines: the old ones go, new ones are drawn under each moved head
@@ -527,19 +565,39 @@ function transposePage(page,model,opt){
   for(const c of chords){
     const s=c.s,g=els[c.el].glyphs,sec=s.sec(c.x);
     const x0=mapX(s,c.x)-c.x;
+    const end=rightOf(page,c),[from,to]=spanOf(page,c);
     if(opt.fixes?.swap.has(c.el)){
-      const w=corrected(set,opt.fixes.swap.get(c.el),c.x+x0,c.y,g[0].size,s,sup,opt,sec);
-      chordEl.set(c.el,w.ops);if(w.width)room.push({c,x0:c.x+x0,x1:c.x+x0+w.width,push:0});
+      const fix=opt.fixes.swap.get(c.el),w=corrected(set,fix,c.x+x0,c.y,g[0].size,s,sup,opt,sec);
+      const gone=!fix?.name||fix.name.includes('(')||fix.name.includes(')'),right=c.x+x0+w.width-end;
+      chordEl.set(c.el,w.ops);sideBrackets(page,c,chordEl,x0,right,gone);
+      if(w.width)room.push({c,y:c.y,x0:from+x0,x1:gone?c.x+x0+w.width:to+right,push:0});
       continue;
     }
     const made=lettered(g,x0,glyphs,(l,a)=>moveName(l,a,sec,naming,sec.f1));
-    chordEl.set(c.el,made.ops);room.push({c,x0:c.x+x0,x1:made.end,push:0});
+    chordEl.set(c.el,made.ops);sideBrackets(page,c,chordEl,x0,made.end-end,false);
+    room.push({c,y:c.y,x0:from+x0,x1:to+made.end-end,push:0});
   }
   for(const a of opt.fixes?.add||[]){
     const id='add'+added.length,x=mapX(a.s,a.x),w=corrected(set,a,x,a.y,a.size,a.s,sup,opt,a.s.sec(a.x));
-    added.push({id,s:a.s,x,x1:x+w.width,y:a.y});chordEl.set(id,w.ops);room.push({c:{el:id,s:a.s},x0:x,x1:x+w.width,push:0});
+    added.push({id,s:a.s,x,x1:x+w.width,y:a.y});chordEl.set(id,w.ops);room.push({c:{el:id,s:a.s},y:a.y,x0:x,x1:x+w.width,push:0});
   }
   makeRoom(room,staffs,chordEl);
+  /* the chords of a line stand level. One that the sheet had pushed up, over a tie that is not there in this key,
+     comes down to the others; if it is still needed, the whole line is lifted below. An alternative written above
+     a chord goes where that chord goes. */
+  const level=new Map();
+  for(const s of staffs){
+    const sp=s.sp,row=chords.filter(c=>c.s===s);
+    const under=c=>row.find(d=>d!==c&&d.y-c.y>sp*1.5&&d.y-c.y<sp*5.5&&c.x<rightOf(page,d)+sp*.5&&rightOf(page,c)>d.x-sp*.5&&(/[()]/.test(c.text)||Math.abs(c.x-d.x)<sp));
+    const plain=row.filter(c=>!under(c));
+    if(!plain.length)continue;
+    const near=y=>plain.filter(c=>Math.abs(c.y-y)<sp*.3).length;
+    const base=plain.map(c=>c.y).sort((a,b)=>near(b)-near(a)||b-a)[0];
+    for(const c of row){
+      const main=under(c)||c,dy=base-main.y;
+      if(Math.abs(dy)>sp*.3&&Math.abs(dy)<sp*5)for(const i of[c.el,...c.pre,...c.post])level.set(i,dy);
+    }
+  }
 
   /* keep chords and words clear of the moved notes */
   const lift=new Map(),sink=new Map();
@@ -552,11 +610,12 @@ function transposePage(page,model,opt){
       const[x0,x1,y0,y1]=extent(segs);if(near((y0+y1)/2)!==s)continue;
       tops.push([x0,x1,y0]);bots.push([x0,x1,y1]);
     }
-    for(const f of s.arts){const v=marks.get(f.el)?.get(f.k);if(v?.dy!==undefined&&f.c===0xE4C0)tops.push([f.x,f.x+f.w,f.y+v.dy-sp*1.3]);}
+    for(const f of s.arts){const v=marks.get(f.el)?.get(f.k);if(v?.dy!==undefined&&f.c===0xE4C0)tops.push([f.x,f.x+f.w,f.y+v.dy-sp*1.8]);}
     for(const a of accents)if(a.s===s)tops.push([a.x,a.x+a.w,a.top]);
     for(const c of[...chords,...added.filter(a=>a.s===s)]){
       if(c.s!==s)continue;const x1=c.id?c.x1:Math.max(...els[c.el].glyphs.map(g=>g.x+g.w));
-      for(const t of tops)if(t[1]>c.x-sp*.3&&t[0]<x1+sp*.3)up=Math.max(up,c.y+sp*.45-t[2]);
+      const y=c.y+(c.id?0:level.get(c.el)||0);
+      for(const t of tops)if(t[1]>c.x-sp*.3&&t[0]<x1+sp*.3)up=Math.max(up,y+sp*.45-t[2]);
     }
     const words=els.map((el,i)=>({el,i})).filter(({el,i})=>!chordEl.has(i)&&el.glyphs.length&&!el.glyphs.some(g=>between(code(g),0xE000,0xF8FF))&&el.glyphs[0].y>s.bot&&el.glyphs[0].y<s.bot+sp*14&&near(el.glyphs[0].y)===s);
     // hairpins and dashed lines under the staff give way too
@@ -566,7 +625,7 @@ function transposePage(page,model,opt){
       for(const b of bots)if(b[1]>x0&&b[0]<x1)down=Math.max(down,b[2]+sp*.3-(el.glyphs[0].y-h));
     }
     for(const{box}of under)for(const b of bots)if(b[1]>box.x0&&b[0]<box.x1)down=Math.max(down,b[2]+sp*.3-box.y0);
-    if(up)lift.set(s,Math.min(up,sp*5));
+    if(up)lift.set(s,Math.min(up,sp*7));
     if(down)sink.set(s,{by:Math.min(down,sp*4),set:new Set([...words,...under].map(w=>w.i))});
   }
 
@@ -594,7 +653,7 @@ function transposePage(page,model,opt){
   /* the title and the names at the head of the page give way to chords that are lifted into them */
   const first=staffs.reduce((a,b)=>b.top<a.top?b:a),head=new Set();let headUp=0;
   if(lift.get(first)){
-    const sp=first.sp,row=room.filter(r=>r.c.s===first).map(r=>{const g=els[r.c.el]?.glyphs[0],y=g?g.y:added.find(a=>a.id===r.c.el).y;return{x0:r.x0+r.push,x1:r.x1+r.push,top:y-lift.get(first)-(g?.size||sp*2.2)*.75};});
+    const sp=first.sp,row=room.filter(r=>r.c.s===first).map(r=>{const g=els[r.c.el]?.glyphs[0],y=g?g.y+(level.get(r.c.el)||0):added.find(a=>a.id===r.c.el).y;return{x0:r.x0+r.push,x1:r.x1+r.push,top:y-lift.get(first)-(g?.size||sp*2.2)*.75};});
     els.forEach((el,i)=>{
       if(chordEl.has(i)||!el.glyphs.length||el.glyphs.some(g=>between(code(g),0xE000,0xF8FF)))return;
       const g=el.glyphs[0],x0=g.x,x1=el.glyphs.at(-1).x+el.glyphs.at(-1).w;
@@ -602,20 +661,46 @@ function transposePage(page,model,opt){
       head.add(i);
       for(const c of row)if(c.x1>x0-sp*.3&&c.x0<x1+sp*.3)headUp=Math.max(headUp,g.y+sp*.4-c.top);
     });
-    headUp=Math.min(headUp,sp*5);
+    headUp=Math.min(headUp,sp*7);
+  }
+
+  /* a word over the staff that a narrower key signature has pushed in under a chord goes up above the chord */
+  const wordUp=new Map(),lines=[];
+  els.forEach((el,i)=>{
+    if(chordEl.has(i)||head.has(i)||!el.glyphs.length||el.glyphs.some(g=>between(code(g),0xE000,0xF8FF)))return;
+    const g=el.glyphs[0],s=near(g.y),x1=el.glyphs.at(-1).x+el.glyphs.at(-1).w;
+    if(g.y>s.top-s.sp*.3||g.y<s.top-s.sp*9)return;
+    const line=lines.find(l=>l.s===s&&Math.abs(l.y-g.y)<s.sp*.3&&g.x-l.x1<g.size&&l.x0-x1<g.size);
+    if(line){line.els.push(i);line.x0=Math.min(line.x0,g.x);line.x1=Math.max(line.x1,x1);line.text+=el.glyphs.map(q=>q.ch).join('');}
+    else lines.push({s,y:g.y,x0:g.x,x1,size:g.size,els:[i],text:el.glyphs.map(q=>q.ch).join('')});
+  });
+  for(const l of lines){
+    if(/^\s*\d\./.test(l.text))continue; // the number of an ending stays under its line
+    const s=l.s,dx=mapX(s,l.x0)-l.x0;
+    let up=0;
+    for(const r of room){
+      if(r.c.s!==s)continue;
+      const g=els[r.c.el]?.glyphs[0];if(!g)continue;
+      const y=g.y+(level.get(r.c.el)||0);
+      if(r.x1+r.push>l.x0+dx&&r.x0+r.push<l.x1+dx&&l.y+l.size*.2>y-g.size*.75&&l.y-l.size*.75<y+g.size*.1)
+        up=Math.max(up,l.y+l.size*.2-(y-g.size*.75)+s.sp*.2);
+    }
+    if(up)for(const i of l.els)wordUp.set(i,Math.min(up,s.sp*4));
   }
 
   /* put each element back */
+  // every chord of a line is lifted with it, also one that stands above another, and so are its brackets
+  const chordStaff=new Map(chords.flatMap(c=>[c.el,...c.pre,...c.post].map(i=>[i,c.s])));
   els.forEach((el,i)=>{
     if(isStaff.has(i)||out.has(i))return;
     const box=boxOf(el);if(!box)return;
     const f=framed(box);
     if(f){if(f.dx||f.up)out.set(i,`q 1 0 0 1 ${n2(f.dx)} ${n2(-f.up)} cm\n${page.src.slice(el.s,el.e)}\nQ\n`);return;}
-    const s=near((box.y0+box.y1)/2),mine=paths.get(i),swap=marks.get(i);
+    const s=chordStaff.get(i)||near((box.y0+box.y1)/2),mine=paths.get(i),swap=marks.get(i);
     const inside=box.y0>s.top-s.sp*10&&box.y1<s.bot+s.sp*16;
     const above=box.y1<s.top-s.sp*.3&&box.y1>s.top-s.sp*6&&box.y0>s.top-s.sp*9&&!mine&&!swap&&box.x1-box.x0<s.sp*60;
-    const raise=headUp&&head.has(i)?-headUp:above&&lift.has(s)?-lift.get(s):sink.has(s)&&sink.get(s).set.has(i)?sink.get(s).by:0;
-    if(chordEl.has(i)){const ops=chordEl.get(i);out.set(i,raise?`q 1 0 0 1 0 ${n2(raise)} cm\n${ops}Q\n`:ops);return;}
+    const raise=(level.get(i)||0)-(wordUp.get(i)||0)+(headUp&&head.has(i)?-headUp:(above||chordStaff.has(i))&&lift.has(s)?-lift.get(s):sink.has(s)&&sink.get(s).set.has(i)?sink.get(s).by:0);
+    if(chordEl.has(i)){const ops=chordEl.get(i);if(ops==='')out.set(i,'');else out.set(i,raise?`q 1 0 0 1 0 ${n2(raise)} cm\n${ops}Q\n`:ops);return;}
     if(el.paths.length&&!el.glyphs.length){
       const stretched=inside&&!!s.map&&box.x1>s.map.blocks[0].x;
       const gone=el.paths.some((_,k)=>removed.has(i+':'+k));
@@ -728,4 +813,79 @@ async function transposePdf(PDFLib,bytes,target,glyphs,readPage,octave=0,more={}
   sheet.doc.setKeywords([MOVED]);
   return{bytes:await sheet.doc.save(),sheet,iv};
 }
-if(typeof module!=='undefined')module.exports={analyse,chordsOf,transposePdf,openSheet,chooseInterval,interval,moveName,namingOf};
+/* ---------- what every page of notes gets, transposed or not ---------- */
+// Section names are marked the same way whatever the file looks like, and the key stands at the top left of the page.
+const PART_NAME=/^(intro|vers|verse|ref|refr|refreng|chorus|bro|bridge|mellomspill|mellom|interlude|solo|outro|coda|pre|pre-?chorus|pre-?ref)\s*\d*[.:]?$/i;
+function rounded(x0,y0,x1,y1,r){
+  const k=r*.5523;
+  return[['M',x0+r,y0],['L',x1-r,y0],['C',x1-r+k,y0,x1,y0+r-k,x1,y0+r],['L',x1,y1-r],['C',x1,y1-r+k,x1-r+k,y1,x1-r,y1],['L',x0+r,y1],
+    ['C',x0+r-k,y1,x0,y1-r+k,x0,y1-r],['L',x0,y0+r],['C',x0,y0+r-k,x0+r-k,y0,x0+r,y0],['h']];
+}
+const boxOps=(x0,y0,x1,y1,w)=>pathOps({segs:rounded(x0,y0,x1,y1,(y1-y0)*.3),op:'S',width:w,dash:null},(x,y)=>[x,y]);
+// A rehearsal mark is a circle round a letter or a number, and has fully round ends round a longer name, so that
+// it is never taken for the box of the key.
+function markOps(name,x0,y0,x1,y1,w){
+  let h=y1-y0;
+  if(name.replace(/[.:]$/,'').length<=2){
+    const mx=(x0+x1)/2,my=(y0+y1)/2;h=Math.max(h,x1-x0);x0=mx-h/2;x1=mx+h/2;y0=my-h/2;y1=my+h/2;
+  }
+  return pathOps({segs:rounded(x0,y0,x1,y1,Math.min(h,x1-x0)/2),op:'S',width:w,dash:null},(x,y)=>[x,y]);
+}
+// a sign drawn by the note engine (its paths, each with its own matrix), moved and scaled onto the page
+function signOps(paths,T){
+  return paths.map(({d,m})=>{
+    const out=[],t=d.match(/[MLCZ]|-?\d*\.?\d+(?:e-?\d+)?/gi)||[];let cmd='',i=0;
+    const point=()=>{const x=Number(t[i++]),y=Number(t[i++]);return T(m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]).map(n2).join(' ');};
+    while(i<t.length){
+      if(/[a-z]/i.test(t[i]))cmd=t[i++].toUpperCase();
+      if(cmd==='Z'){out.push('h');continue;}
+      if(cmd==='C')out.push(`${point()} ${point()} ${point()} c`);
+      else{out.push(`${point()} ${cmd==='M'?'m':'l'}`);if(cmd==='M')cmd='L';}
+    }
+    return`q 0 0 0 rg ${out.join(' ')} f* Q\n`;
+  }).join('');
+}
+// badge: {paths, x, y, w, h, sp} in the engine's units, where x/y/w/h is the box of the key's name and sp its staff space
+async function dressPdf(PDFLib,bytes,readPage,badge){
+  const doc=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false}),{PDFName}=PDFLib;
+  let changed=false;
+  for(let n=0;n<doc.getPageCount();n++){
+    const page=await readPage(PDFLib,doc,n),model=page&&analyse(page);
+    if(!model)continue;
+    const{staffs,near}=model,els=page.els,out=new Map(),extra=[];
+    const chords=new Set(chordsOf(page,model).map(c=>c.el)),boxes=els.map(boxOf);
+    els.forEach((el,i)=>{
+      if(!el.glyphs.length||chords.has(i)||el.glyphs.some(g=>between(code(g),0xE000,0xF8FF)))return;
+      const g=el.glyphs[0],z=el.glyphs.at(-1),name=el.glyphs.map(o=>o.ch).join('').normalize('NFKC').trim(),x0=g.x,x1=z.x+z.w,s=near(g.y);
+      if(!name||name.length>14||/^\d+$/.test(name))return; // a circled number stays a circle
+      const frame=boxes.findIndex((b,j)=>b&&!els[j].glyphs.length&&b.x0<=x0+g.size*.1&&b.x1>=x1-g.size*.1&&b.y0<g.y-g.size*.5&&b.y1>=g.y
+        &&b.x1-b.x0<x1-x0+g.size*2&&b.y1-b.y0<g.size*2.4);
+      // under the staff only a section name in a box of its own is one
+      if(g.y>s.top&&!(frame>=0&&PART_NAME.test(name)))return;
+      // without a box of its own, only a section name set apart as one gets it
+      if(frame<0&&!(PART_NAME.test(name)&&(/Bold/.test(g.base)||name===name.toUpperCase())&&g.y>s.top-s.sp*14))return;
+      const b=frame<0?{x0:x0-g.size*.3,x1:x1+g.size*.3,y0:g.y-g.size*.98,y1:g.y+g.size*.34}:boxes[frame];
+      const ops=markOps(name,b.x0,b.y0,b.x1,b.y1,s.sp*.16);
+      if(frame<0)extra.push(ops);else out.set(frame,ops);
+    });
+    if(!n&&badge){
+      const first=staffs.reduce((a,b)=>b.top<a.top?b:a),k=first.sp/badge.sp,pad=first.sp*.8;
+      const w=Math.max(badge.w*k+pad*2,badge.h*k+pad*2),h=badge.h*k+pad*2,x=Math.min(...staffs.map(s=>s.x0));
+      const head=els.map((el,i)=>({el,b:boxes[i]})).filter(o=>o.b&&o.el.glyphs.length&&o.b.y1<first.top-first.sp)
+        .map(({el,b})=>({...b,y0:b.y0-el.glyphs[0].size*.75}));
+      let y=head.length?Math.min(...head.map(b=>b.y0)):first.top-first.sp*10;
+      for(const b of[...head].sort((a,b)=>a.y0-b.y0))if(b.x0<x+w+first.sp&&b.x1>x-first.sp&&b.y0<y+h&&b.y1>y)y=b.y1+first.sp*.6;
+      const dx=x+w/2-(badge.x+badge.w/2)*k,dy=y+h/2-(badge.y+badge.h/2)*k;
+      extra.push(boxOps(x,y,x+w,y+h,first.sp*.2),signOps(badge.paths,(a,b)=>[a*k+dx,b*k+dy]));
+    }
+    if(!out.size&&!extra.length)continue;
+    const data=Uint8Array.from(splice(page,out,extra),c=>c.charCodeAt(0)&255),node=doc.getPage(n).node,before=node.get(PDFName.of('Contents'));
+    node.set(PDFName.of('Contents'),doc.context.register(doc.context.flateStream(data)));
+    if(before?.objectNumber)doc.context.delete(before);
+    changed=true;
+  }
+  if(!changed)return bytes;
+  doc.setKeywords([MOVED]);
+  return doc.save();
+}
+if(typeof module!=='undefined')module.exports={analyse,chordsOf,transposePdf,openSheet,chooseInterval,interval,moveName,namingOf,dressPdf};

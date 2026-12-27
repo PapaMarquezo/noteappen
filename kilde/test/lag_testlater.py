@@ -23,24 +23,38 @@ def chord(text):
     return tpc(head[:n]), head[n:], tpc(bass) if bass else None
 
 
-def note(t, length):
+def note(t, length, up=0):
     pc = (t - 14) * 7 % 12
-    return (f'<Chord><durationType>{length}</durationType><Note><pitch>{60 + pc if pc > 3 else 72 + pc}</pitch>'
+    return (f'<Chord><durationType>{length}</durationType><Note><pitch>{(60 + pc if pc > 3 else 72 + pc) + up}</pitch>'
             f'<tpc>{t}</tpc></Note></Chord>')
 
 
-def bar(chords, key=None, first=False, pickup=False):
+def harmony(text, brackets=False):
+    root, rest, bass = chord(text)
+    return ('<Harmony>' + ('<leftParen/>' if brackets else '') + f'<root>{root}</root>'
+            + (f'<name>{escape(rest)}</name>' if rest else '') + (f'<base>{bass}</base>' if bass is not None else '')
+            + ('<rightParen/>' if brackets else '') + '</Harmony>')
+
+
+def bar(chords, key=None, first=False, pickup=False, part=None, tempo=None):
     out = ''
     if first:
         out += f'<KeySig><accidental>{key}</accidental></KeySig><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>'
+    if tempo:
+        out += (f'<Tempo><tempo>{tempo / 60:.4f}</tempo><text><sym>metNoteQuarterUp</sym><font face="Edwin"></font>'
+                f' = {tempo}</text></Tempo>')
+    if part:
+        out += f'<StaffText><text>{escape(part)}</text></StaffText>'
     beats = 1 if pickup else 4
     each = beats // len(chords)
     for text in chords:
-        root, rest, bass = chord(text)
-        out += f'<Harmony><root>{root}</root>' + (f'<name>{escape(rest)}</name>' if rest else '')
-        out += (f'<base>{bass}</base>' if bass is not None else '') + '</Harmony>'
+        # '^Am' has notes high above the staff; 'Am|F' has F written above it, in brackets, as another choice
+        high = text.startswith('^')
+        text, _, other = text.lstrip('^').partition('|')
+        root, rest, _ = chord(text)
+        out += harmony(text) + (harmony(other, True) if other else '')
         third = -3 if rest.startswith('m') and not rest.startswith('maj') else 4
-        out += ''.join(note(t, 'quarter') for t in [root, root + third, root + 1, root][:each])
+        out += ''.join(note(t, 'quarter', 24 if high else 0) for t in [root, root + third, root + 1, root][:each])
     attrs = ' len="1/4"' if pickup else ''
     return f'<Measure{attrs}>' + ('<irregular>1</irregular>' if pickup else '') + f'<voice>{out}</voice></Measure>'
 
@@ -50,14 +64,18 @@ PART = ('<Part id="1"><Staff id="1"><StaffType group="pitched"><name>stdNormal</
         '<instrumentId>keyboard.piano</instrumentId><Channel><program value="0"/></Channel></Instrument></Part>')
 
 
-def song(path, title, key, bars, german=False, pickup=None):
+def song(path, title, key, bars, german=False, pickup=None, parts=None, tempo=None, verses=None):
     measures = ''
     if pickup:
         measures += bar([pickup], key, first=True, pickup=True)
     for i, chords in enumerate(bars):
-        measures += bar(chords, key, first=not pickup and not i)
+        measures += bar(chords, key, first=not pickup and not i, part=(parts or {}).get(i),
+                        tempo=tempo if not i else None)
     head = ''.join(f'<Text><style>{s}</style><text>{escape(t)}</text></Text>'
                    for s, t in [('title', title), ('composer', 'Test Testesen')])
+    if verses:  # a figure in a circle: how many verses
+        head += (f'<Text><style>poet</style><size>16</size><frameType>2</frameType><framePadding>0.4</framePadding>'
+                 f'<text>{verses}</text></Text>')
     score = ('<?xml version="1.0" encoding="UTF-8"?><museScore version="4.00"><Score><Division>480</Division>'
              f'<metaTag name="workTitle">{escape(title)}</metaTag>{PART}<Staff id="1"><VBox><height>10</height>{head}</VBox>'
              f'{measures}</Staff></Score></museScore>')
@@ -79,6 +97,8 @@ def one(*chords):
 CROWDED = [['Ebmaj7', 'C7b9'], ['Fm9', 'Bb13'], ['Gm7b5', 'C7#5'], ['Fm7', 'Bb7b9'],
            ['Ebmaj9', 'Ab7#11'], ['Gm7', 'C13b9'], ['F#m7b5', 'B7#9'], ['Bbm9', 'Eb7b13']]
 
+NESTEN = 22
+
 SONGS = {
     # dur, B og Bb i samme låt, engelske navn i fila
     'dur': ('Testvise i F', -1, one('F', 'Bb', 'C7', 'F', 'Dm', 'Bb/D', 'C', 'F'), {}),
@@ -89,6 +109,14 @@ SONGS = {
     'opptakt': ('Med opptakt', 0, one('C', 'F', 'G', 'C'), {'pickup': 'G'}),
     'tett': ('Tett med akkorder', -3, CROWDED * 4, {}),
     'lang': ('Lang vise', 0, one('C', 'Am', 'F', 'G', 'C', 'Em', 'Dm', 'G') * 5, {}),
+    # delnavn, tempo og ringtall skal komme likt ut i noter og akkorder
+    'deler': ('Vise med deler', 0, one('C', 'F', 'G', 'C') * 6, {'parts': {0: 'Intro', 8: 'VERS', 16: 'Refreng'},
+                                                             'tempo': 96, 'verses': 3}),
+    # en takt med mange akkorder blant takter med én
+    'blandet': ('Blandet', -3, [['C'], ['F'], ['Ebmaj7#11', 'C7b9b13', 'Fm7b5', 'Bb7b9'], ['G']] * 4, {}),
+    # litt for lang til én side slik den ville blitt satt uten å trekke linjene sammen
+    'nesten': ('Nesten to sider', 0, one('C', 'Am', 'F', 'G') * NESTEN, {}),
+    'valg': ('Akkorder til valg', 0, [['C'], ['Am', '^F'], ['Dm7|F', 'G7'], ['C'], ['Em7b5', 'A7#5'], ['Ddim7'], ['Cmaj9'], ['C']], {}),
 }
 
 

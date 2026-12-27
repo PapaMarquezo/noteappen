@@ -43,7 +43,8 @@ function systemsOf({page,model}){
     for(const g of el.glyphs){
       const c=code(g);
       if(c<0xE000||c>0xF8FF||/Text|Edwin/.test(g.base))continue;
-      const s=near(g.y);
+      // a coda or segno sign stands over the line it marks, also when the line above happens to be nearer
+      const s=between(c,0xE047,0xE049)&&staffs.find(t=>t.bot>g.y&&t.top-g.y<t.sp*12)||near(g.y);
       systemAt(s).music.push({c,g,s,x:g.x,y:g.y,w:g.w,size:g.size/(s.sp*4),petaluma:/Petaluma/.test(g.base)&&between(c,0xF4BC,0xF4BE)});
     }
     for(const p of el.paths){
@@ -65,19 +66,27 @@ function systemsOf({page,model}){
 // the words on the page, with pieces that belong to one line of text put together
 const NOTE=/[\ueca0-\uecbf\ue1d0-\ue1df]/,SIGN=/^[\ue047-\ue049\s]+$/;
 function wordsOf({page,chords}){
-  const skip=new Set(chords.map(c=>c.el)),runs=[],frames=[];
+  const skip=new Set(chords.map(c=>c.el)),runs=[],frames=[],circles=[];
   page.els.forEach((el,i)=>{
     if(!el.glyphs.length){
       // the rounded or square box round a rehearsal mark
       const p=el.paths.find(p=>p.segs.some(q=>q[0]==='L')&&p.segs.length>3&&p.op!=='n');
-      if(p){const pts=points(p),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);frames.push({x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)});}
+      const around=q=>{const pts=points(q),xs=pts.map(v=>v[0]),ys=pts.map(v=>v[1]);return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};};
+      if(p)frames.push(around(p));
+      // a circle: curves only, as wide as it is high. Round a number at the head of the page it counts the verses.
+      else for(const q of el.paths){
+        if(q.op==='n'||q.segs.filter(v=>v[0]==='C').length<4)continue;
+        const b=around(q),w=b.x1-b.x0,h=b.y1-b.y0;
+        if(w>0&&Math.abs(w-h)<w*.15)circles.push(b);
+      }
       return;
     }
     if(skip.has(i)||!el.glyphs.some(g=>/Edwin|Text|FreeS/.test(g.base)))return;
     // a word can be drawn twice on the same spot
     const once=el.glyphs.filter((g,k)=>!el.glyphs.slice(0,k).some(o=>o.ch===g.ch&&Math.abs(o.x-g.x)<g.size*.1&&Math.abs(o.y-g.y)<g.size*.1));
     const a=once[0],z=once.at(-1);
-    runs.push({x:a.x,right:z.x+z.w,y:a.y,size:a.size,raw:once.map(g=>g.ch).join(''),bold:/Bold/.test(a.base),italic:/Italic/.test(a.base)});
+    const sign=once.find(g=>/[\ue047-\ue049]/.test(g.ch)),letters=once.filter(g=>!/[\ue047-\ue049\s]/.test(g.ch));
+    runs.push({signX:sign?.x,end:letters.length?Math.max(...letters.map(g=>g.x+g.w)):undefined,x:a.x,right:z.x+z.w,y:a.y,size:a.size,raw:once.map(g=>g.ch).join(''),bold:/Bold/.test(a.base),italic:/Italic/.test(a.base)});
   });
   runs.sort((a,b)=>a.y-b.y||a.x-b.x);
   for(let i=runs.length-1;i>0;i--)if(runs.slice(0,i).some(o=>o.raw===runs[i].raw&&Math.abs(o.x-runs[i].x)<o.size*.3&&Math.abs(o.y-runs[i].y)<o.size*.3))runs.splice(i,1);
@@ -94,19 +103,59 @@ function wordsOf({page,chords}){
       const gap=last?r.x-last.right:0,size=last?Math.max(last.size,r.size):0;
       // a tempo mark and a jump sign belong to the words beside them
       const tied=last&&(NOTE.test(r.raw)||SIGN.test(r.raw)||SIGN.test(last.raw));
-      if(last&&gap<size*(tied?2.5:.6)&&(tied||Math.abs(r.y-last.y)<size*.2)){
+      // the number of an ending stands by itself, also right after "To Coda"
+      if(last&&gap<size*(tied?2.5:.6)&&(tied||Math.abs(r.y-last.y)<size*.2)&&!(/^\d\.$/.test(r.raw)&&gap>size*.1)){
         last.raw+=(gap>size*.12?' ':'')+r.raw;last.right=r.right;last.bold||=r.bold;
+        last.signX??=r.signX;if(r.end!==undefined)last.end=r.end;
       }else out.push(last={...r});
     }
   }
   for(const w of out){
     w.note=NOTE.test(w.raw);w.coda=/[\ue048\ue049]/.test(w.raw);w.segno=w.raw.includes('\ue047');
     w.text=w.raw.replace(/[\ueca0-\uecbf\ue1d0-\ue1df]/g,'\u2669').replace(/[\ue000-\uf8ff]/g,'').replace(/\s+/g,' ').trim();
-    w.framed=frames.some(f=>f.x1-f.x0<w.size*25&&f.y1-f.y0<w.size*5&&w.x>f.x0&&w.x<f.x1&&w.y>f.y0&&w.y<f.y1+w.size*.2);
+    w.ring=circles.find(f=>f.x1-f.x0<w.size*4&&w.x>f.x0&&w.right<f.x1&&w.y>f.y0&&w.y<f.y1);
+    w.frame=frames.find(f=>f.x1-f.x0<w.size*25&&f.y1-f.y0<w.size*5&&w.x>f.x0&&w.x<f.x1&&w.y>f.y0&&w.y<f.y1+w.size*.2);
+    w.circled=!!w.ring;w.framed=!!w.frame;
   }
   return out;
 }
 
+// What stands at the head of the first page: title, names, verse numbers and the signs that tell the form. The
+// chord sheet shows these exactly as the notes do, and none of them is a section of the music.
+function headWords({model},words,sheet){
+  const{top,sp}=model.staffs[0],names=[sheet.title,...sheet.composer.split(' \u00b7 ')];
+  const composer=words.filter(w=>w.y<top&&sheet.composer&&sheet.composer.includes(w.text)&&w.text.length>1&&w.text!==sheet.title);
+  // a section name or a tempo stands close over the music; the head of the page ends about where the composer does
+  const limit=composer.length?Math.max(...composer.map(w=>w.y))+sp*1.5:top-sp*6;
+  const signs=words.filter(w=>w.circled&&w.y<top);
+  const row=w=>signs.some(o=>o!==w&&Math.abs(o.y-w.y)<w.size*.5&&Math.abs(o.x-w.x)<w.size*6);
+  return new Set(words.filter(w=>{
+    if(w.y>=top||w.note||w.coda||w.segno||JUMP.test(w.text)||!/[\p{L}\d]/u.test(w.text))return false;
+    if(w.circled)return row(w)||/^\d{1,2}$/.test(w.text)||w.y<limit;
+    if(names.includes(w.text))return true;
+    return w.y<limit&&!/=\s*\d/.test(w.text)&&!(SECTION.test(w.text)&&(w.bold||w.framed));
+  }));
+}
+// their places, as fractions of the page width
+function headOfPage(sheet){
+  const n=sheet.pages.findIndex(Boolean),p=sheet.pages[n],width=p.page.width/(p.page.scale||1);
+  const found=[...headWords(p,wordsOf(p),sheet)];
+  const boxes=found.map(w=>{
+    const f=w.ring??w.frame,pad=w.size*.15;
+    return f?{l:f.x0-pad,r:f.x1+pad,t:f.y0-pad,b:f.y1+pad}:{l:w.x-pad,r:w.right+pad,t:w.y-w.size*1.05,b:w.y+w.size*.35};
+  }).map(b=>({l:b.l/width,r:b.r/width,t:b.t/width,b:b.b/width}));
+  return boxes.length?{page:n,left:Math.min(...p.model.staffs.map(s=>s.x0))/width,boxes}:null;
+}
+
+// brackets round one or several chords (optional ones) are kept apart from the name
+function named(c){
+  let text=typed(c.text).replace(/\s+/g,'');
+  const count=ch=>text.split(ch).length-1,open=text.startsWith('(')&&(count('(')>count(')')||text.endsWith(')'));
+  if(open)text=text.slice(1);
+  const close=text.endsWith(')')&&count(')')>count('(');
+  if(close)text=text.slice(0,-1);
+  return{text,open,close};
+}
 const REST={0xE4E2:3840,0xE4E3:1920,0xE4E4:960,0xE4E5:480,0xE4E6:240,0xE4E7:120,0xE4E8:60};
 const TYPES={3840:'breve',1920:'whole',960:'half',480:'quarter',240:'eighth',120:'16th',60:'32nd'};
 const dotted=n=>2-.5**n;
@@ -162,15 +211,20 @@ function readBars(sheet){
     for(const c of chords){
       const sys=systems.find(y=>y.staffs.includes(c.s));sys.chords.push(c);
     }
+    const head=n===0?headWords(p,words,sheet):new Set();
     for(const w of words){
+      if(head.has(w))continue;
       const beside=systems.find(y=>w.right<y.x0+y.sp*.5&&w.y>y.top-y.sp&&w.y<y.bot+y.sp*1.5&&SECTION.test(w.text));
       if(beside){beside.texts.push({...w,below:false,beside:true});continue;}
       // the nearest system, with words between two systems belonging to the one they stand over
       let sys=systems.find(y=>w.y<y.top),under=null;
       const prev=sys?systems[systems.indexOf(sys)-1]:systems.at(-1);
-      const name=w.framed||w.bold&&SECTION.test(w.text);
+      const name=w.framed||w.bold&&SECTION.test(w.text)||!w.text&&(w.coda||w.segno);
+      // a name hung under a line, far from the next one, is the name of the line it hangs under
+      const hung=name&&w.text&&prev&&w.y>=prev.bot&&(!sys||w.y-prev.bot<(sys.top-w.y)*.5);
       if(prev&&w.y>=prev.top&&(!sys||!name&&w.y<sys.top-sys.sp*7&&w.y-prev.bot<sys.top-w.y))under=prev;
-      if(under)under.texts.push({...w,below:true});
+      if(hung){under=null;prev.texts.push({...w,below:false});}
+      else if(under)under.texts.push({...w,below:true});
       else if(sys)sys.texts.push({...w,below:false});
       if(w.y>H*.945&&w.y>systems.at(-1).bot+systems.at(-1).sp*5&&/\p{L}/u.test(w.text)){footer=w.text;w.used=true;sys?.texts.pop?.();under?.texts.pop();}
     }
@@ -235,7 +289,15 @@ function readBars(sheet){
         const start=columns.length?columns[0].x:Math.max(L.x1+sp,...inside.filter(m=>between(m.c,0xE050,0xE08F)||between(m.c,0xE260,0xE264)).map(m=>m.x+m.w+sp));
         // on which beat each chord stands
         const beat=sig.d===8&&sig.n>3&&sig.n%3===0?720:1920/sig.d,placed=[];
-        for(const c of held.sort((a,b)=>a.x-b.x)){
+        // a chord written above another is an alternative to it (mostly in brackets), not one more chord in time
+        const letters=c=>page.els[c.el].glyphs,end=c=>Math.max(...letters(c).map(g=>g.x+g.w)),over=new Map();
+        for(const c of held){
+          const size=letters(c)[0].size;
+          const under=held.filter(d=>d!==c&&d.s===c.s&&d.y-c.y>size*.6&&d.y-c.y<size*3&&c.x<end(d)+sp*.5&&end(c)>d.x-sp*.5&&(/[()]/.test(c.text)||Math.abs(c.x-d.x)<sp))
+            .sort((a,b)=>Math.abs(a.x-c.x)-Math.abs(b.x-c.x))[0];
+          if(under)over.set(c,under);
+        }
+        for(const c of held.filter(c=>!over.has(c)).sort((a,b)=>a.x-b.x)){
           let at;
           const col=trusted&&columns.reduce((best,o)=>Math.abs(o.x-c.x)<Math.abs((best?.x??1e9)-c.x)?o:best,null);
           // a wide chord is pushed a little to the left of the note it belongs to
@@ -252,15 +314,10 @@ function readBars(sheet){
           }
           if(!placed.length&&c.x<start+(columns.length?sp*1.5:Math.max(sp*3,(R.x0-start)*.22)))at=0;
           at=Math.max(placed.length?placed.at(-1).at+120:0,Math.min(at,len-120));
-          // brackets round one or several chords (optional ones) are kept apart from the name
-          let text=typed(c.text).replace(/\s+/g,'');
-          const count=ch=>text.split(ch).length-1,open=text.startsWith('(')&&(count('(')>count(')')||text.endsWith(')'));
-          if(open)text=text.slice(1);
-          const close=text.endsWith(')')&&count(')')>count('(');
-          if(close)text=text.slice(0,-1);
           // the box round the name, for touching it on the page
-          const letters=page.els[c.el].glyphs,size=letters[0].size;
-          placed.push({at,text,open,close,page:n,el:c.el,x:c.x,w:Math.max(...letters.map(g=>g.x+g.w))-c.x,y0:letters[0].y-size*.8,y1:letters[0].y+size*.25});
+          const glyphs=letters(c),size=glyphs[0].size;
+          const other=[...over].find(([,d])=>d===c)?.[0];
+          placed.push({at,...named(c),page:n,el:c.el,x:c.x,w:end(c)-c.x,y0:glyphs[0].y-size*.8,y1:glyphs[0].y+size*.25,...(other?{alt:named(other)}:{})});
         }
         // rhythm written out with slashes
         let rhythm=null;
@@ -310,13 +367,21 @@ function readBars(sheet){
           if((w.segno||w.coda)&&!w.below)barAt(w.x+sp*1.5).texts.push({kind:'marker',sym:w.segno?'segno':'coda',words:''});
           continue;
         }
-        const jump=JUMP.test(w.text),tempo=/\u2669.*=\s*\d|=\s*\d{2,3}\b/.test(w.text)||w.note;
+        // "To" with the coda sign after it sends you to the coda, like the words "To Coda"
+        const toCoda=w.coda&&/^to$/i.test(w.text),jump=toCoda||JUMP.test(w.text),tempo=/\u2669.*=\s*\d|=\s*\d{2,3}\b/.test(w.text)||w.note;
         // over the first system stand the title and the names too: they are large or far above
         if(n===0&&sys===systems[0]&&w.y<sys.top-sp*3.5&&!jump&&!tempo&&!w.bold&&!w.framed&&!SECTION.test(w.text))continue;
         if(n===0&&[sheet.title,...sheet.composer.split(' \u00b7 ')].includes(w.text))continue;
         if(!/\p{L}|\u2669/u.test(w.text))continue;
         if(w.below&&!jump&&!COUNT.test(w.text))continue;
-        if(jump){barAt(w.right-sp).texts.push({kind:'jump',words:w.text,coda:w.coda,segno:w.segno});continue;}
+        if(jump){
+          // words set against a barline may reach a little past it
+          const bar=barAt(w.signX!==undefined&&w.end!==undefined?w.end-sp*1.5:w.right-sp);
+          // "D.S. al Coda" with the coda sign past the barline: the sign marks where the coda begins
+          const apart=w.coda&&/\bD\.?\s?[CS]\b|da capo|dal segno/i.test(w.text)&&w.signX>bar.right-sp*.4&&barAt(w.signX+sp)!==bar;
+          if(apart)barAt(w.signX+sp).texts.push({kind:'marker',sym:'coda',words:''});
+          bar.texts.push({kind:'jump',words:w.text,coda:w.coda&&!apart,segno:w.segno,after:toCoda});continue;
+        }
         if(w.coda||w.segno)barAt(w.x+sp*1.5).texts.push({kind:'marker',sym:w.segno?'segno':'coda',words:''});
         const bar=barAt(w.x+sp*1.5);
         if(tempo)bar.texts.push({kind:'tempo',words:w.text});
@@ -335,9 +400,17 @@ function chartData(sheet){
   const{bars,footer}=readBars(sheet);
   const jazz=sheet.pages.some(p=>p&&p.page.els.some(e=>e.glyphs.some(g=>/MuseJazz/.test(g.base))));
   const first=sheet.pages.find(Boolean),width=first.page.width/(first.page.scale||1),top=first.model.staffs[0].top-first.model.staffs[0].sp*3.5;
-  const under=wordsOf(first).find(w=>w.y<top&&!w.bold&&w.text!==sheet.title&&!sheet.composer.includes(w.text)&&/\p{L}/u.test(w.text)&&Math.abs((w.x+w.right)/2-width/2)<width*.03);
+  const under=wordsOf(first).find(w=>w.y<top&&!w.bold&&!w.circled&&w.text!==sheet.title&&!sheet.composer.includes(w.text)&&/\p{L}/u.test(w.text)&&Math.abs((w.x+w.right)/2-width/2)<width*.03);
   const loose=bars.some(b=>b.chords.length>Math.max(6,b.sig.n+2));
-  return{bars,footer,jazz,loose,subtitle:under?under.text:'',german:sheet.naming.german,title:sheet.title,composer:sheet.composer,fifths:sheet.fifths,
+  // whatever else stands at the head of the page, so that the sheet can show the same as the notes
+  const staffTop=first.model.staffs[0].top,known=new Set([sheet.title,...sheet.composer.split(' \u00b7 '),under?.text]);
+  const extras=wordsOf(first).filter(w=>w.circled?w.y<staffTop&&/^\d{1,2}$/.test(w.text)
+    :w.y<top&&!w.bold&&!w.framed&&!w.note&&/\p{L}/u.test(w.text)&&!SECTION.test(w.text)&&!JUMP.test(w.text)&&!known.has(w.text))
+    .map(w=>{const mid=(w.x+w.right)/2/width;return{text:w.text,circle:w.circled,side:mid<.35?'left':mid>.65?'right':'mid'};});
+  // how far down the page the music goes
+  const height=first.page.height/(first.page.scale||1),sp=first.model.staffs[0].sp;
+  const reach=sheet.pages.filter(Boolean).length>1?1:Math.min(1,(Math.max(...first.model.staffs.map(s=>s.bot))+sp*4)/height);
+  return{bars,footer,jazz,loose,extras,reach,head:headOfPage(sheet),subtitle:under?under.text:'',german:sheet.naming.german,title:sheet.title,composer:sheet.composer,fifths:sheet.fifths,
     chords:sheet.chords,placed:bars.reduce((t,b)=>t+b.chords.length,0),doubtful:bars.filter(b=>b.chords.length>1&&!b.trusted).length};
 }
 if(typeof module!=='undefined')module.exports={chartData};
