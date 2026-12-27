@@ -1,9 +1,10 @@
 // Keeps the whole app on the device. A new upload gets a new name here, is fetched in the background,
-// and takes over the next time the app has been closed and opened again.
+// and takes over when you press «Oppdater», or the next time the app has been closed and opened again.
 const NAME='noteappen-__VERSION__',FILES=__FILES__;
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(NAME).then(cache=>cache.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));
 });
+self.addEventListener('message',e=>{if(e.data==='update')self.skipWaiting();});
 self.addEventListener('activate',e=>{
   e.waitUntil((async()=>{
     for(const key of await caches.keys())if(key.startsWith('noteappen-')&&key!==NAME)await caches.delete(key);

@@ -81,9 +81,30 @@
     const where=document.getElementById('where');
     if(where?.textContent.startsWith(stored))where.textContent=window.LOCAL;
   };
+  /* ---------- a new version is ready: say so, on the start screen only, and switch when asked ---------- */
+  let asked=false;
+  const offer=worker=>{
+    // the very first time there is nothing old to replace
+    if(!navigator.serviceWorker.controller||document.getElementById('update'))return;
+    const bar=document.createElement('div'),text=document.createElement('span');
+    bar.id='update';bar.className='update';bar.setAttribute('role','status');
+    text.textContent='Ny versjon av appen er klar.';
+    bar.append(text,button('Oppdater',()=>{asked=true;worker.postMessage('update');},true));
+    document.getElementById('lib').prepend(bar);
+  };
+  const watch=registration=>{
+    if(!registration)return; // some browsers give nothing back when the app may not be stored
+    const follow=worker=>worker?.addEventListener('statechange',()=>{if(worker.state==='installed')offer(worker);});
+    if(registration.waiting)offer(registration.waiting);
+    follow(registration.installing);
+    registration.addEventListener('updatefound',()=>follow(registration.installing));
+    // an app left open on the iPad looks for news each time you come back to it
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)registration.update().catch(()=>{});});
+  };
   if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(asked){asked=false;location.reload();}});
     addEventListener('load',()=>{
-      navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready)
+      navigator.serviceWorker.register('./sw.js').then(registration=>{watch(registration);return navigator.serviceWorker.ready;})
         .then(()=>say(' Appen virker nå også uten nett.'),e=>console.error(e));
     });
   }

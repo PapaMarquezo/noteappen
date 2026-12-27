@@ -181,6 +181,6 @@
       if(msg){msg.textContent=trouble;msg.hidden=false;}
     }
     if(code&&CODE.test(code))haveCode();
-    else{window.NOTEAPP_LOADING=false;dispatchEvent(new Event('noteapp-role'));if(!user)askCode();}
+    else{window.NOTEAPP_LOADING=false;tell('Skriv inn koden du har fått, så kommer låtene.');dispatchEvent(new Event('noteapp-role'));if(!user)askCode();}
   });
 })();

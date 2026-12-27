@@ -83,11 +83,21 @@ li .del{color:#a11}
 #set-items select{background:#eceef2}
 #set-items li button:not(.open){background:#eceef2;border-radius:10px;padding:0 14px}
 #set-add li button.add{background:#eceef2;min-width:110px}
+.find{font:inherit;flex:1;min-width:0;width:100%;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;color:var(--ink)}
+#set-items{position:relative}
+#set-items li .drag{touch-action:none;cursor:grab;font-size:22px;color:var(--soft);min-width:52px;margin-left:6px}
+#set-items li .drag+.open{flex-basis:200px}
+#set-items li.dragging{position:relative;z-index:2;box-shadow:0 8px 24px rgba(0,0,0,.32);outline:3px solid var(--blue)}
+button[data-sure],#set-items li button[data-sure]{background:#a11;color:#fff;font-weight:700}
+.pickhead{position:sticky;top:0;z-index:2;background:var(--desk);padding:2px 0 8px}
+.pickhead h1{margin:0}
+.pickhead .bar{margin-bottom:8px}
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:10;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 20px);padding:6px 6px 6px 16px;border-radius:12px;background:var(--ink);color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 #sets li .open,#set-add li .open{flex:1}
 #setpos{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:32vw}
 .group>label{font-size:13px;color:var(--soft);margin-right:2px}
 /* someone who only reads the shared library sees nothing that changes it */
-.viewer #songs-view>label,.viewer #songs-view>p,.viewer #list .del,.viewer #set-new,.viewer #sets-view .second,.viewer #set-del,.viewer #set-share,.viewer #set-view h2,.viewer #set-add,.viewer #backup,.viewer #edit-group,.viewer #set-items select,.viewer #set-items li button:not(.open){display:none}
+.viewer #songs-view>label,.viewer #songs-view>p,.viewer #list .del,.viewer #set-new,.viewer #sets-view .second,.viewer #set-del,.viewer #set-share,.viewer #set-more,.viewer #lib-edit,.viewer #backup,.viewer #edit-group,.viewer #set-items select,.viewer #set-items li button:not(.open){display:none}
 .viewer #set-name{border-color:transparent;background:transparent}
 .filesheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;padding:16px;z-index:100}
 .filesheet>div{background:#fff;border-radius:16px;padding:18px;width:min(520px,100%);display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
@@ -100,15 +110,18 @@ li .del{color:#a11}
 .cloudsheet input{font:inherit;font-size:18px;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 10px;width:100%;box-sizing:border-box}
 .cloudsheet p{margin:0}
 .cloudrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.update{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:8px 8px 8px 14px;border:2px solid var(--blue);border-radius:12px;background:#fff}
+.update button{background:var(--blue);color:#fff;font-weight:700}
 </style>
 </head>
 <body>
 <div class="wrap" id="lib">
-  <div class="bar tabs"><button id="tab-songs" aria-pressed="true">Låter</button><button id="tab-sets" aria-pressed="false">Setlister</button></div>
+  <div class="bar tabs"><button id="tab-sets" aria-pressed="false">Setlister</button><button id="tab-songs" aria-pressed="true">Låter</button></div>
   <div class="msg" id="msg" hidden></div>
   <div id="songs-view">
     <label class="primary">+ Legg til fil<input type="file" id="file" multiple></label>
     <p class="note">Velg MuseScore-filer (.mscz), noter som PDF laget i MuseScore eller Sibelius, eller tekstark med akkorder (.pdf). MusicXML (.mxl) går også. Har en låt samme tittel som en du alt har, byttes den ut.</p>
+    <div class="bar" id="find-bar" hidden><input type="search" class="find" id="find" placeholder="Søk i låtene" aria-label="Søk i låtene" autocomplete="off"><button id="lib-edit" aria-pressed="false">Rediger liste</button></div>
     <ul id="list"></ul>
   </div>
   <div id="sets-view" hidden>
@@ -118,15 +131,22 @@ li .del{color:#a11}
   <div id="set-view" hidden>
     <div class="bar"><button id="set-back">‹ Setlister</button><span class="grow"></span><button id="set-share" hidden>Del setlisten</button><button id="set-del">Slett setlisten</button></div>
     <div class="bar setname"><label for="set-name">Navn</label><input id="set-name" maxlength="80" autocomplete="off"></div>
-    <button class="primary" id="set-start">▶ Start</button>
+    <div class="bar"><button class="primary" id="set-start">▶ Start</button><button class="second" id="set-more">+ Legg til låter</button></div>
     <ul id="set-items"></ul>
-    <h2>Legg til låter</h2>
+  </div>
+  <div id="pick-view" hidden>
+    <div class="pickhead">
+      <div class="bar"><h1 id="pick-title"></h1><span class="grow"></span><button class="primary" id="pick-done">Ferdig</button></div>
+      <input type="search" class="find" id="pick-find" placeholder="Søk" aria-label="Søk etter låt" autocomplete="off">
+    </div>
     <ul id="set-add"></ul>
   </div>
+  <div class="undo" id="undo" role="status" hidden><span></span><button>Angre</button></div>
   <p class="note" id="where"></p>
   <p><button id="backup" hidden>Lagre sikkerhetskopi</button></p>
   <details id="settings"><summary>Innstillinger</summary>
     <label>Mitt instrument <select id="inst"><option value="C">C (piano, gitar, bass, fløyte)</option><option value="B">B (trompet, klarinett, tenorsaks)</option><option value="Ess">Ess (altsaks, barytonsaks)</option></select></label>
+    <label>Tonenavn <select id="hb"><option value="H">H (A, B♭, H, C)</option><option value="B">B (A, B♭, B, C)</option></select></label>
   </details>
   <p class="note">Notene tegnes med MuseScore-motoren <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
 </div>
@@ -139,11 +159,11 @@ li .del{color:#a11}
   </div>
   <div id="stage"><div class="msg" id="busy" hidden></div><div id="spread"></div></div>
   <div class="bar toolbar" id="tools">
-    <div class="group"><label for="key" id="key-label">Toneart</label><button id="down">−</button><select id="key"></select><button id="up">+</button><span class="note" id="reads" hidden></span></div>
+    <div class="group"><label for="key" id="key-label">Toneart</label><button id="down">−</button><select id="key"></select><button id="up">+</button><button id="orig" hidden></button><span class="note" id="reads" hidden></span></div>
     <div class="group chordonly"><button id="easy">Enkel</button><button id="full">Vanlig</button></div>
     <div class="group" id="octave-group" hidden><label>Oktav</label><button id="oct-down" aria-label="Oktav ned">↓</button><button id="oct-up" aria-label="Oktav opp">↑</button></div>
-    <div class="group" id="edit-group"><button id="edit">Rediger</button><button id="fx-open" hidden></button></div>
-    <div class="group"><button id="pdf" hidden>Lagre PDF</button></div>
+    <div class="group" id="edit-group"><button id="edit">Rediger</button><button id="fx-open" hidden></button><span id="mode-group" class="group" hidden><button id="as-major">Dur</button><button id="as-minor">Moll</button></span></div>
+    <div class="group"><button id="pdf" hidden>Eksporter PDF</button></div>
     <span class="note" id="hint" hidden>Trykk på en akkord for å endre den, eller på en ring for å legge til.</span>
   </div>
   <div class="panel" id="editor" hidden>
@@ -171,6 +191,11 @@ li .del{color:#a11}
 'use strict';
 const $=id=>document.getElementById(id);
 const NAMES=['C♭','G♭','D♭','A♭','E♭','B♭','F','C','G','D','A','E','H','F♯','C♯'];
+const MINOR=['A♭','E♭','B♭','F','C','G','D','A','E','H','F♯','C♯','G♯','D♯','A♯'];
+// B natural is written H, as is usual here; the setting can make it B. Kept on this device.
+let hb='H';try{if(localStorage.getItem('noteapp-hb')==='B')hb='B';}catch(e){}
+const nameKeys=()=>{NAMES[12]=MINOR[9]=hb;};
+nameKeys();
 const PREF=[0,-5,2,-3,4,-1,6,1,-4,3,-2,5];
 const mod=(a,n)=>((a%n)+n)%n;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -188,6 +213,39 @@ const firstKey=doc=>{
   const sounding=[...doc.querySelectorAll('score-partwise > part')].find(p=>!mod(Number(p.querySelector('attributes transpose chromatic')?.textContent??0),12));
   const f=(sounding??doc).querySelector('key fifths');return f?Number(f.textContent):0;
 };
+/* ---------- major or minor ---------- */
+const keyName=(f,minor)=>minor?MINOR[f+7]+' moll':NAMES[f+7]+' dur';
+const shortKey=(f,minor)=>minor?MINOR[f+7]+'m':NAMES[f+7];
+// the same, in letters that can stand in a file name
+const spoken=n=>n==='B♭'?'Bb':n.replace(/^A♭$/,'Ass').replace(/^E♭$/,'Ess').replace('♭','ess').replace('♯','iss');
+// A key signature stands for one major and one minor key. The last chord usually tells which, otherwise the first.
+const minorChord=n=>{const s=spell(n,false);return/^m(?!aj)/.test(s)&&!/^m7b5/.test(s);};
+function isMinor(chords,first,last){ // chords as {r,n}; first and last: the signature at the start and at the end
+  const begin=chords[0],end=chords.at(-1);
+  if(!end)return false;
+  if(end.r===17+last&&minorChord(end.n))return true;
+  if(end.r===14+last&&!minorChord(end.n))return false;
+  return begin.r===17+first&&minorChord(begin.n);
+}
+function minorOfDoc(doc){
+  const parts=[...doc.querySelectorAll('score-partwise > part')];
+  const sounds=p=>!mod(Number(p.querySelector('attributes transpose chromatic')?.textContent??0),12);
+  const part=parts.find(p=>sounds(p)&&p.querySelector('harmony'))??parts.find(p=>p.querySelector('harmony'));
+  if(!part)return false;
+  const chords=[...part.querySelectorAll('harmony')].map(h=>{
+    const step=txt(h,'root/root-step');if(!step)return null;
+    const kind=txt(h,'kind')||'',written=kid(h,'kind')?.getAttribute('text')||'';
+    return{r:NATURAL[step]+7*num(h,'root/root-alter'),n:/^(minor|major-minor)/.test(kind)||kind==='other'&&/^(m(?!aj)|-)/.test(written)?'m':''};
+  }).filter(Boolean);
+  const keys=[...part.querySelectorAll('key fifths')].map(k=>Number(k.textContent));
+  return isMinor(chords,keys[0]??0,keys.at(-1)??0);
+}
+function minorOfPage(data){ // a note PDF, as the chord reader sees it
+  if(!data||data.loose)return false;
+  const chords=data.bars.flatMap(b=>b.chords).map(c=>parseChord(c.text,data.german)).filter(c=>c&&c.r!=null);
+  return isMinor(chords,data.bars[0]?.key??0,data.bars.at(-1)?.key??0);
+}
+
 /* ---------- what the list shows ---------- */
 function composerOf(doc){
   // the text printed on the page wins over the file's properties, which MuseScore often leaves as a placeholder
@@ -260,7 +318,7 @@ const chordLook=(s,font)=>{
 };
 function adaptStyle(s){
   s=s.replace(/<museScore version="4\.\d+">/,'<museScore version="4.00">').replace(/<(\/?)spatium>/g,'<$1Spatium>');
-  if(/<chordSymbolSpelling>german/.test(s))s=setStyle(setStyle(s,'useStandardNoteNames','0'),'useGermanNoteNames','1');
+  s=setStyle(setStyle(setStyle(s,'chordSymbolSpelling',hb==='H'?'german':'standard'),'useStandardNoteNames',hb==='H'?'0':'1'),'useGermanNoteNames',hb==='H'?'1':'0');
   // newer versions keep the lines at the top of the page instead of spreading them down it
   s=setStyle(s,'enableVerticalSpread','0');
   // your MuseScore does not indent the first line even where a file asks for it, but this engine would
@@ -1020,12 +1078,44 @@ function pairUp(bars,lines){
 function splitLine(line,needs,room,bars,slack){
   const sum=l=>l.reduce((a,i)=>a+needs[i],0);
   if(line.length<2||sum(line)<=room*slack)return[line];
+  const best=cutPoint(line,needs,bars);
+  return[...splitLine(line.slice(0,best),needs,room,bars,slack),...splitLine(line.slice(best),needs,room,bars,slack)];
+}
+function cutPoint(line,needs,bars){
+  const sum=l=>l.reduce((a,i)=>a+needs[i],0);
   let best=1,cost=Infinity;
   for(let k=1;k<line.length;k++){
     const c=Math.max(sum(line.slice(0,k)),sum(line.slice(k)))*(bars[line[k-1]].brk?.8:1)*(k%4?1:.8)*(k%2?1.1:1);
     if(c<cost){cost=c;best=k;}
   }
-  return[...splitLine(line.slice(0,best),needs,room,bars,slack),...splitLine(line.slice(best),needs,room,bars,slack)];
+  return best;
+}
+// A song that leaves part of the page empty gives its crowded parts more room: their long lines go in two, a whole
+// part at a time so that the part still looks alike, the most crowded first, and only while it stays on one page.
+// How full a line must be to count as crowded: long lines sooner than lines of four or five bars.
+const crowded=(line,load)=>line.length>=4&&load>(line.length>=6?.82:.9);
+function roomier(bars,first,draw){
+  if(first.svgs.length>1)return first;
+  const hard=hardBreaks(bars),tried=new Set();
+  let r=first;
+  for(;;){
+    const parts=[];
+    r.lines.forEach((l,i)=>{
+      if(!i||hard[l[0]])parts.push({from:i,lines:[],load:0,least:Infinity});
+      const p=parts.at(-1);p.lines.push(l);
+      if(crowded(l,r.loads[i])){p.load=Math.max(p.load,r.loads[i]);p.least=Math.min(p.least,l.length);}
+    });
+    const p=parts.filter(p=>p.load&&!tried.has(p.lines[0][0])).sort((a,b)=>b.load-a.load)[0];
+    if(!p)return r;
+    tried.add(p.lines[0][0]);
+    const lines=[...r.lines];
+    lines.splice(p.from,p.lines.length,...p.lines.flatMap(l=>{
+      if(l.length<p.least)return[l];
+      const k=Math.ceil(l.length/2);return[l.slice(0,k),l.slice(k)];
+    }));
+    const next=draw(lines);
+    if(next.svgs.length===1)r=next;
+  }
 }
 
 function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer}){
@@ -1297,7 +1387,7 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer}){
     });
   }
   return{svgs:out.map(p=>`<svg xmlns="http://www.w3.org/2000/svg" width="${PAGE.w}px" height="${PAGE.h}px" viewBox="0 0 ${PAGE.w} ${PAGE.h}"><rect width="100%" height="100%" fill="#fff"/>${p.join('')}</svg>`),
-    lines,hits};
+    lines,hits,needs:set.map(m=>m.need),loads:lines.map(l=>l.reduce((a,i)=>a+set[i].need,0)/room)};
 }
 
 // Your corrections written into a copy of the score before the notes are drawn, in blue. The file is not touched.
@@ -1382,7 +1472,7 @@ async function drawChart(song,key,easy,plain){
   const at=(s,fixed,slack)=>setPage(chart,signs,{s,fixed,slack,sizes,footer});
   const SIZES=[1.25,1.16,1.08,1,.93,.86,.79,.72];
   if(!song[plan]){
-    const own=fileLines(chart.bars),paired=pairUp(chart.bars,own),one=r=>r.svgs.length===1,keep=(s,r)=>{song[plan]={s,lines:r.lines};return finish(r);};
+    const own=fileLines(chart.bars),paired=pairUp(chart.bars,own),one=r=>r.svgs.length===1,keep=(s,r)=>{r=roomier(chart.bars,r,l=>at(s,l));song[plan]={s,lines:r.lines};return finish(r);};
     // your lines, at normal size or larger; rather than making all signs small for one full line, that line is cut
     // in two; then short lines two and two, and small signs come last
     for(const[lines,least,cut]of[[own,1],[own,1.08,true],[own,.86],[paired,.86],[own,.72],[paired,.72]])
@@ -1537,7 +1627,7 @@ async function scorePlaces(song,key){
       chords:bar.chords.filter(c=>c.p.r!=null).map(c=>({pos:c.pos,p:c.p,carried:false,...box(c)})),gone:bar.gone.map(g=>g.pos)});
   });
   const first=song.pdfData.bars[0];
-  song.scoreInfo.set(key,{hits:Array.from(hits,x=>x??[]),jazz:song.jazz,german:song.german,keys:read.keys,nums:read.nums,page:{w:first.pw,h:first.ph}});
+  song.scoreInfo.set(key,{hits:Array.from(hits,x=>x??[]),jazz:song.jazz,german:hb==='H',keys:read.keys,nums:read.nums,page:{w:first.pw,h:first.ph}});
 }
 // a page is shown on an A4 sheet with its own proportions kept, at the top and in the middle
 const fitOf=page=>{const k=Math.min(794/page.w,1123/page.h);return{k,left:(794-page.w*k)/2};};
@@ -1770,13 +1860,13 @@ function moveChord(token,sheet,key,easy){
     quality=simpleName(quality).replace(/♭/g,'b').replace(/♯/g,'#');
     if(bass!=null&&inChord(root,bass,quality))bass=null;
   }
-  return c.open+sheetName(root,sheet.german)+quality+(bass==null?'':'/'+sheetName(bass,sheet.german))+c.close;
+  return c.open+sheetName(root,hb==='H')+quality+(bass==null?'':'/'+sheetName(bass,hb==='H'))+c.close;
 }
 async function sheetPdf(song,key,easy){
   const{PDFDocument,StandardFonts,rgb}=await pdfLib();
   const source=bytesOf(song.pdf);
   song.data??=await readSheet(source);
-  const sheet=song.data,doc=await PDFDocument.load(source),changed=key!==sheet.orig||easy;
+  const sheet=song.data,doc=await PDFDocument.load(source),renaming=(hb==='H')!==sheet.german,changed=key!==sheet.orig||easy||renaming;
   if(changed){
     const bold=await doc.embedFont(StandardFonts.HelveticaBold),plain=await doc.embedFont(StandardFonts.Helvetica);
     // letters the standard font has no sign for are measured and written without them
@@ -1785,8 +1875,9 @@ async function sheetPdf(song,key,easy){
       const cover=i=>page.drawRectangle({x:i.x-.8,y:i.y-i.h*.26,width:i.w+1.6,height:i.h*1.12,color:rgb(1,1,1)});
       for(const line of sheet.pages[n].lines){
         const keyed=!line.chord&&line.text.match(KEYLINE);
-        if(keyed&&key!==sheet.orig){
-          const name=sheetName(14+key+(sheet.minor?3:0),sheet.german)+(sheet.minor?'m':'');
+        const note=14+key+(sheet.minor?3:0);
+        if(keyed&&(key!==sheet.orig||renaming&&(note===19||note===12))){
+          const name=sheetName(note,hb==='H')+(sheet.minor?'m':'');
           const first=line.items[0],text=keyed[1]+name+line.text.slice(keyed[0].length);
           line.items.forEach(cover);
           page.drawText(safe(text),{x:first.x,y:first.y,size:first.h,font:first.bold?bold:plain});
@@ -1817,7 +1908,7 @@ async function sheetPdf(song,key,easy){
 const notePdf=async()=>{await import('./engine/pdfnotes.js');return window.NotePdf;};
 async function scorePdf(song,key,octave,plain){
   const lib=await pdfLib(),tool=await notePdf(),fixes=await pageFixes(song);
-  return(await tool.transpose(lib,bytesOf(song.pdf),key,octave,{fixes,plain})).bytes;
+  return(await tool.transpose(lib,bytesOf(song.pdf),key,octave,{fixes,plain,hb})).bytes;
 }
 // The corrections made on the chord sheet, said the way the page needs them: bar, place and name in the key of the
 // file. As on the sheet, one that was made from something the file no longer says is left out.
@@ -2007,7 +2098,10 @@ function viewsOf(doc){
 function sync(){
   $('octave-group').hidden=!((view.mode==='score'&&view.song.hasNotes)||view.mode==='notes');
   $('key-label').textContent=instrument==='C'?'Toneart':'Klinger';
-  $('reads').hidden=instrument==='C';$('reads').textContent=`${instrument}-instr. leser ${NAMES[written()+7]}`;
+  $('reads').hidden=instrument==='C';$('reads').textContent=`${instrument}-instr. leser ${shortKey(written(),view.song.minor)}`;
+  keyOptions(view.song.minor);
+  // away from the key of the song, one tap leads back
+  const home=view.song.orig;$('orig').hidden=view.key===home;$('orig').textContent=`Tilbake til ${shortKey(home,view.song.minor)}`;
   $('oct-down').disabled=view.octave<0;$('oct-up').disabled=view.octave>0;
   $('m-chords').hidden=!view.song.views.includes('chords');
   $('key').value=view.key;$('easy').setAttribute('aria-pressed',view.easy);$('full').setAttribute('aria-pressed',!view.easy);
@@ -2019,6 +2113,8 @@ function sync(){
   $('edit-group').hidden=fixed;
   const editing=view.editing&&!fixed,count=fixCount();
   $('edit').textContent=editing?'Ferdig':'Rediger';$('edit').setAttribute('aria-pressed',editing);
+  $('mode-group').hidden=!editing||!canEdit;
+  $('as-major').setAttribute('aria-pressed',!view.song.minor);$('as-minor').setAttribute('aria-pressed',!!view.song.minor);
   $('hint').hidden=!editing;$('song').classList.toggle('editing',editing);
   $('fx-open').hidden=!count;$('fx-open').textContent=`Rettelser (${count})`;
   const set=view.set&&setById(view.set.id),next=set&&neighbour(1);
@@ -2027,11 +2123,37 @@ function sync(){
   remember();
 }
 function setKey(f){view.key=f;closePanels();sync();render();}
-const step=d=>{const pc=mod(mod(view.key*7,12)+d,12);setKey(pc===6&&view.song.orig<0?-6:PREF[pc]);};
+// E♭ minor is met far more often than D♯ minor
+const step=d=>{const pc=mod(mod(view.key*7,12)+d,12);setKey(pc===6&&(view.song.orig<0||view.song.minor)?-6:PREF[pc]);};
+async function setMinor(minor){
+  const song=view.song;if(!!song.minor===minor)return;
+  song.minor=minor;
+  const rec={...song.rec,minor};
+  song.rec=rec;songs=songs.map(x=>x.id===rec.id?rec:x);
+  const kept=opened.get(rec.id);if(kept)kept.stamp=stampOf(rec);
+  list();sync();
+  if(db)try{await db.doc('songs/'+rec.id).set(slim(rec));}catch(e){console.error(e);busy('Valget kunne ikke lagres. Det gjelder til du lukker siden.');}
+}
+$('orig').onclick=()=>setKey(view.song.orig);
+$('as-major').onclick=()=>setMinor(false);$('as-minor').onclick=()=>setMinor(true);
 const setMode=m=>{if(view.mode===m)return;closePanels();view.mode=m;view.page=0;$('spread').textContent='';busy('');sync();render();};
 // the last few songs opened are kept ready, so that going back and forth in a setlist is immediate
 const opened=new Map();
-const stampOf=rec=>JSON.stringify([rec.added,rec.orig,rec.z?.length,rec.m?.length,rec.pdf?.length,rec.parts,rec.edits]);
+const stampOf=rec=>JSON.stringify([rec.added,rec.orig,rec.z?.length,rec.m?.length,rec.pdf?.length,rec.parts,rec.edits,rec.minor]);
+// for the lists: read once for a song that has not been opened
+const modes=new Map(),modeKey=rec=>rec.id+'/'+(rec.added??0);
+async function readMinor(rec){
+  const files=whole(rec);
+  if(rec.kind==='sheet')return(await readSheet(bytesOf(files.pdf))).minor;
+  if(rec.kind==='score')return minorOfPage(await(await notePdf()).chart(await pdfLib(),bytesOf(files.pdf)));
+  return minorOfDoc(parseXML(await unzip(files.z)));
+}
+function minorOf(rec){
+  if(rec.minor!=null)return rec.minor;
+  const k=modeKey(rec);
+  if(!modes.has(k)){modes.set(k,false);readMinor(rec).then(v=>{if(v){modes.set(k,v);renderSets();}},e=>{modes.delete(k);console.error(e);});}
+  return modes.get(k);
+}
 const drop=entry=>entry?.load.then(song=>{for(const store of[song.cache,song.charts])for(const job of store.values())job.then(urls=>urls.forEach(u=>URL.revokeObjectURL(u)),()=>{});},()=>{});
 function loadSong(rec){
   const stamp=stampOf(rec),had=opened.get(rec.id);
@@ -2039,8 +2161,11 @@ function loadSong(rec){
   drop(had);
   const fresh=()=>({rec,title:rec.title,edits:{full:{},easy:{}},cache:new Map(),charts:new Map(),info:new Map(),noteInfo:new Map(),scoreInfo:new Map()});
   const copy=()=>({full:{},easy:{},...JSON.parse(JSON.stringify(rec.edits||{}))});
+  const moded=(song,auto)=>{modes.set(modeKey(rec),auto);song.minor=rec.minor??auto;return song;};
   const load=rec.kind==='sheet'||rec.kind==='score'?Promise.resolve().then(async()=>{
     const song={...fresh(),kind:rec.kind,edits:copy(),pdf:whole(rec).pdf,orig:rec.orig,hasNotes:rec.notes,views:[rec.kind]};
+    if(rec.kind==='sheet'){song.data=await readSheet(bytesOf(song.pdf));return moded(song,song.data.minor);}
+    let auto=false;
     if(rec.kind==='score'){
       // is there anything to make a chord sheet of? A page that already is one, with lines that are not bars, stays as it is
       const data=await pdfLib().then(async lib=>(await notePdf()).chart(lib,bytesOf(song.pdf))).catch(e=>{console.error(e);return null;});
@@ -2048,11 +2173,12 @@ function loadSong(rec){
         Object.assign(song,{pdfData:data,jazz:data.jazz,german:data.german});
         if(data.chords||Object.keys(song.edits.full).length)song.views=['score','chords'];
       }
+      auto=minorOfPage(data);
     }
-    return song;
+    return moded(song,auto);
   }):Promise.resolve().then(()=>whole(rec)).then(async files=>{
     const doc=parseXML(await unzip(files.z));
-    return{...fresh(),doc,edits:copy(),orig:firstKey(doc),m:files.m,views:viewsOf(doc)};
+    return moded({...fresh(),doc,edits:copy(),orig:firstKey(doc),m:files.m,views:viewsOf(doc)},minorOfDoc(doc));
   });
   opened.delete(rec.id);opened.set(rec.id,{stamp,load});
   load.catch(()=>opened.delete(rec.id));
@@ -2136,59 +2262,135 @@ async function saveSet(set){
   catch(e){console.error(e);say('Setlisten kunne ikke lagres.');}
   finally{unsaved.delete(set.id);}
 }
-let libView='songs'; // 'songs', 'sets' or the id of a setlist
+// 'songs', 'sets' or the id of a setlist. With setlists at hand the app opens on them.
+let libView='songs',chosen=false,picking=false,editingList=false;
+try{if(localStorage.getItem('noteapp-sets')==='1')libView='sets';}catch(e){}
 const row=(title,note)=>{const li=document.createElement('li');li.innerHTML=`<button class="open"><b>${esc(title)}</b><span class="note">${esc(note)}</span></button>`;return li;};
 const button=(box,label,cls,act,name)=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=act;if(name)b.setAttribute('aria-label',name);box.append(b);return b;};
 const empty=(ul,text)=>{ul.innerHTML=`<li><span class="open note" style="padding:14px 16px">${esc(text)}</span></li>`;};
 const count=n=>n===1?'1 låt':n+' låter';
+// what takes something away is asked about: the same button once more, within a few seconds
+let armed=null;
+function disarm(){
+  if(!armed)return;
+  const{b,label,timer}=armed;armed=null;
+  clearTimeout(timer);delete b.dataset.sure;b.textContent=label;
+}
+const confirmTap=(b,question,act)=>{b.onclick=()=>{
+  if(armed?.b===b){disarm();act();return;}
+  disarm();armed={b,label:b.textContent,timer:setTimeout(disarm,4000)};
+  b.dataset.sure='1';b.textContent=question;
+};};
+document.addEventListener('pointerdown',e=>{if(armed&&!armed.b.contains(e.target))disarm();},true);
+const byTitle=(a,b)=>a.title.localeCompare(b.title,'nb');
+const found=(rec,words)=>(rec.title+' '+(rec.composer||'')).toLocaleLowerCase('nb').includes(words.trim().toLocaleLowerCase('nb'));
+// the rows are only made anew when they would read differently: a tap must not lose its button to a redraw
+const fresh=(ul,reads)=>{if(ul.dataset.reads===reads)return false;ul.dataset.reads=reads;ul.textContent='';return true;};
 function renderSets(){
+  if(setlists.length)try{localStorage.setItem('noteapp-sets','1');}catch(e){}
+  if(!chosen&&setlists.length&&libView==='songs')libView='sets';
   if(libView!=='songs'&&libView!=='sets'&&!setById(libView))libView='sets';
   const set=setById(libView);
-  $('songs-view').hidden=libView!=='songs';$('sets-view').hidden=libView!=='sets';$('set-view').hidden=!set;
+  if(!set||!canEdit)picking=false;
+  $('songs-view').hidden=libView!=='songs';$('sets-view').hidden=libView!=='sets';
+  $('set-view').hidden=!set||picking;$('pick-view').hidden=!picking;
   $('tab-songs').setAttribute('aria-pressed',libView==='songs');$('tab-sets').setAttribute('aria-pressed',libView!=='songs');
-  const all=$('sets');all.textContent='';
-  for(const x of[...setlists].sort((a,b)=>a.name.localeCompare(b.name,'nb'))){
-    const li=row(x.name,count(x.items.length));
-    li.firstChild.onclick=()=>showLib(x.id);
-    all.append(li);
+  const all=$('sets');
+  if(fresh(all,JSON.stringify(setlists.map(x=>[x.id,x.name,x.items.length])))){
+    for(const x of[...setlists].sort((a,b)=>a.name.localeCompare(b.name,'nb'))){
+      const li=row(x.name,count(x.items.length));
+      li.firstChild.onclick=()=>showLib(x.id);
+      all.append(li);
+    }
+    if(!setlists.length)empty(all,'Ingen setlister ennå.');
   }
-  if(!setlists.length)empty(all,'Ingen setlister ennå.');
   if(!set)return;
   if(document.activeElement!==$('set-name'))$('set-name').value=set.name;
   $('set-share').hidden=!downloads||!set.items.length;
   $('set-start').hidden=!set.items.length;
-  // the rows are only made anew when they would read differently: a tap must not lose its button to a redraw
-  const id=set.id,now=()=>setById(id);
-  const fresh=(ul,reads)=>{if(ul.dataset.reads===reads)return false;ul.dataset.reads=reads;ul.textContent='';return true;};
-  const items=$('set-items');
-  if(fresh(items,JSON.stringify([id,canEdit,set.items.map(x=>[x.song,x.key,x.orig,songById(x.song)?.title,songById(x.song)?.composer])])))set.items.forEach((item,i)=>{
-    const rec=songById(item.song);
-    const li=row(`${i+1}. ${rec?rec.title:'Slettet låt'}`,[rec?.composer,!canEdit&&item.key!=null?NAMES[item.key+7]+' dur':''].filter(Boolean).join(' · '));
+  if(picking)renderPicker(set);else renderItems(set);
+}
+function renderItems(set){
+  const id=set.id,items=$('set-items');
+  const reads=JSON.stringify([id,canEdit,hb,set.items.map(x=>{const rec=songById(x.song);return[x.song,x.key,x.orig,rec?.title,rec?.composer,rec&&minorOf(rec)];})]);
+  if(!fresh(items,reads))return;
+  set.items.forEach((item,i)=>{
+    const rec=songById(item.song),title=rec?rec.title:'Slettet låt',minor=!!rec&&minorOf(rec);
+    const li=row(`${i+1}. ${title}`,[rec?.composer,!canEdit&&item.key!=null?keyName(item.key,minor):''].filter(Boolean).join(' · '));
+    li.dataset.i=i;
     li.firstChild.onclick=()=>openItem(id,i);
-    const key=document.createElement('select');key.setAttribute('aria-label','Toneart for '+(rec?.title||'låta'));
+    const handle=document.createElement('button');handle.className='drag';handle.textContent='≡';
+    handle.setAttribute('aria-label',`Flytt ${title}: dra, eller bruk piltastene`);
+    handle.onpointerdown=e=>dragRow(e,id,li);
+    handle.onkeydown=e=>{const d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(d){e.preventDefault();moveRow(id,i,i+d);}};
+    li.prepend(handle);
+    const key=document.createElement('select');key.setAttribute('aria-label','Toneart for '+title);
     const orig=item.orig??rec?.orig;
-    key.innerHTML=`<option value="">Original${orig==null?'':' ('+NAMES[orig+7]+')'}</option>`+NAMES.map((n,k)=>`<option value="${k-7}">${n} dur</option>`).join('');
+    key.innerHTML=`<option value="">Original${orig==null?'':' ('+shortKey(orig,minor)+')'}</option>`+NAMES.map((n,k)=>`<option value="${k-7}">${keyName(k-7,minor)}</option>`).join('');
     key.value=item.key??'';
-    key.onchange=()=>{const s=now();s.items[i].key=key.value===''?null:Number(key.value);saveSet(s);};
+    key.onchange=()=>{const s=setById(id);s.items[i].key=key.value===''?null:Number(key.value);saveSet(s);};
     li.append(key);
-    const swap=j=>{const s=now();[s.items[i],s.items[j]]=[s.items[j],s.items[i]];saveSet(s);};
-    button(li,'▲','up',()=>swap(i-1),'Flytt opp').disabled=!i;
-    button(li,'▼','down',()=>swap(i+1),'Flytt ned').disabled=i===set.items.length-1;
-    button(li,'✕','drop',()=>{const s=now();s.items.splice(i,1);saveSet(s);},'Ta ut av setlisten');
+    const drop=button(li,'✕','drop',null,`Ta ${title} ut av setlisten`);
+    confirmTap(drop,'Ta ut?',()=>{const s=setById(id);s.items.splice(i,1);saveSet(s);});
     items.append(li);
   });
-  if(!set.items.length)empty(items,'Ingen låter i setlisten ennå.'+(canEdit?' Legg til nedenfor.':''));
-  const add=$('set-add');
-  const listed=[...songs].sort((a,b)=>a.title.localeCompare(b.title,'nb')).map(rec=>[rec,set.items.some(x=>x.song===rec.id)]);
-  if(fresh(add,JSON.stringify([id,listed.map(([rec,in_])=>[rec.id,rec.title,rec.composer,in_])])))for(const[rec,inside]of listed){
-    const li=row(rec.title,[rec.composer,inside?'i setlisten':''].filter(Boolean).join(' · '));
-    const act=()=>{const s=now();s.items.push({song:rec.id,key:null,easy:false,mode:null,octave:0,orig:rec.orig??null});saveSet(s);};
+  if(!set.items.length)empty(items,'Ingen låter i setlisten ennå.');
+}
+function moveRow(id,from,to){
+  const set=setById(id);if(!set||to<0||to>=set.items.length||from===to)return;
+  set.items.splice(to,0,...set.items.splice(from,1));saveSet(set);
+  $('set-items').children[to]?.querySelector('.drag')?.focus();
+}
+// The held row follows the finger, and the others step aside. It is never moved in the page itself while held.
+function dragRow(down,id,li){
+  if(down.button>0)return;
+  down.preventDefault();disarm();
+  const ul=$('set-items'),grab=down.clientY-li.getBoundingClientRect().top;
+  let y=down.clientY;
+  li.classList.add('dragging');
+  const middle=r=>{const box=r.getBoundingClientRect();return box.top+box.height/2;};
+  const follow=()=>{
+    li.style.transform='';
+    const top=y-grab,height=li.offsetHeight;
+    let other;
+    while((other=li.previousElementSibling)&&top<middle(other))ul.insertBefore(other,li.nextSibling);
+    while((other=li.nextElementSibling)&&top+height>middle(other))ul.insertBefore(other,li);
+    li.style.transform=`translateY(${top-li.getBoundingClientRect().top}px)`;
+  };
+  // near the top or bottom of the screen the page scrolls along
+  const creep=setInterval(()=>{const d=y<90?-14:y>innerHeight-90?14:0;if(d){scrollBy(0,d);follow();}},40);
+  const moved=e=>{if(e.pointerId!==down.pointerId)return;y=e.clientY;follow();};
+  const done=e=>{
+    if(e.pointerId!==down.pointerId)return;
+    clearInterval(creep);
+    removeEventListener('pointermove',moved);removeEventListener('pointerup',done);removeEventListener('pointercancel',done);
+    li.classList.remove('dragging');li.style.transform='';
+    const set=setById(id);if(!set||!li.isConnected)return;
+    const order=[...ul.children].map(r=>Number(r.dataset.i));
+    ul.dataset.reads='';
+    if(order.every((n,i)=>n===i))return;
+    set.items=order.map(n=>set.items[n]);saveSet(set);
+  };
+  addEventListener('pointermove',moved);addEventListener('pointerup',done);addEventListener('pointercancel',done);
+}
+// the songs that are not in the setlist yet: each goes over when tapped
+function renderPicker(set){
+  const id=set.id,add=$('set-add'),words=$('pick-find').value;
+  const inside=new Set(set.items.map(x=>x.song)),left=[...songs].filter(r=>!inside.has(r.id)).sort(byTitle),shown=left.filter(r=>found(r,words));
+  $('pick-title').textContent=`Legg til i ${set.name} (${count(set.items.length)})`;
+  if(!fresh(add,JSON.stringify([id,words,songs.length,shown.map(r=>[r.id,r.title,r.composer])])))return;
+  for(const rec of shown){
+    const li=row(rec.title,rec.composer||'');
+    const act=()=>{const s=setById(id);if(s.items.some(x=>x.song===rec.id))return;s.items.push({song:rec.id,key:null,easy:false,mode:null,octave:0,orig:rec.orig??null});saveSet(s);};
     li.firstChild.onclick=act;button(li,'Legg til','add',act,'Legg til '+rec.title);
     add.append(li);
   }
-  if(!songs.length)empty(add,'Legg inn låter under «Låter» først.');
+  if(!shown.length)empty(add,!songs.length?'Legg inn låter under «Låter» først.':!left.length?'Alle låtene er med i setlisten.':'Ingen treff.');
 }
-function showLib(where){libView=where;say('');delete $('set-del').dataset.sure;$('set-del').textContent='Slett setlisten';renderSets();scrollTo(0,0);}
+function showLib(where){
+  libView=where;chosen=true;picking=false;editingList=false;disarm();say('');
+  list();scrollTo(0,0);
+}
 $('tab-songs').onclick=()=>showLib('songs');
 $('tab-sets').onclick=$('set-back').onclick=()=>showLib('sets');
 $('set-new').onclick=()=>{
@@ -2198,12 +2400,13 @@ $('set-new').onclick=()=>{
 };
 $('set-name').onchange=e=>{const set=setById(libView);if(!set)return;set.name=e.target.value.trim()||set.name;e.target.value=set.name;saveSet(set);};
 $('set-start').onclick=()=>{const set=setById(libView),i=set.items.findIndex(x=>songById(x.song));if(i>=0)openItem(set.id,i);};
-$('set-del').onclick=async e=>{
-  const b=e.target,id=libView;
-  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Trykk igjen for å slette';return;}
-  const job=unsaved.get(id);if(job)job.again=false;unsaved.delete(id);
+$('set-more').onclick=()=>{picking=true;$('pick-find').value='';renderSets();scrollTo(0,0);};
+$('pick-done').onclick=()=>{picking=false;renderSets();scrollTo(0,0);};
+$('pick-find').oninput=()=>renderSets();
+confirmTap($('set-del'),'Trykk igjen for å slette',async()=>{
+  const id=libView,job=unsaved.get(id);if(job)job.again=false;unsaved.delete(id);
   try{if(db)await db.doc('songs/'+id).delete();setlists=setlists.filter(x=>x.id!==id);showLib('sets');}catch(err){say('Kunne ikke slette.');}
-};
+});
 /* ---------- setlists and backups as files ---------- */
 const fileName=t=>t.replace(/[^\p{L}\p{N} ._-]+/gu,'').replace(/\s+/g,' ').trim()||'Noteappen';
 // everything about a song in one piece, however it is stored
@@ -2227,6 +2430,7 @@ function cleanSong(r){
   if(r.kind)Object.assign(rec,{kind:r.kind,pdf:r.pdf,orig:keyOr(r.orig,0),notes:!!r.notes});
   else{rec.z=r.z;if(r.m)rec.m=r.m;if(keyOr(r.orig,null)!=null)rec.orig=r.orig;}
   if(r.band)rec.band=true;
+  if(typeof r.minor==='boolean')rec.minor=r.minor;
   if(r.edits&&typeof r.edits==='object')rec.edits={full:{...r.edits.full},easy:{...r.edits.easy}};
   if(Number.isFinite(r.added))rec.added=r.added;
   return rec;
@@ -2263,10 +2467,19 @@ let awake=null;
 async function stayAwake(){try{awake=await navigator.wakeLock?.request('screen');}catch(e){}}
 function sleep(){awake?.release().catch(()=>{});awake=null;}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('song').hidden)stayAwake();});
-$('key').innerHTML=NAMES.map((n,i)=>`<option value="${i-7}">${n} dur</option>`).join('');
+const keyOptions=minor=>{$('key').innerHTML=NAMES.map((n,i)=>`<option value="${i-7}">${keyName(i-7,minor)}</option>`).join('');};
+keyOptions();
 $('key').onchange=e=>setKey(Number(e.target.value));
 $('down').onclick=()=>step(-1);$('up').onclick=()=>step(1);
 $('inst').value=instrument;
+$('hb').value=hb;
+$('hb').onchange=e=>{
+  hb=e.target.value;try{localStorage.setItem('noteapp-hb',hb);}catch(err){}
+  nameKeys();
+  // every page drawn with the other name is drawn anew
+  for(const entry of opened.values())drop(entry);
+  opened.clear();renderSets();
+};
 $('inst').onchange=e=>{instrument=e.target.value;try{localStorage.setItem('noteapp-instrument',instrument);}catch(err){}};
 $('easy').onclick=()=>{view.easy=true;closePanels();sync();render();};
 $('full').onclick=()=>{view.easy=false;closePanels();sync();render();};
@@ -2338,7 +2551,7 @@ function openSpot(hit,pos){
   Object.assign(mark.style,{left:(fit.left+left*fit.k)/7.94+'%',width:wide*fit.k/7.94+'%',top:top*fit.k/11.23+'%',height:tall*fit.k/11.23+'%'});
   paper.append(mark);
   const beat=pos/hit.beat+1;
-  $('ed-where').textContent=`Takt ${hit.no}, slag ${Number.isInteger(beat)?beat:beat.toFixed(1).replace('.',',')}`+(layer==='easy'?' · Enkel':'')+(chord?.carried?' · fortsetter fra takten før':'');
+  $('ed-where').textContent=`${barName(hit.no)}, slag ${Number.isInteger(beat)?beat:beat.toFixed(1).replace('.',',')}`+(layer==='easy'?' · Enkel':'')+(chord?.carried?' · fortsetter fra takten før':'');
   $('ed-text').value=spot.shown;$('ed-msg').textContent='';
   $('ed-del').hidden=!(chord&&!chord.carried);
   $('ed-reset').hidden=!view.song.edits[layer][k];
@@ -2422,6 +2635,8 @@ async function keepEdits(drawn){
   if(!db)return;
   try{await db.doc('songs/'+rec.id).set(slim(rec));}catch(e){console.error(e);await drawn;busy('Rettelsen kunne ikke lagres. Den gjelder til du lukker siden.');}
 }
+// the pickup bar has no number
+const barName=n=>n===0?'Opptakt':'Takt '+(n??'?');
 function showFixes(){
   const info=infoNow(),{edits,file,keys}=view.song;
   if(!info)return;
@@ -2435,7 +2650,7 @@ function showFixes(){
     const what=e.to?(before?`${before} → ${name(e.to)}`:`lagt til ${name(e.to)}`):`fjernet ${before||(edits.full[k]?.to?name(edits.full[k].to):'')}`;
     const li=document.createElement('li');
     li.innerHTML='<span></span><button>Angre</button>';
-    li.firstChild.textContent=`Takt ${info.nums.get(at)??'?'}: ${what}${layer==='easy'?' (Enkel)':''}${(file.get(k)??'')!==e.was?' – passer ikke lenger med fila':''}`;
+    li.firstChild.textContent=`${barName(info.nums.get(at))}: ${what}${layer==='easy'?' (Enkel)':''}${(file.get(k)??'')!==e.was?' – passer ikke lenger med fila':''}`;
     li.lastChild.onclick=async()=>{const song=view.song;delete edits[layer][k];await corrected();if(view.song===song&&fixCount())showFixes();};
     ul.append(li);
   }
@@ -2504,6 +2719,7 @@ async function addSheet(file,bytes){
   if(score)rec.notes=score.notes>0;
   const had0=songs.find(x=>x.id===rec.id);
   if(had0?.edits)rec.edits=had0.edits;
+  if(had0?.minor!=null)rec.minor=had0.minor;
   replaced(had0);
   const big=score&&score.staves>=4;
   if(big)rec.band=true;
@@ -2543,6 +2759,7 @@ async function addFile(file){
   if(msc)rec.m=msc.m;
   const old=songs.find(x=>x.id===rec.id);
   if(old?.edits)rec.edits=old.edits;
+  if(old?.minor!=null)rec.minor=old.minor;
   replaced(old);
   const instruments=doc.querySelectorAll('score-partwise > part').length;
   const staves=[...doc.querySelectorAll('score-partwise > part')].reduce((n,p)=>n+Number(p.querySelector('attributes > staves')?.textContent??1),0);
@@ -2583,26 +2800,50 @@ $('file').onchange=$('file2').onchange=async e=>{
 };
 const unlocked=v=>Array.isArray(v)?v.map(unlocked):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,unlocked(x)])):v;
 function list(){
-  const ul=$('list');ul.textContent='';
-  for(const s of[...songs].sort((a,b)=>a.title.localeCompare(b.title,'nb'))){
-    const li=document.createElement('li');
-    li.innerHTML=`<button class="open"><b>${esc(s.title)}</b><span class="note">${esc([s.composer,s.kind==='sheet'?'tekstark':s.kind==='score'?'PDF-note':'',s.band?'partitur':''].filter(Boolean).join(' · '))}</span></button><button class="del">Slett</button>`;
-    li.querySelector('.open').onclick=()=>openSong(s);
-    const del=li.querySelector('.del');
-    del.onclick=async()=>{
-      if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='Trykk igjen for å slette';return;}
-      try{if(db){await db.doc('songs/'+s.id).delete();for(let i=0;i<(s.parts||0);i++)await db.doc('songs/'+s.id+'-p'+i).delete();}songs=songs.filter(x=>x.id!==s.id);list();}catch(err){say('Kunne ikke slette.');}
-    };
-    ul.append(li);
+  const ul=$('list'),words=$('find').value;
+  if(!canEdit)editingList=false;
+  $('find-bar').hidden=!songs.length;
+  $('lib-edit').textContent=editingList?'Ferdig':'Rediger liste';$('lib-edit').setAttribute('aria-pressed',editingList);
+  const shown=[...songs].sort(byTitle).filter(r=>found(r,words));
+  if(fresh(ul,JSON.stringify([editingList,!!window.NOTEAPP_LOADING,songs.length,shown.map(r=>[r.id,r.title,r.composer,r.kind,r.band,r.added])]))){
+    for(const s of shown){
+      const li=row(s.title,[s.composer,s.kind==='sheet'?'tekstark':s.kind==='score'?'PDF-note':'',s.band?'partitur':''].filter(Boolean).join(' · '));
+      li.firstChild.onclick=()=>openSong(songById(s.id));
+      if(editingList)button(li,'Slett','del',()=>remove(songById(s.id)),'Slett '+s.title);
+      ul.append(li);
+    }
+    if(!shown.length)empty(ul,songs.length?'Ingen treff.':window.NOTEAPP_LOADING?'Henter låtene …':'Ingen låter ennå.');
   }
-  if(!songs.length)ul.innerHTML=`<li><span class="open note" style="padding:14px 16px">${window.NOTEAPP_LOADING?'Henter låtene …':'Ingen låter ennå.'}</span></li>`;
   $('backup').hidden=!downloads||!songs.length;
   renderSets();
 }
+// A song is taken away at once, and can be brought back for a little while
+let undoTimer;
+const hideUndo=()=>{clearTimeout(undoTimer);$('undo').hidden=true;};
+async function remove(rec){
+  if(!rec)return;
+  let copy;try{copy={...whole(rec)};}catch(e){say('Vent litt: låta er ikke ferdig hentet.');return;}
+  try{
+    if(db){await db.doc('songs/'+rec.id).delete();for(let i=0;i<(rec.parts||0);i++)await db.doc('songs/'+rec.id+'-p'+i).delete();}
+    songs=songs.filter(x=>x.id!==rec.id);list();
+  }catch(err){say('Kunne ikke slette.');return;}
+  const bar=$('undo');hideUndo();
+  bar.firstElementChild.textContent=`«${rec.title}» er slettet.`;
+  bar.lastElementChild.onclick=async()=>{
+    hideUndo();
+    try{
+      const back={...copy};
+      if(db)await save(back);
+      songs=[...songs.filter(x=>x.id!==back.id),back];list();
+    }catch(err){console.error(err);say('Låta kunne ikke hentes tilbake. Legg inn fila på nytt.');}
+  };
+  bar.hidden=false;undoTimer=setTimeout(hideUndo,15000);
+}
+$('find').oninput=()=>list();
+$('lib-edit').onclick=()=>{editingList=!editingList;list();};
 addEventListener('noteapp-role',role);
 role();
 (async()=>{try{downloads=window.claude?.use?await window.claude.use('downloads'):null;}catch(e){downloads=null;}$('pdf').hidden=!downloads;list();})();
-const KEYWORDS=['Cess','Gess','Dess','Ass','Ess','Bb','F','C','G','D','A','E','H','Fiss','Ciss'];
 // what is on the screen, as a PDF
 async function makePdf(){
   const{song,mode,easy,octave}=view,key=written();
@@ -2622,14 +2863,14 @@ async function makePdf(){
 }
 $('pdf').onclick=async()=>{
   const{song,mode,easy}=view,key=written(),button=$('pdf');
-  const name=`${song.title} - ${KEYWORDS[key+7]}${instrument==='C'?'':' for '+instrument+'-instrument'}${mode==='chords'?' akkorder':''}${easy&&mode!=='notes'&&mode!=='score'?' enkel':''}${(mode==='score'||mode==='notes')&&view.octave?view.octave>0?' oktav opp':' oktav ned':''}`.replace(/[^\p{L}\p{N} ._-]+/gu,'').replace(/\s+/g,' ').trim();
+  const name=`${song.title} - ${spoken((song.minor?MINOR:NAMES)[key+7])}${song.minor?'m':''}${instrument==='C'?'':' for '+instrument+'-instrument'}${mode==='chords'?' akkorder':''}${easy&&mode!=='notes'&&mode!=='score'?' enkel':''}${(mode==='score'||mode==='notes')&&view.octave?view.octave>0?' oktav opp':' oktav ned':''}`.replace(/[^\p{L}\p{N} ._-]+/gu,'').replace(/\s+/g,' ').trim();
   button.disabled=true;button.textContent='Lager PDF …';
   try{
     const data=await makePdf();
     await downloads.save({filename:name+'.pdf',data});
   }catch(e){
-    if(e?.code!=='declined'){console.error(e);busy('PDF-en kunne ikke lagres: '+(e?.message||e?.code||e));setTimeout(()=>busy(''),5000);}
-  }finally{button.disabled=false;button.textContent='Lagre PDF';}
+    if(e?.code!=='declined'){console.error(e);busy('PDF-en kunne ikke eksporteres: '+(e?.message||e?.code||e));setTimeout(()=>busy(''),5000);}
+  }finally{button.disabled=false;button.textContent='Eksporter PDF';}
 };
 // start the engine while the list is being read, so that opening the first song is quick
 setTimeout(()=>warm().catch(()=>{}),800);

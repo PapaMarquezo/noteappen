@@ -32,6 +32,8 @@ page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;background:
 .cloudsheet input{font:inherit;font-size:18px;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 10px;width:100%;box-sizing:border-box}
 .cloudsheet p{margin:0}
 .cloudrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.update{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:8px 8px 8px 14px;border:2px solid var(--blue);border-radius:12px;background:#fff}
+.update button{background:var(--blue);color:#fff;font-weight:700}
 </style>''', 1)
 page = rep(page, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>',
            '<script src="config.js"></script>\n<script src="local.js"></script>\n<script src="vendor/firebase.js"></script>\n'

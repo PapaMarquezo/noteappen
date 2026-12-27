@@ -491,6 +491,37 @@ const line=(x0,y0,x1,y1,w)=>`q 0 0 0 RG ${n2(w)} w 0 J [] 0 d ${n2(x0)} ${n2(y0)
 /* ---------- chords you have corrected: written whole, in blue on screen and plain in a saved file ---------- */
 const BLUE='0.122 0.353 0.651';
 const WHOLE=/^(\()?(?:([A-H])([#b\u266d\u266f]?))?(.*?)(?:\/([A-H])([#b\u266d\u266f]?))?(\))?$/;
+// B or H as it is to be called in the naming asked for; null where it already is
+function renamed(letter,acc,naming){
+  if(letter!=='B'&&letter!=='H')return null;
+  const a=letter==='B'&&naming.readB&&!acc?-1:acc;
+  const to=a>=0?{letter:naming.german?'H':'B',acc:a}:naming.german&&!naming.flat&&a===-1?{letter:'B',acc:0}:{letter:'B',acc:a};
+  return to.letter===letter&&to.acc===acc?null:to;
+}
+const renameWhole=(name,naming)=>{
+  const m=name.match(WHOLE),part=(l,a)=>{if(!l)return'';const to=renamed(l,ACC[a||''],naming);return to?to.letter+(to.acc>0?'\u266f'.repeat(to.acc):'\u266d'.repeat(-to.acc)):l+(a||'');};
+  return(m[1]||'')+part(m[2],m[3])+m[4]+(m[5]?'/'+part(m[5],m[6]):'')+(m[7]||'');
+};
+// One chord with its root and bass written anew and the rest copied. call(letter,acc) gives the new name of one,
+// or null to leave it as it stands.
+function lettered(g,x0,glyphs,call){
+  let dx=0,ops='',i=0,changed=false;const spots=rootsIn(g);
+  const text=base=>glyphs[/MuseJazz/.test(base)?'MuseJazzText':'Edwin'];
+  while(i<g.length){
+    const spot=spots.find(q=>q.at===i),old=spot&&g.slice(i,i+spot.len),name=spot&&call(old[0].ch,ACC[old[1]&&spot.len===2?old[1].ch:'']);
+    if(!name){ops+=`BT 0 0 0 rg /${g[i].font} ${n2(g[i].size)} Tf 1 0 0 -1 ${n2(g[i].x+dx+x0)} ${n2(g[i].y)} Tm <${g[i].gid.toString(16).padStart(4,'0')}> Tj ET\n`;i++;continue;}
+    const set=text(old[0].base);changed=true;
+    let at=old[0].x+dx+x0;
+    ops+=outline(set,name.letter,at,old[0].y,old[0].size);at+=advance(set,name.letter,old[0].size);
+    if(name.acc){
+      const ch=name.acc>0?'\u266f':'\u266d',size=spot.len===2?old[1].size:old[0].size,y=spot.len===2?old[1].y:old[0].y;
+      ops+=outline(set,ch,at,y,size);at+=advance(set,ch,size);
+    }
+    const last=old.at(-1);dx=at-x0-(last.x+last.w);i+=spot.len;
+  }
+  const last=g.at(-1);
+  return{ops,changed,end:last.x+last.w+dx+x0};
+}
 // a name moved from the key of the file to the one on screen
 function moveWhole(name,sec,naming){
   const m=name.match(WHOLE),part=(l,a)=>{if(!l)return'';const to=moveName(l,ACC[a||''],sec,naming,sec.f1);return to.letter+(to.acc>0?'\u266f'.repeat(to.acc):'\u266d'.repeat(-to.acc));};
@@ -525,7 +556,7 @@ const dot=(x,y,r)=>{const k=r*.5523,p=(a,b)=>`${n2(x+a)} ${n2(y+b)}`;
 // the writing for one corrected chord: fix.name in the key of the file, moved by sec when the page is transposed
 function corrected(set,fix,x,y,size,s,sup,opt,sec){
   if(fix===null||fix.name===null)return{ops:opt.plain?'':dot(x+s.sp*.6,y-s.sp*.7,s.sp*.38),width:0};
-  const w=writeChord(set,sec?moveWhole(fix.name,sec,opt.naming):fix.name,x,y,size,sup,opt.plain?'0 0 0':BLUE);
+  const w=writeChord(set,sec?moveWhole(fix.name,sec,opt.naming):opt.rename?renameWhole(fix.name,opt.naming):fix.name,x,y,size,sup,opt.plain?'0 0 0':BLUE);
   return{ops:w.ops+(opt.plain?'':dotted(x,x+w.width,y,s.sp)),width:w.width};
 }
 function splice(page,out,extra){
@@ -551,19 +582,23 @@ function makeRoom(room,staffs,chordEl,mine){
     for(const r of row)if(r.push)chordEl.set(r.c.el,`q 1 0 0 1 ${n2(r.push)} 0 cm\n${chordEl.get(r.c.el)}Q\n`);
   }
 }
-// only the corrections, on a page that is otherwise left as it is
+// The page is not moved: only the corrections, and B or H where another naming is asked for
 function correctPage(page,model,opt){
-  const chords=chordsOf(page,model),set=chordSet(opt.glyphs,page),sup=raisedOn(page,chords),chordEl=new Map(),room=[],extra=[],added=[];
+  const chords=chordsOf(page,model),set=opt.fixes&&chordSet(opt.glyphs,page),sup=opt.fixes&&raisedOn(page,chords),chordEl=new Map(),room=[],extra=[],added=[];
   for(const c of chords){
-    const g=page.els[c.el].glyphs,el=page.els[c.el],mine=opt.fixes.swap.has(c.el);
-    let width=Math.max(...g.map(o=>o.x+o.w))-g[0].x;
+    const g=page.els[c.el].glyphs,el=page.els[c.el],mine=!!opt.fixes?.swap.has(c.el);
+    let width=Math.max(...g.map(o=>o.x+o.w))-g[0].x,anew=mine;
     if(mine){
       const w=corrected(set,opt.fixes.swap.get(c.el),g[0].x,g[0].y,g[0].size,c.s,sup,opt);
       chordEl.set(c.el,w.ops);width=w.width;
-    }else chordEl.set(c.el,page.src.slice(el.s,el.e)+'\n');
-    if(width)room.push({c,x0:g[0].x,x1:g[0].x+width,push:0,mine});
+    }else{
+      const other=opt.rename&&lettered(g,0,opt.glyphs,(l,a)=>renamed(l,a,opt.naming));
+      if(other?.changed){chordEl.set(c.el,other.ops);width=other.end-g[0].x;anew=true;}
+      else chordEl.set(c.el,page.src.slice(el.s,el.e)+'\n');
+    }
+    if(width)room.push({c,x0:g[0].x,x1:g[0].x+width,push:0,mine:anew});
   }
-  opt.fixes.add.forEach((a,i)=>{
+  (opt.fixes?.add||[]).forEach((a,i)=>{
     const id='add'+i,w=corrected(set,a,a.x,a.y,a.size,a.s,sup,opt);
     added.push(id);chordEl.set(id,w.ops);room.push({c:{el:id,s:a.s},x0:a.x,x1:a.x+w.width,push:0,mine:true});
   });
@@ -790,28 +825,15 @@ function transposePage(page,model,opt){
   const chords=chordsOf(page,model),chordEl=new Map(),room=[];
   const sup=opt.fixes&&raisedOn(page,chords),set=opt.fixes&&chordSet(glyphs,page),added=[];
   for(const c of chords){
-    const el=els[c.el],s=c.s,g=el.glyphs,sec=s.sec(c.x);
-    let dx=0,ops='',i=0;const spots=rootsIn(g);
+    const s=c.s,g=els[c.el].glyphs,sec=s.sec(c.x);
     const x0=mapX(s,c.x)-c.x;
     if(opt.fixes?.swap.has(c.el)){
       const w=corrected(set,opt.fixes.swap.get(c.el),c.x+x0,c.y,g[0].size,s,sup,opt,sec);
       chordEl.set(c.el,w.ops);if(w.width)room.push({c,x0:c.x+x0,x1:c.x+x0+w.width,push:0});
       continue;
     }
-    while(i<g.length){
-      const spot=spots.find(q=>q.at===i);
-      if(!spot){ops+=`BT 0 0 0 rg /${g[i].font} ${n2(g[i].size)} Tf 1 0 0 -1 ${n2(g[i].x+dx+x0)} ${n2(g[i].y)} Tm <${g[i].gid.toString(16).padStart(4,'0')}> Tj ET\n`;i++;continue;}
-      const old=g.slice(i,i+spot.len),set=text(old[0].base),name=moveName(old[0].ch,ACC[old[1]&&spot.len===2?old[1].ch:''],sec,naming,sec.f1);
-      let at=old[0].x+dx+x0;
-      ops+=outline(set,name.letter,at,old[0].y,old[0].size);at+=advance(set,name.letter,old[0].size);
-      if(name.acc){
-        const ch=name.acc>0?'\u266f':'\u266d',size=spot.len===2?old[1].size:old[0].size,y=spot.len===2?old[1].y:old[0].y;
-        ops+=outline(set,ch,at,y,size);at+=advance(set,ch,size);
-      }
-      const last=old.at(-1);dx=at-x0-(last.x+last.w);i+=spot.len;
-    }
-    const last=g.at(-1);
-    chordEl.set(c.el,ops);room.push({c,x0:c.x+x0,x1:last.x+last.w+dx+x0,push:0});
+    const made=lettered(g,x0,glyphs,(l,a)=>moveName(l,a,sec,naming,sec.f1));
+    chordEl.set(c.el,made.ops);room.push({c,x0:c.x+x0,x1:made.end,push:0});
   }
   for(const a of opt.fixes?.add||[]){
     const id='add'+added.length,x=mapX(a.s,a.x),w=corrected(set,a,x,a.y,a.size,a.s,sup,opt,a.s.sec(a.x));
@@ -985,15 +1007,18 @@ async function transposePdf(PDFLib,bytes,target,glyphs,readPage,octave=0,more={}
   const sheet=await openSheet(PDFLib,bytes,readPage);
   if(!sheet)return null;
   const df=target-sheet.fifths,moved=!!(df||octave&&sheet.notes),fixes=more.fixes?.length?placeFixes(sheet,more.chart(sheet),more.fixes):null;
-  if(!moved&&!fixes)return{bytes,sheet,iv:{s:0,k:0}};
+  // more.hb: what B natural is to be called, whatever the sheet itself does
+  const naming=more.hb?{...sheet.naming,german:more.hb==='H'}:sheet.naming;
+  const rename=naming.german!==sheet.naming.german&&sheet.pages.some(p=>p&&p.chords.some(c=>lettered(p.page.els[c.el].glyphs,0,glyphs,(l,a)=>renamed(l,a,naming)).changed));
+  if(!moved&&!fixes&&!rename)return{bytes,sheet,iv:{s:0,k:0}};
   const staffs=sheet.pages.filter(Boolean).flatMap(p=>p.model.staffs);
   const iv=moved?chooseInterval({staffs},df,sheet.notes?octave:0):{s:0,k:0};
   const{PDFName}=PDFLib;
   sheet.pages.forEach((p,i)=>{
     if(!p)return;
     const fix=fixes&&(fixes[i].swap.size||fixes[i].add.length)?fixes[i]:null;
-    if(!moved&&!fix)return;
-    const opt={glyphs,df,iv,naming:sheet.naming,first:sheet.fifths,fixes:fix,plain:more.plain};
+    if(!moved&&!fix&&!rename)return;
+    const opt={glyphs,df,iv,naming,rename,first:sheet.fifths,fixes:fix,plain:more.plain};
     const r=moved?transposePage(p.page,p.model,opt):correctPage(p.page,p.model,opt);
     const data=Uint8Array.from(r.src,c=>c.charCodeAt(0)&255);
     const node=sheet.doc.getPage(i).node,before=node.get(PDFName.of('Contents'));
