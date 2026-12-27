@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prøver det delte biblioteket med en etterlignet Firebase (fake_firebase.js): eier, leser og «Ny lenke».
+"""Prøver det delte biblioteket med en etterlignet Firebase (fake_firebase.js): eier, leser, «Ny lenke» og fast lenke.
 
     python3 -I kilde/bygg.py
     python3 -I kilde/test/test_sky.py
@@ -119,6 +119,20 @@ async def main():
             await page.click('#tab-songs')
             await listed(2)
 
+            print('Fast lenke')
+            async def fixed_link():
+                await settings()
+                await page.get_by_role('button', name='Fast lenke', exact=True).click()
+            await fixed_link()
+            await page.get_by_role('button', name='Lag fast lenke').click()
+            await page.locator('#fixed-link').wait_for(timeout=60000)
+            fixed = (await page.input_value('#fixed-link')).split('#f=')[1]
+            all_ = await server()
+            check('den faste lenken peker på biblioteket og har ingen låter selv',
+                  list(k for k in all_ if k.startswith(f'bibliotek/{fixed}/')) == [f'bibliotek/{fixed}/songs/peker'], list(all_))
+            check('og peker på koden som er i bruk', all_[f'bibliotek/{fixed}/songs/peker']['kode'] == second, all_)
+            await page.get_by_role('button', name='Lukk').click()
+
             print('Når noe går galt')
             await page.evaluate("sessionStorage.setItem('fake-no','set eier')")
             await new_link()
@@ -126,7 +140,7 @@ async def main():
             all_ = await server()
             check('svikter byttet, er alt som før',
                   all_['eier/bibliotek']['kode'] == second and held(all_, second) == before
-                  and len([k for k in all_ if k.startswith('bibliotek/')]) == 2, list(all_))
+                  and len([k for k in all_ if k.startswith('bibliotek/') and not k.endswith('/peker')]) == 2, list(all_))
             await page.get_by_role('button', name='Avbryt').click()
             await page.evaluate("sessionStorage.setItem('fake-no','delete bibliotek')")
             await new_link()
@@ -142,6 +156,8 @@ async def main():
                 f"!JSON.parse(localStorage.getItem('fake-server'))['eier/bibliotek'].stenges", timeout=60000)
             all_ = await server()
             check('og gjøres ferdig neste gang', not held(all_, second) and held(all_, third) == before, list(all_))
+
+            check('den faste lenken er flyttet med', all_[f'bibliotek/{fixed}/songs/peker']['kode'] == third, all_)
 
             print('Eierens andre enheter')
             await page.evaluate(f"localStorage.setItem('noteapp-eier:u1','{first}')")
@@ -174,6 +190,44 @@ async def main():
             await page.emulate_media(media='print')
             check('eller skrive ut', await page.locator('#song').is_hidden())
             await page.emulate_media(media='screen')
+
+            print('Den som har den faste lenken')
+            await page.goto('about:blank')
+            await page.goto(url + '#f=' + fixed)
+            await page.click('#tab-songs')
+            await listed(2)
+            await settings()
+            check('ser låtene, men kan ikke endre noe',
+                  await page.evaluate('window.NOTEAPP_VIEWER') is True
+                  and await page.get_by_role('button', name='Fast lenke', exact=True).count() == 0)
+            # the owner makes a new link on another device: the fixed link goes along without a reload
+            moved = 'n' * 20
+            await page.evaluate("""([old,now,f])=>{
+                const all=JSON.parse(localStorage.getItem('fake-server'));
+                for(const k of Object.keys(all))if(k.startsWith(`bibliotek/${old}/`)){all[k.replace(old,now)]=all[k];delete all[k];}
+                all['eier/bibliotek']={kode:now};all[`bibliotek/${f}/songs/peker`]={kode:now};
+                localStorage.setItem('fake-server',JSON.stringify(all));}""", [third, moved, fixed])
+            await page.reload()
+            await page.click('#tab-songs')
+            await listed(2)
+            check('og følger med til neste kode', True)
+            await page.goto('about:blank')
+            await page.goto(url)
+            await page.evaluate("localStorage.setItem('fake-user','1')")
+            await page.reload()
+            await page.wait_for_function('window.NOTEAPP_VIEWER===false', timeout=30000)
+            await page.click('#tab-songs')
+            await listed(2)
+            await fixed_link()
+            await page.get_by_role('button', name='Steng den faste lenken').click()
+            await page.get_by_text('Den faste lenken er stengt.').wait_for(timeout=60000)
+            all_ = await server()
+            check('eieren kan stenge den', 'eier/fast' not in all_ and f'bibliotek/{fixed}/songs/peker' not in all_, list(all_))
+            await page.evaluate("localStorage.removeItem('fake-user')")
+            await page.goto('about:blank')
+            await page.goto(url + '#f=' + fixed)
+            await page.get_by_text('Den faste lenken er stengt.').first.wait_for(state='attached', timeout=60000)
+            check('og da viser den ingen låter', await page.locator('#list button.open').count() == 0)
 
             check('ingen feil i konsollen', not errors, errors[:5])
             await browser.close()

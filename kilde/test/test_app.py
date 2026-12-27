@@ -198,6 +198,10 @@ async def main(shots):
                 await page.wait_for_function(f'songs.length>{had}', timeout=120000)
             check('fem låter lagt inn', len(await titles(page, '#list')) == 5, await titles(page, '#list'))
             check('ingen slett-knapper uten «Rediger liste»', await page.locator('#list .del').count() == 0)
+            log = (pathlib.Path(__file__).resolve().parents[2] / 'VERSJONSLOGG.md').read_text()
+            newest = log.split('\n## ', 1)[1].split()[0]
+            foot = await page.inner_text('#version')
+            check('nederst på hovedsiden står nummeret på versjonen', foot.startswith(f'Noteappen {newest} '), foot)
             await page.fill('#find', 'prøve')
             check('søk finner låta', await titles(page, '#list') == ['Prøvelåt i G'], await titles(page, '#list'))
             await page.fill('#find', 'finnes ikke')
@@ -435,10 +439,61 @@ async def main(shots):
             check('et versnummer alene kommer ikke med på akkordsiden', '2.' not in said and '2. gang' in said, said)
             await page.click('#back')
 
+            print('Akkorder over linja')
+            await add('over')
+            sheet = await drawn('Akkorder over', 'chords')
+            await shot('14-over')
+            read = """async easy=>{const{files}=await prepare(view.song.m,null);
+                const c=readChart(Object.entries(files).find(([n])=>n.endsWith('.mscx'))[1],easy);
+                const name=x=>idOf(partsOf(new DOMParser().parseFromString(x,'application/xml').documentElement));
+                return c.bars.map(b=>[b.chords.map(h=>name(h.x)),b.chords.flatMap(h=>(h.alts||[]).map(name)),b.above.map(h=>name(h.x))]);}"""
+            want = [[['14||'], ['17|m|'], []], [['13||'], ['16|m|'], ['15||']], [['15||'], [], []],
+                    [['13||'], ['17|m|'], []], [['14||'], [], []], [['15||'], [], ['18|m|']]]
+            got = await page.evaluate(read, False)
+            check('akkorden på linja spilles, de over er andre valg, også uten kursiv og parentes', got == want, got)
+            got = await page.evaluate(read, True)
+            check('«Enkel» beholder de andre valgene', got == want, got)
+            check('alle de andre valgene står over linja på akkordsiden',
+                  ''.join(sheet).count('class="Alternative"') == 5, ''.join(sheet).count('class="Alternative"'))
+            # a correction changes the chord that is played and leaves the choices over it
+            kept = await page.evaluate("""async()=>{
+                const fix=await noteCorrections({m:view.song.m,edits:{full:{'1:0':{was:'13||',to:{r:16,n:'m',b:null}}},easy:{}}},false);
+                const{files}=await prepare(view.song.m,null);
+                const d=new DOMParser().parseFromString(fix(Object.entries(files).find(([n])=>n.endsWith('.mscx'))[1]),'application/xml');
+                return [...d.querySelectorAll('Score > Staff > Measure')][1].querySelectorAll('Harmony').length+' '+
+                  [...[...d.querySelectorAll('Score > Staff > Measure')][1].querySelectorAll('Harmony')].map(h=>idOf(partsOf(h))).join(' ');}""")
+            check('en rettelse i notene lar de andre valgene stå', kept == '3 16|m| 16|m| 15||', kept)
+            await page.click('#back')
+
             print('Ingen takt alene')
             even = await page.evaluate('[evened([0,8],[0,7,8],16),evened([0,8],[0,4,8],16),evened([0],[0,8,9],12),evened([0,8,9],[0,8,9],17)]')
             check('en linje som ikke fikk plass, deles likt i stedet for å etterlate én takt',
                   even == [[0, 4, 8], None, [0, 4, 8], None], even)
+            kept = await page.evaluate('evened([0,9,25],[0,9,20,25,32,38,45,50],51)')
+            check('de andre linjene blir stående når en del deles på nytt', kept == [0, 9, 20, 25, 30, 35, 41, 46], kept)
+
+            print('Likt MuseScore')
+            seen = await page.evaluate("""async()=>{
+                const style=v=>`<museScore version="${v}"><Style><chordStyle>jazz</chordStyle><minMeasureWidth>8</minMeasureWidth></Style></museScore>`;
+                const z=new JSZip();z.file('a.mss',style('4.70'));z.file('a.mscx','<museScore version="4.70"><Score></Score></museScore>');
+                const{files,jazz}=await prepare(await z.generateAsync({type:'base64'}),null);
+                const get=(s,k)=>s.match(new RegExp(`<${k}>([^<]*)<`))?.[1];
+                const chord=n=>`<Harmony><root>14</root><name>${n}</name></Harmony>`;
+                return{jazz,narrow:[get(files['a.mss'],'minMeasureWidth'),get(adaptStyle(style('4.00')),'minMeasureWidth')],
+                    size:[get(files['a.mss'],'chordExtensionMag'),get(files['a.mss'],'chordExtensionAdjust')],
+                    signs:['^7','o7','o','omit3','m7'].map(n=>jazzSigns(chord(n)).match(/<name>([^<]*)</)[1])};}""")
+            check('takter med lite i får samme minstebredde som i nyere MuseScore', seen['narrow'] == ['6.000', '8'], seen)
+            check('7 og 9 står i full størrelse på linjen i jazzoppsettet', seen['jazz'] and seen['size'] == ['1', '0'], seen)
+            check('trekant og ring tegnes store, andre navn står urørt',
+                  seen['signs'] == ['\u25b37', '\u00b07', '\u00b0', 'omit3', 'm7'], seen)
+
+            cues = await page.evaluate("""cueWords([{head:'1.',lines:['Nå lyser alle stjerner','over tak og tun.']},
+                {head:'2.',lines:['Nå lyser alle stjerner','i stille kveld.']},{head:'3.',lines:['Så sover byen,','og fly som en']},
+                {head:'',lines:['Fugl, lag deg en vei.']},{head:'2.',lines:['men hvor hører du til,']},{head:'4.',lines:['Kom,','vær her hos oss.']}])
+                .map(v=>v.head+' '+v.lines.join('/'))""")
+            check('«Tekst» gir bare begynnelsen på hvert vers, uten biter og gjentakelser',
+                  cues == ['1. Nå lyser alle stjerner …', '3. Så sover byen …', '4. Kom, vær her hos oss …'], cues)
+
             alone = await page.evaluate("""hardBreaks([{},{},{jumpAway:false},{jumpAway:true},{},{codaStart:true}]
                 .map(b=>({labels:[],texts:[],instr:[],voltas:[],...b})))""")
             check('én takt mellom D.S. og coda får ikke en linje for seg', alone[4] is False and alone[5] is True, alone)

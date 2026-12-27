@@ -11,6 +11,9 @@ def rep(text, old, new):
     return text.replace(old, new)
 
 page = (APP / 'index.html').read_text()
+# the number at the foot of the first page is the newest one in the version log
+version = re.search(r'^## (v\.\d+(?:\.\d+)?)', (OUT / 'VERSJONSLOGG.md').read_text(), re.M).group(1)
+page = rep(page, '<!--version-->', version)
 page = rep(page, '<title>Noteappen – prøveversjon</title>', '''<title>Noteappen</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -76,7 +79,7 @@ assert n == 1
 # everything the site is made of is kept on the device; its name changes when anything in it does
 def belongs(p):
     rel = p.relative_to(OUT).as_posix()
-    return p.is_file() and not rel.startswith(('.', 'kilde/')) and rel not in ('sw.js', 'README.md', 'CLAUDE.md')
+    return p.is_file() and not rel.startswith(('.', 'kilde/')) and rel not in ('sw.js', 'README.md', 'CLAUDE.md', 'VERSJONSLOGG.md')
 files = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob('*') if belongs(p))
 digest = hashlib.sha256()
 for f in files:

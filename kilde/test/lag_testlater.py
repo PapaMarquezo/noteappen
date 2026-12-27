@@ -37,6 +37,32 @@ def harmony(text, brackets=False, below=False, style_b=False):
             + ('<rightParen/>' if brackets else '') + '</Harmony>')
 
 
+def lifted(text, italic=False, y=-5.4):
+    """another choice as it is written over the line: raised, sometimes also small and in italics"""
+    return (harmony(text)[:-len('</Harmony>')] + ('<size>8</size><italic>1</italic>' if italic else '')
+            + f'<offset x="0" y="{y}"/></Harmony>')
+
+
+def timed_bar(items, first=False):
+    """a bar of eight rests; items are (eighth, chord symbol)"""
+    out = '<KeySig><accidental>0</accidental></KeySig><TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>' if first else ''
+    for k in range(8):
+        out += ''.join(h for at, h in items if at == k) + '<Rest><durationType>eighth</durationType></Rest>'
+    return f'<Measure><voice>{out}</voice></Measure>'
+
+
+# akkorder over linja er andre valg, med og uten kursiv; en liten flytting er bare for å komme klar av en note
+OVER = [
+    timed_bar([(0, harmony('C')), (0, lifted('Am', italic=True))], first=True),
+    timed_bar([(0, harmony('F')), (0, lifted('Dm')), (4, lifted('G'))]),
+    timed_bar([(0, lifted('G', y=-2.5))]),
+    # skrevet i kursiv på samme slag, uten å være løftet: den rette akkorden er hovedakkorden
+    timed_bar([(0, harmony('Am').replace('</Harmony>', '<italic>1</italic></Harmony>')), (0, harmony('F'))]),
+    timed_bar([(0, harmony('C').replace('</Harmony>', '<size>8</size><italic>1</italic></Harmony>'))]),
+    timed_bar([(0, harmony('G')), (2, lifted('Em', italic=True))]),
+]
+
+
 def bar(chords, key=None, first=False, pickup=False, part=None, tempo=None, words=(), remark=None, number=None):
     out = ''
     if first:
@@ -194,6 +220,7 @@ def main(out):
         song(out / f'{name}.mscz', title, key, bars, **more)
     for name, (title, measures) in SUNG.items():
         sheet_of_bars(out / f'{name}.mscz', title, measures)
+    sheet_of_bars(out / 'over.mscz', 'Akkorder over', OVER)
     return out
 
 

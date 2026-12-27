@@ -11,6 +11,7 @@
   };
   const CODE=/^[a-z0-9]{16,40}$/;
   const codeIn=text=>{const t=String(text).trim();return t.match(/[#&]k=([a-z0-9]{16,40})(?![a-z0-9])/)?.[1]??(CODE.test(t)?t:null);};
+  const fixedIn=text=>String(text).match(/[#&]f=([a-z0-9]{16,40})(?![a-z0-9])/)?.[1]??null;
   const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(20)),n=>'abcdefghjkmnpqrstuvwxyz23456789'[n%31]).join('');
 
   const app=fb.initializeApp(config);
@@ -96,9 +97,10 @@
       ...canClose?[make('button',{type:'button',textContent:'Lukk',onclick:close})]:[]));
     form.onsubmit=e=>{
       e.preventDefault();
-      const found=codeIn(input.value);
-      if(!found){msg.textContent='Det ser ikke ut som en lenke eller kode herfra.';return;}
-      stored('noteapp-kode',found);
+      const found=codeIn(input.value),fixed=fixedIn(input.value);
+      if(!found&&!fixed){msg.textContent='Det ser ikke ut som en lenke eller kode herfra.';return;}
+      if(found)stored('noteapp-kode',found);
+      stored('noteapp-fast',fixed??'');
       history.replaceState(null,'',location.pathname);
       location.reload();
     };
@@ -126,6 +128,10 @@
   // library count as moved, and only then is the old copy deleted. If that is cut short, it goes on at the next start.
   const library=c=>fb.collection(store,'bibliotek',c,'songs'),piece=(c,id)=>fb.doc(store,'bibliotek',c,'songs',id);
   const owned=()=>fb.doc(store,'eier','bibliotek');
+  /* ---------- a fixed link ---------- */
+  // One more address, which goes on working after «Ny lenke» until the owner closes it. It holds no songs, only a
+  // pointer to the library, so the rules in the database are the same.
+  const fixedPlace=()=>fb.doc(store,'eier','fast'),pointer=f=>piece(f,'peker');
   // what the server holds, not the copy on the device
   const everything=c=>new Promise((ok,failed)=>{
     let stop;
@@ -138,10 +144,18 @@
   });
   // a write counts when the server has it
   const done=job=>Promise.race([job,new Promise((ok,failed)=>setTimeout(()=>failed(new Error('fikk ikke svar fra biblioteket')),30000))]);
+  const fixedCode=async()=>{const c=(await done(fb.getDocFromServer(fixedPlace()))).data()?.kode;return CODE.test(c??'')?c:null;};
+  // the fixed link, if there is one, is pointed at the library that is in use
+  async function aim(current){
+    const f=await fixedCode();
+    if(f&&(await done(fb.getDocFromServer(pointer(f)))).data()?.kode!==current)await done(fb.setDoc(pointer(f),{kode:current}));
+  }
   async function empty(c){for(const id of(await everything(c)).keys())await done(fb.deleteDoc(piece(c,id)));}
   async function closeOld(current,old){
     // never the only copy: if the new library has nothing in it, the old one stays
     if(!(await everything(current)).size)return;
+    // the old link is closed also if the fixed one could not be moved: that is tried again at the next start
+    await aim(current).catch(e=>console.error(e));
     for(const c of old)if(c!==current&&CODE.test(c))await empty(c);
     await done(fb.setDoc(owned(),{kode:current}));
   }
@@ -188,7 +202,7 @@
   function newLink(user){
     const msg=say(),go=make('button',{className:'main',textContent:'Lag ny lenke'}),stop=make('button',{textContent:'Avbryt',onclick:close});
     open('Ny lenke',
-      make('p',{textContent:'Den gamle lenken slutter å virke, for alle. Låtene og setlistene dine følger med til den nye, som du må sende til dem som fortsatt skal ha tilgang.'}),
+      make('p',{textContent:'Den gamle lenken slutter å virke, for alle. Låtene og setlistene dine følger med til den nye, som du må sende til dem som fortsatt skal ha tilgang. En fast lenke virker videre.'}),
       msg,make('div',{},go,stop));
     go.onclick=async()=>{
       if(navigator.onLine===false){msg.textContent='Dette krever nett.';return;}
@@ -206,10 +220,12 @@
   }
   // another of your devices may have made a new link: this one goes along
   function follow(user){
+    let aimed=false;
     fb.onSnapshot(owned(),{includeMetadataChanges:true},snap=>{
       const now=snap.data()?.kode;
       if(moving||snap.metadata.fromCache||snap.metadata.hasPendingWrites||!CODE.test(now??''))return;
       if(now!==code){stored('noteapp-eier:'+user.uid,now);stored('noteapp-kode',now);location.reload();return;}
+      if(!aimed){aimed=true;aim(now).catch(e=>console.error(e));}
       const left=snap.data().stenges;
       if(left?.length){moving=true;closeOld(now,left).catch(e=>console.error(e)).finally(()=>moving=false);}
     },e=>console.error(e));
@@ -225,12 +241,46 @@
       ...navigator.share?[make('button',{className:'main',textContent:'Del …',onclick:()=>navigator.share({url:address}).catch(()=>{})})]:[],
       make('button',{textContent:'Kopier',onclick:copy}),make('button',{textContent:'Lukk',onclick:close})));
   }
+  function fixedLink(){
+    const msg=say(),shut=()=>make('button',{type:'button',textContent:'Lukk',onclick:close});
+    const act=async job=>{
+      msg.textContent='Et øyeblikk …';
+      try{if(navigator.onLine===false)throw new Error('dette krever nett');await job();}
+      catch(e){console.error(e);msg.textContent='Det virket ikke ('+(inNorwegian(e).message||e.code)+').';}
+    };
+    const show=(f,said='')=>{
+      msg.textContent=said;
+      if(!f){
+        const make_it=()=>act(async()=>{
+          const made=newCode();
+          await done(fb.setDoc(pointer(made),{kode:code}));
+          await done(fb.setDoc(fixedPlace(),{kode:made}));
+          show(made);
+        });
+        open('Fast lenke',make('p',{textContent:'En fast lenke virker også etter «Ny lenke», helt til du stenger den. Gi den bare til noen som alltid skal ha tilgang. Med den kan man se låtene, ikke endre dem.'}),
+          msg,make('div',{},make('button',{type:'button',className:'main',textContent:'Lag fast lenke',onclick:make_it}),shut()));
+        return;
+      }
+      const address=location.origin+location.pathname+'#f='+f;
+      const[box,input]=field('Virker også etter «Ny lenke», helt til du stenger den.',{type:'text',value:address,readOnly:true,id:'fixed-link'});
+      const copy=async()=>{try{await navigator.clipboard.writeText(address);msg.textContent='Kopiert.';}catch(e){input.select();msg.textContent='Merk lenken og kopier den.';}};
+      const stop=()=>act(async()=>{
+        await done(fb.deleteDoc(pointer(f)));
+        await done(fb.deleteDoc(fixedPlace()));
+        show(null,'Den faste lenken er stengt.');
+      });
+      open('Fast lenke',box,msg,make('div',{},make('button',{type:'button',className:'main',textContent:'Kopier',onclick:copy}),
+        make('button',{type:'button',textContent:'Steng den faste lenken',onclick:stop}),shut()));
+    };
+    open('Fast lenke',msg,make('div',{},shut()));
+    act(async()=>show(await fixedCode()));
+  }
   function settings(user){
     const box=document.getElementById('settings');
     if(!box)return;
     const row=make('div',{className:'cloudrow'});
     const button=(text,act)=>row.append(make('button',{type:'button',textContent:text,onclick:act}));
-    if(!window.NOTEAPP_VIEWER){button('Del lenken til biblioteket',()=>share());button('Ny lenke',()=>newLink(user));}
+    if(!window.NOTEAPP_VIEWER){button('Del lenken til biblioteket',()=>share());button('Ny lenke',()=>newLink(user));button('Fast lenke',fixedLink);}
     if(user)button('Logg ut',async()=>{await fb.signOut(auth);location.reload();});
     else{button('Logg inn som eier',()=>askLogin());button('Bytt kode',()=>askCode(true));}
     box.append(row);
@@ -238,9 +288,24 @@
   }
 
   /* ---------- who is this, and which library? ---------- */
-  const fromLink=codeIn(location.hash);
-  if(fromLink)stored('noteapp-kode',fromLink);
-  addEventListener('hashchange',()=>{if(codeIn(location.hash))location.reload();});
+  const fromLink=codeIn(location.hash),fromFixed=fixedIn(location.hash);
+  if(fromLink){stored('noteapp-kode',fromLink);stored('noteapp-fast','');}
+  if(fromFixed)stored('noteapp-fast',fromFixed);
+  addEventListener('hashchange',()=>{if(codeIn(location.hash)||fixedIn(location.hash))location.reload();});
+
+  // the library a fixed link points to. When it moves, or the link is closed, the page starts again.
+  const pointed=f=>new Promise(ok=>{
+    let at;
+    fb.onSnapshot(pointer(f),{includeMetadataChanges:true},snap=>{
+      const now=snap.data()?.kode;
+      if(!CODE.test(now??'')){
+        if(!snap.metadata.fromCache){if(at===undefined)ok(null);else location.reload();}
+        return;
+      }
+      if(at===undefined){at=now;ok(now);}
+      else if(now!==at)location.reload();
+    },e=>{console.error(e);ok(null);});
+  });
 
   // the owner's code is made the first time, and is the same on all the owner's devices
   async function ownerCode(user){
@@ -266,6 +331,7 @@
           :'Får ikke kontakt med biblioteket. Sjekk nettet og åpne siden på nytt.';
       }
     }
+    const fixed=!owner&&stored('noteapp-fast'),byFixed=!!fixed&&CODE.test(fixed);
     code=owner??stored('noteapp-kode');
     if(owner)stored('noteapp-kode',owner);
     window.NOTEAPP_VIEWER=!owner;
@@ -275,6 +341,7 @@
       const msg=document.getElementById('msg');
       if(msg){msg.textContent=trouble;msg.hidden=false;}
     }
+    if(byFixed)code=await pointed(fixed);
     if(code&&CODE.test(code)){
       haveCode();
       if(owner){
@@ -284,6 +351,6 @@
           :'Ny lenke er laget. Den gamle stenges ferdig neste gang appen har nett. Send denne til dem du spiller med.');
       }
     }
-    else{window.NOTEAPP_LOADING=false;tell('Skriv inn koden du har fått, så kommer låtene.');dispatchEvent(new Event('noteapp-role'));if(!user)askCode();}
+    else{window.NOTEAPP_LOADING=false;tell(byFixed?'Den faste lenken er stengt.':'Skriv inn koden du har fått, så kommer låtene.');dispatchEvent(new Event('noteapp-role'));if(!user)askCode();}
   });
 })();

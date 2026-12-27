@@ -158,6 +158,7 @@ button[data-sure],#set-items li button[data-sure]{background:#a11;color:#fff;fon
     <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p>Alle låter og setlister i én fil, i tilfelle noe blir slettet ved en feil. Den hentes inn igjen med «Legg til fil».</p></div>
   </details>
   <p class="note">Notene tegnes med MuseScore-motoren <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
+  <p class="note" id="version">Noteappen v.5.1 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
 </div>
 
 <div class="wrap" id="song" hidden>
@@ -345,13 +346,17 @@ function adaptScore(s){
     .replace(/<Harmony>[\s\S]*?<\/Harmony>/g,oldChord)
     .replace(/<LayoutBreak>[\s\S]*?<\/LayoutBreak>/g,x=>x.includes('<subtype>nobreak</subtype>')?'':x);
 }
-// the engine lacks the jazz chord list, so the look is rebuilt: the jazz font with raised extensions
+// The engine lacks the jazz chord list, so the look is rebuilt as your PDFs write it: the jazz font, with 7, 9, 6 and
+// the triangle in full size on the line, and b5, b9, add9 and sus small and a little raised.
 const chordLook=(s,font)=>{
-  const jazz=[['chordExtensionMag','0.72'],['chordExtensionAdjust','-5'],['chordModifierMag','0.72'],['chordModifierAdjust','-5']];
+  const jazz=[['chordExtensionMag','1'],['chordExtensionAdjust','0'],['chordModifierMag','0.8'],['chordModifierAdjust','-3']];
   for(const[k,v]of[['chordStyle','std'],['chordDescriptionFile','chords_std.xml'],['chordSymbolAFontFace',font],...(font==='MuseJazz Text'?jazz:[])])s=setStyle(s,k,v);
   return s;
 };
 function adaptStyle(s){
+  // Newer versions give a bar with little in it less room than this engine does, so your lines held more bars:
+  // with the narrower minimum they break where they broke in your MuseScore, at the same size.
+  if(/<museScore version="4\.[1-9]/.test(s))s=setStyle(s,'minMeasureWidth',(styleNumber(s,'minMeasureWidth',8)*NARROW).toFixed(3));
   s=s.replace(/<museScore version="4\.\d+">/,'<museScore version="4.00">').replace(/<(\/?)spatium>/g,'<$1Spatium>');
   s=setStyle(setStyle(setStyle(s,'chordSymbolSpelling',hb==='H'?'german':'standard'),'useStandardNoteNames',hb==='H'?'0':'1'),'useGermanNoteNames',hb==='H'?'1':'0');
   // newer versions keep the lines at the top of the page instead of spreading them down it
@@ -362,6 +367,10 @@ function adaptStyle(s){
   s=setStyle(s,'maxChordShiftAbove','6');
   return s.includes('<chordStyle>jazz</chordStyle>')?chordLook(s,'MuseJazz Text'):s;
 }
+const NARROW=.75;
+// The triangle and the ring of a diminished chord, large and raised as in your PDFs. Only for the drawing: the names
+// in the file stay as they are, for the chord sheet and the key changes.
+const jazzSigns=x=>x.replace(/<Harmony>[\s\S]*?<\/Harmony>/g,h=>h.replace(/<name>(\^|o(?=\d*<))/,(all,sign)=>'<name>'+(sign==='^'?'\u25b3':'\u00b0')));
 // ids of the staves whose instrument is written in another key than it sounds
 const shiftedStaves=score=>new Set(kids(score,'Part').filter(p=>mod(Number(p.querySelector('Instrument > transposeChromatic')?.textContent??0),12)).flatMap(p=>kids(p,'Staff').map(x=>x.getAttribute('id'))));
 const capTpc=t=>{while(t>26)t-=12;while(t<6)t+=12;return t;};
@@ -440,17 +449,19 @@ async function stamped(bytes){
   return doc.save();
 }
 async function prepare(stored,key,change){
-  const z=await JSZip.loadAsync(stored,{base64:true}),files={},tied=[];
+  const z=await JSZip.loadAsync(stored,{base64:true}),files={},tied=[];let jazz=false;
   for(const name of Object.keys(z.files)){
     if(z.files[name].dir)continue;
     if(name.endsWith('.mscx')){
       const raw=await z.file(name).async('string');
       (raw.match(/<Measure[ >][\s\S]*?<\/Measure>/g)??[]).forEach((m,i)=>{if(m.includes('<subtype>nobreak</subtype>'))tied.push(i);});
       let s=adaptScore(raw);if(change)s=change(s);files[name]=key==null?s:transposeMscx(s,key);
-    }else if(name.endsWith('.mss'))files[name]=adaptStyle(await z.file(name).async('string'));
-    else files[name]=await z.file(name).async('uint8array');
+    }else if(name.endsWith('.mss')){
+      const raw=await z.file(name).async('string');
+      jazz||=raw.includes('<chordStyle>jazz</chordStyle>');files[name]=adaptStyle(raw);
+    }else files[name]=await z.file(name).async('uint8array');
   }
-  return{files,tied};
+  return{files,tied,jazz};
 }
 async function pack(files){
   const z=new JSZip();for(const[n,c]of Object.entries(files))z.file(n,c);
@@ -487,19 +498,21 @@ function ownLines(mscx){
 // A line that was too full leaves one or two bars alone on the next one. Its bars are then shared evenly by as many
 // lines. own holds where your lines start, lines where the drawn ones do; null when nothing is left to even out.
 function evened(own,lines,n){
-  const all=new Set(own);let changed=false;
-  [...all].sort((a,b)=>a-b).forEach((from,i,starts)=>{
+  // the lines elsewhere stay as they are: left out, the next drawing took them for wrong and made everything tiny
+  const all=new Set([...own,...lines]);let changed=false;
+  [...own].sort((a,b)=>a-b).forEach((from,i,starts)=>{
     const to=starts[i+1]??n,inner=lines.filter(x=>x>from&&x<to);
     if(!inner.length)return;
     const sizes=[from,...inner].map((x,k,a)=>(a[k+1]??to)-x);
     if(Math.min(...sizes)>2||Math.max(...sizes)-Math.min(...sizes)<2)return;
+    for(const x of inner)all.delete(x);
     for(let k=1;k<sizes.length;k++)all.add(from+Math.round(k*(to-from)/sizes.length));
     changed=true;
   });
   return changed?[...all].sort((a,b)=>a-b):null;
 }
 async function fitPages(stored,key,want,change,again=2){
-  const{files,tied}=await prepare(stored,key,change);
+  const{files,tied,jazz}=await prepare(stored,key,change);
   footed(files);
   const name=Object.keys(files).find(n=>/^[^\/]*\.mscx$/.test(n)),kept=want?null:ownLines(files[name]);
   if(want)for(const n of Object.keys(files))if(/^[^\/]*\.mscx$/.test(n))files[n]=breakBefore(files[n],want);
@@ -507,6 +520,7 @@ async function fitPages(stored,key,want,change,again=2){
   // one engraving with the notes set closer or smaller; drawn only when `use` says so
   const attempt=async([space,size,down=1],chord,use)=>{
     const tight={...files};
+    if(jazz)tight[name]=jazzSigns(files[name]);
     for(const n of Object.keys(tight))if(n.endsWith('.mss')){
       let s=setStyle(files[n],'measureSpacing',(styleNumber(files[n],'measureSpacing',1.5)*space).toFixed(3));
       s=setStyle(s,'Spatium',(styleNumber(files[n],'Spatium',1.74978)*size).toFixed(5));
@@ -778,7 +792,20 @@ const verseNumber=w=>/^\s*(\d{1,2}[.)]\s*)+$/.test(w);
 
 const inBrackets=h=>!!(kid(h,'leftParen')||kid(h,'rightParen'));
 // a chord written (or dragged) under the staff is an alternative to what stands over it
-const isUnder=h=>txt(h,'placement')==='below'||Number(kid(h,'offset')?.getAttribute('y')||0)>5;
+const isUnder=h=>txt(h,'placement')==='below'||height(h)>5;
+// The chords on the line are the ones to play. A chord lifted clearly over that line is another choice, with or
+// without brackets and italics; a small move is only a nudge to get it clear of a note.
+const height=h=>Number(kid(h,'offset')?.getAttribute('y')||0),LIFTED=4; // spaces over the line most chords stand on
+function chordLine(score){
+  const all=[...score.querySelectorAll('Harmony')].filter(h=>!isUnder(h)).map(height).sort((a,b)=>a-b);
+  return all[all.length>>1]??0;
+}
+const isLifted=(h,line)=>!isUnder(h)&&height(h)<line-LIFTED;
+// of the chords at one place the one to play comes first: on the line, without brackets, upright and in full size
+function inOrder(list,line,of=h=>h){
+  const weight=h=>(isLifted(h,line)?8:0)+(inBrackets(h)?4:0)+(txt(h,'italic')==='1'?2:0)+(kid(h,'size')?1:0);
+  return[...list].sort((a,b)=>weight(of(a))-weight(of(b))||height(of(b))-height(of(a)));
+}
 /* ---------- the words, under the chord sheet ---------- */
 // What stands under the notes is put together from the syllables and read in the order it is sung (repeats, endings,
 // D.S. and coda). Verses printed under the music follow as they are written.
@@ -916,6 +943,25 @@ function songWords(xml){
   });
   return verses.length?verses:null;
 }
+// «Tekst» shows how each verse begins, enough to know where you are. Putting every word of every verse together from a
+// score went wrong too often (repeats, endings, jumps); all the words stand under the notes.
+function cueWords(verses){
+  if(!verses)return verses;
+  const out=[],seen=new Set();let open=false;
+  for(const v of verses){
+    // a piece that carries on a sentence, or starts inside one, is not the start of a verse
+    const carried=(open&&!v.head)||/^\p{Ll}/u.test(v.lines[0]);
+    open=!/[.,;:!?…]["”»')]*$/.test(v.lines.at(-1));
+    if(carried&&out.length)continue;
+    let first=v.lines[0];
+    if(first.length<14&&v.lines[1])first+=' '+v.lines[1];
+    const same=first.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+    if(seen.has(same))continue;
+    seen.add(same);
+    out.push({...v,lines:[first.replace(/[\s.,;:–-]+$/,'')+' …']});
+  }
+  return out;
+}
 
 function readChart(xml,easy,opt={}){
   const doc=new DOMParser().parseFromString(xml,'application/xml'),score=kid(doc.documentElement,'Score');
@@ -939,6 +985,7 @@ function readChart(xml,easy,opt={}){
   }
   // a file that has all its chords under the staff means nothing special by it
   const every=[...score.querySelectorAll('Harmony')],alternatives=every.filter(isUnder).length<every.length/2;
+  const line=chordLine(score);
   // bar numbers as MuseScore counts them: an upbeat is not counted
   const numbers=[];let next=1;
   columns[0].forEach((m,i)=>{numbers[i]=kid(m,'irregular')||(!i&&m.getAttribute('len'))?next-1:next++;});
@@ -961,7 +1008,7 @@ function readChart(xml,easy,opt={}){
     if(keysig)sharps=Number(keysig.textContent);
     const at=i+(upbeat?1:0);
     const bar={at,no:numbers[at],key:sharps,len:m.getAttribute('len')?fraction(m.getAttribute('len')):full,pickup:!i&&!!m.getAttribute('len')&&fraction(m.getAttribute('len'))<full,sig,change:!!ts&&(sig.n!==before.n||sig.d!==before.d),
-      chords:[],under:[],fermatas:[],labels:[],texts:[],voltas:[],instr:boxed[i]??[],written:null,brk:false,dbl:false,rs:!!kid(m,'startRepeat'),re:num(m,'endRepeat')};
+      chords:[],above:[],under:[],fermatas:[],labels:[],texts:[],voltas:[],instr:boxed[i]??[],written:null,brk:false,dbl:false,rs:!!kid(m,'startRepeat'),re:num(m,'endRepeat')};
     const chords=new Set(),taken=new Map(); // the first part that has a chord at a place is the one that counts
     const remark=(t,extra)=>{if(!bar.texts.some(x=>x.x===t))bar.texts.push({x:t,...extra});};
     for(const col of chordsFirst){
@@ -980,7 +1027,7 @@ function readChart(xml,easy,opt={}){
               if(!bar.under.some(c=>c.key===key)){bar.under.push({key,pos,e:h});count++;}
               continue;
             }
-            if(!chords.has(key)&&((taken.get(pos)??col)===col||inBrackets(h))){chords.add(key);if(!inBrackets(h))taken.set(pos,col);bar.chords.push({pos,e:h});count++;}
+            if(!chords.has(key)&&((taken.get(pos)??col)===col||inBrackets(h))){chords.add(key);if(!inBrackets(h)&&!isLifted(h,line))taken.set(pos,col);bar.chords.push({pos,e:h});count++;}
           }else if(['RehearsalMark','StaffText','SystemText','Expression','PlayTechAnnotation','Dynamic'].includes(t)){
             const w=words(e);
             if(t==='Dynamic'&&(/^[pmfrsz]*$/i.test(w)||inner(e).includes('<sym>dynamic')))continue;
@@ -999,12 +1046,14 @@ function readChart(xml,easy,opt={}){
         if(written)bar.written??=rhythmOf(events);
       }
     }
-    bar.chords.sort((a,b)=>a.pos-b.pos);
-    for(const c of[...bar.chords]){
-      if(!bar.chords.includes(c))continue;
-      const here=bar.chords.filter(o=>o.pos===c.pos),main=here.find(o=>!inBrackets(o.e))??here[0],other=here.find(o=>o!==main&&inBrackets(o.e));
-      if(other){main.alt=other.e;bar.chords.splice(bar.chords.indexOf(other),1);}
+    // one chord is played at each place: the others stand over it, or over the bar where nothing is played there
+    const played=[];
+    for(const pos of[...new Set(bar.chords.map(c=>c.pos))].sort((a,b)=>a-b)){
+      const[first,...others]=inOrder(bar.chords.filter(c=>c.pos===pos),line,c=>c.e);
+      if(isLifted(first.e,line))bar.above.push(first,...others);
+      else played.push({...first,alts:others.map(c=>c.e)});
     }
+    bar.chords=played;
     const said=t=>t.x.replace(/<sym>[^<]*<\/sym>|<[^>]*>/g,' ');
     bar.jumpAway=bar.texts.some(t=>t.jump&&/\bD\.?\s?[SC]\b|dal\s+segno|da\s+capo/i.test(said(t)));
     bar.codaStart=bar.texts.some(t=>t.marker&&/<sym>coda/i.test(t.x)&&!/\b(to|al|da)\b/i.test(said(t)));
@@ -1043,7 +1092,7 @@ function readChart(xml,easy,opt={}){
   const s=new XMLSerializer();let last=null,plain=false;
   const simple=easy&&!section;
   for(const bar of used){
-    let list=bar.chords.map(({pos,e,alt})=>({pos,e,alt,...partsOf(e)}));
+    let list=bar.chords.map(({pos,e,alts})=>({pos,e,alts,...partsOf(e)}));
     bar.gone=[];
     // your corrections, on top of what the file says, in the key on screen
     const correct=(edits,mark)=>{
@@ -1053,8 +1102,9 @@ function readChart(xml,easy,opt={}){
         const old=list.find(c=>c.pos===pos),d=bar.key-(opt.keys?.get(bar.at)??bar.key);
         const move=v=>v==null||!d?v:moveTpc(v,d,bar.key);
         list=list.filter(c=>c.pos!==pos);bar.gone=bar.gone.filter(g=>g.pos!==pos);
-        if(ed.to)list.push({pos,e:old?.e,r:move(ed.to.r),n:ed.to.n,b:move(ed.to.b),mark,fresh:true});
-        else bar.gone.push({pos,mark});
+        // the alternatives stay, also over a chord you have changed or taken away
+        if(ed.to)list.push({pos,e:old?.e,alts:old?.alts,r:move(ed.to.r),n:ed.to.n,b:move(ed.to.b),mark,fresh:true});
+        else{bar.gone.push({pos,mark});for(const e of old?.alts??[])bar.above.push({pos,e});}
       }
       list.sort((a,b)=>a.pos-b.pos);
     };
@@ -1068,7 +1118,12 @@ function readChart(xml,easy,opt={}){
       }).filter(c=>c.r!=null||c.n); // a lone bass note is nothing once the bass is left out
     }
     if(easy)correct(opt.edits?.easy,'easy');
-    if(simple)list=list.filter((c,j)=>c.mark||!j||idOf(c)!==idOf(list[j-1]));
+    // a chord that has become the same as the one before it is not written twice, but its alternatives are kept
+    if(simple)list=list.filter((c,j)=>{
+      if(c.mark||!j||idOf(c)!==idOf(list[j-1]))return true;
+      for(const e of c.alts??[])bar.above.push({pos:c.pos,e});
+      return false;
+    });
     // a chord as the engine is to draw it
     const written=c=>{
       const h=c.e?c.e.cloneNode(true):doc.createElement('Harmony');
@@ -1084,18 +1139,19 @@ function readChart(xml,easy,opt={}){
       child('root',c.r,['name','base','rightParen']);child('name',name,['base','rightParen']);child('base',c.b,['rightParen']);
       return{pos:c.pos,x:s.serializeToString(h).replace(/ xmlns="[^"]*"/g,''),id:[c.r??'',name,c.b??''].join(),mark:c.mark||null,p:{r:c.r,n:c.n,b:c.b}};
     };
-    bar.under=bar.under.sort((a,b)=>a.pos-b.pos).map(c=>{
-      let o={pos:c.pos,e:c.e,...partsOf(c.e)};
+    // an alternative (over the line or under the staff), as the engine is to draw it
+    const other=(pos,e)=>{
+      let o={pos,e,...partsOf(e)};
       if(simple&&o.r!=null)o={...o,was:o.n,n:simpleName(o.n),b:o.b!=null&&!inChord(o.r,o.b,o.n)?o.b:null};
       return written(o);
-    });
+    };
+    bar.under=bar.under.sort((a,b)=>a.pos-b.pos).map(c=>other(c.pos,c.e));
+    bar.above=bar.above.sort((a,b)=>a.pos-b.pos).map(c=>other(c.pos,c.e));
     bar.chords=list.map(c=>{
       const w=written(c);
-      if(c.alt){
-        let o={pos:c.pos,e:c.alt,...partsOf(c.alt)};
-        if(simple&&o.r!=null)o={...o,was:o.n,n:simpleName(o.n),b:o.b!=null&&!inChord(o.r,o.b,o.n)?o.b:null};
-        const a=written(o);w.alt=a.x;w.id+='/'+a.id;
-      }
+      // one that says the same as the chord itself (when «Enkel» has made it so) is left out
+      const alts=(c.alts??[]).map(e=>other(c.pos,e)).filter(a=>a.id!==w.id);
+      if(alts.length){w.alts=alts.map(a=>a.x);w.id+=alts.map(a=>'/'+a.id).join('');}
       return w;
     });
     bar.carry=last&&!bar.chords.some(c=>c.pos===0)?{...last,mark:null}:null;
@@ -1294,8 +1350,8 @@ const digit=d=>`<sym>timeSig${d}</sym>`;
 function signsFor(chart,sizes,footer,key,verses){
   const list=new Map(),add=i=>list.set(signKey(i),i);
   for(const b of chart.bars){
-    for(const c of[...b.chords,...(b.carry?[b.carry]:[])]){add({kind:'chord',x:c.x});if(c.alt)add({kind:'chord',x:c.alt});}
-    for(const c of b.under)add({kind:'chord',x:c.x});
+    for(const c of[...b.chords,...(b.carry?[b.carry]:[])]){add({kind:'chord',x:c.x});for(const x of c.alts??[])add({kind:'chord',x});}
+    for(const c of[...b.above,...b.under])add({kind:'chord',x:c.x});
     for(const l of b.labels){add(text(shortLabel(l),13,true));add(text(escXml(l),13,true));}
     for(const t of b.texts){
       if(t.heading)add(text(t.x,13,true));
@@ -1320,10 +1376,11 @@ function signsFor(chart,sizes,footer,key,verses){
 
 // what each bar holds, and the width it has to have
 const ALT_SIZE=.85; // an alternative chord is a little smaller than the chord it can replace
+const ALT_GAP=.6; // between two alternatives side by side, in spaces
 function measureBar(bar,i,lineStart,signs,s){
   const sp=SP*s,beat=beatOf(bar.sig);
   const carried=bar.carry&&!bar.chords.some(c=>c.pos===0);
-  const percent=carried&&!bar.chords.length&&bar.repeatable&&!lineStart&&!bar.labels.length;
+  const percent=carried&&!bar.chords.length&&!bar.above.length&&bar.repeatable&&!lineStart&&!bar.labels.length;
   const chords=percent?[]:[...(carried?[{...bar.carry,pos:0}]:[]),...bar.chords];
   const between=chords.some(c=>c.pos%(bar.sig.d===8?240:beat));
   // chords spread evenly over the bar speak for themselves; if not, the rhythm is written under them
@@ -1334,9 +1391,13 @@ function measureBar(bar,i,lineStart,signs,s){
   for(const c of chords){
     const g=signs.get(signKey({kind:'chord',x:c.x}));if(!g)continue;
     const m=at(c.pos);m.sign=g;m.top=g.w*s;m.mark=c.mark;m.p=c.p;m.carried=c===chords[0]&&carried&&!c.pos;
-    // an alternative stands over the chord and takes its room too; a chord carried from the line before has none
-    if(c.alt&&!m.carried){m.alt=signs.get(signKey({kind:'chord',x:c.alt}));if(m.alt)m.top=Math.max(m.top,m.alt.w*s*ALT_SIZE);}
+    // a chord carried from the line before has no alternatives
+    if(!m.carried)for(const x of c.alts??[])lift(m,x);
   }
+  for(const c of bar.above)lift(at(c.pos),c.x);
+  // the alternatives of one place stand side by side, and take their room
+  function lift(m,x){const g=signs.get(signKey({kind:'chord',x}));if(g)(m.alts??=[]).push(g);}
+  for(const m of moments.values())if(m.alts)m.top=Math.max(m.top,m.alts.reduce((a,g)=>a+g.w*s*ALT_SIZE,0)+(m.alts.length-1)*sp*ALT_GAP);
   for(const n of rhythm||[]){if(n.hidden)continue;const m=at(n.at);m.note=n;m.low=sp*(n.dots?2.1:1.7);}
   const list=[...moments.values()].sort((a,b)=>a.pos-b.pos);
   const gap=sp*.9,easy=sp*2.2;
@@ -1568,7 +1629,7 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,b
     const boxes=these.flatMap(m=>[...m.bar.instr.map(x=>text(x,13,true)),...m.bar.texts.filter(t=>t.heading).map(t=>text(t.x,13,true))]);
     const boxH=b=>Math.max(sp*3,((sign(b)?.up||0)+(sign(b)?.down||0))*s+sp*1.2);
     // room over the chords for alternatives: endings and words then stand higher
-    const head=these.some(m=>m.list.some(mm=>mm.alt))?sp*2.4:0;
+    const head=these.some(m=>m.list.some(mm=>mm.alts))?sp*2.4:0;
     const pre=boxes.reduce((a,b)=>a+boxH(b)+sp,0),top=(volta?sp*2.7:0)+above+head,bar=sp*(rhythm?7.6:4);
     const section=these.some((m,j)=>j<2&&(m.bar.labels.length||m.bar.codaStart))?sp*(side?2.2:1.2):0;
     return{line,these,edges,fit,words,levels,volta,below,rhythm,boxes,boxH,pre,top,bar,head,section,h:pre+top+bar+(below?sp*2.4:0)};
@@ -1656,6 +1717,10 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,b
       if(mine[0]===start){line(a,yy,a,top-sp*.2-row.head,thin);put(text(escXml(v.words),10),a+sp*.5,yy+sp*1.9,s*1.15);}
       if(mine.at(-1)===end&&bars[end].re)line(z,yy,z,top-sp*.2-row.head,thin);
     }));
+    // the alternatives of a line stand level, clear of the tallest chord
+    const tall=Math.max(0,...these.flatMap(m=>m.list.map(mm=>mm.sign?.up??0)));
+    const hangs=Math.max(0,...these.flatMap(m=>m.list.flatMap(mm=>(mm.alts??[]).map(g=>g.down))));
+    const altBase=base-(tall+hangs*ALT_SIZE)*s-sp*.6;
     // what is in the bars
     these.forEach((m,j)=>{
       const b=m.bar,l=edges[j],rr=edges[j+1];
@@ -1685,9 +1750,10 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,b
         if(mm.top)chordEnd=xs[i];if(mm.low)noteEnd=xs[i];
       }
       m.list.forEach((mm,i)=>{
+        let x=xs[i];
+        for(const g of mm.alts??[]){const k=s*f*ALT_SIZE;glyph(g,x,altBase,k,' class="Alternative"');x+=g.w*k+sp*f*ALT_GAP;}
         if(!mm.sign)return;
         glyph(mm.sign,xs[i],base,s*f,` data-chord="${row.line[j]}-${mm.pos}"${mm.mark?` fill="${blue}"`:''}`);
-        if(mm.alt){const k=s*f*ALT_SIZE;glyph(mm.alt,xs[i],base-mm.sign.up*s*f-sp*.6-mm.alt.down*k,k,' class="Alternative"');}
         // a corrected chord is blue and has a dotted line under it, which also shows on a black and white print
         if(mm.mark)emit(`<path d="M${xs[i].toFixed(1)} ${(base+sp*.75).toFixed(1)}h${(mm.sign.w*s*f).toFixed(1)}" stroke="${blue}" stroke-width="${(sp*.22).toFixed(1)}" stroke-dasharray="${(sp*.22).toFixed(1)} ${(sp*.3).toFixed(1)}" fill="none"/>`);
       });
@@ -1728,7 +1794,8 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,b
     const indent=Math.max(0,...heads.map((g,i)=>g?verses[i].mark?markWidth(g,sp*MARK,shortLabel(verses[i].head)):g.w*k:0))+sp;
     const hs=verses.map(v=>v.lines.length*lh),tall=(a,b)=>hs.slice(a,b).reduce((t,h)=>t+h+gap,-gap);
     let cut=1;
-    for(let j=2;j<=verses.length;j++)if(Math.max(tall(0,j),tall(j,verses.length))<Math.max(tall(0,cut),tall(cut,verses.length)))cut=j;
+    // of two equal ways the first column takes the odd one: 1 2 3 and then 4 5
+    for(let j=2;j<verses.length;j++)if(Math.max(tall(0,j),tall(j,verses.length))<=Math.max(tall(0,cut),tall(cut,verses.length)))cut=j;
     let start=y+sp*4,col=0,cy=start;
     const both=start+Math.max(tall(0,cut),tall(cut,verses.length))<=PAGE.h-PAGE.b;
     const put=(g,x,base,wide)=>{if(g)glyph(g,x,base,Math.min(k,wide/g.w),' class="Words"');};
@@ -1828,9 +1895,12 @@ function writeCorrections(mscx,list,jazz,plain){
   });
   const make=(tag,value)=>{const e=doc.createElement(tag);if(value!=null)e.textContent=value;return e;};
   const offset=ticks=>{let a=Math.round(Math.abs(ticks)),b=1920;while(b)[a,b]=[b,a%b];const e=make('location');e.append(make('fractions',`${Math.round(ticks)/a}/${1920/a}`));return e;};
+  const usual=chordLine(doc.documentElement);
   for(const[k,ed]of list){
     const[at,pos]=k.split(':').map(Number),bar=columns[0][at];if(!bar)continue;
-    const there=columns.flatMap(c=>c[at]?kids(c[at],'voice').flatMap(v=>walk(v,lengths[at]).filter(x=>x.e.tagName==='Harmony'&&x.pos===pos).map(x=>x.e)):[]);
+    const all=columns.flatMap(c=>c[at]?kids(c[at],'voice').flatMap(v=>walk(v,lengths[at]).filter(x=>x.e.tagName==='Harmony'&&x.pos===pos).map(x=>x.e)):[]);
+    // only the chord that is played is changed (with its doubles in other parts): the alternatives stay
+    const there=inOrder(all.filter(h=>!isUnder(h)&&!isLifted(h,usual)),usual).filter((h,i)=>!i||!inBrackets(h));
     if(idOf(there[0]&&partsOf(there[0]))!==ed.was)continue; // the file has changed here
     if(plain&&!ed.to){there.forEach(h=>h.remove());continue;}
     there.slice(1).forEach(h=>h.remove());
@@ -1886,7 +1956,7 @@ async function drawChart(song,key,easy,plain){
   const footer=song.kind==='score'?[own,OWN_USE].filter(Boolean).join('   '):NOTICE;
   const look=await notesLook(song),keyText=keyName(key,song.minor);
   const sung=songWords(files[name]);song.hasWords=!!sung;
-  const verses=song.lyrics?sung:null;
+  const verses=song.lyrics?cueWords(sung):null;
   const signs=await drawSigns(files,signsFor(chart,sizes,footer,keyText,verses));
   const at=(s,fixed,slack,side,between,under)=>setPage(chart,signs,{s,fixed,slack,sizes,footer,look,key:keyText,side,between,...under});
   // section names over the bars if it can be done, else beside the lines

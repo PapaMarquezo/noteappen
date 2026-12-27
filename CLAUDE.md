@@ -17,7 +17,11 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Rehearsal marks and section names look alike everywhere: bold, with room round them, in a circle (a letter or a
   number) or in a box with rounded corners (a longer name). The key box has square corners.
 - Keys are written short: `B♭`, `Gm` (no "dur" or "moll"). The key is shown on the chord sheet, not on the notes.
-- Chords written under the staff are alternatives: they are transposed and shown under their bar on the chord sheet.
+- The chords on the line are the ones to play. A chord lifted clearly over the line (with or without brackets or
+  italics), and a second chord at the same place, is an alternative: it stands small over the chord on the sheet and
+  never takes its place. A small move is only a nudge. An italic chord on the line, alone, is an ordinary chord.
+- Chords written under the staff are alternatives, mostly for one of the repeats: they are transposed and shown under
+  their bar on the chord sheet, together with the staff or system text that says what happens.
   Text style B for chord symbols («Harmony B») is drawn like style A.
 - A verse number on its own («2.») belongs to the words under the music and is not on the chord sheet.
 - The name of a setlist is a heading with its own «Endre navn» button, never a field that can be taken for search.
@@ -27,11 +31,18 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - The chords of a line stand level, and ties and slurs stay at their notes.
 - Notes that can fit one page, by drawing the lines closer and then shrinking a little, are not split over two.
 - After a change to the service worker or `local.js`, check that a refresh still brings the new version.
-- «Tekst» on the chord sheet puts the words under the chords: off until asked for, kept for each song on the device.
-  The words are read in the order they are sung (repeats, endings, D.S., coda); verses printed below follow. The
-  lines of chords stay as they are; they are only drawn closer or a little smaller to keep one page.
+- «Tekst» on the chord sheet shows how each verse begins, under the chords (all the words stand under the notes):
+  off until asked for, kept for each song on the device. The verses are read in the order they are sung (repeats,
+  endings, D.S., coda); verses printed below follow. The lines of chords stay as they are.
+- A song from a newer MuseScore breaks its lines in the notes where it does in MuseScore, at the same size, and jazz
+  chords are written as in the PDF: 7 and 9 in full size on the line, a large triangle.
 - Every page says what it is for: the owner's own notes «Notert av MAS-B – kun til eget bruk», a PDF keeps its own
   line and adds «Kun til eget bruk». PDF export and printing are only for the signed-in owner.
 - «Ny lenke» copies the library to a new code, compares, switches, and only then deletes the old one. It must never
   delete the only copy (`kilde/test/test_sky.py` tries it with a stand-in for Firebase).
+- Every publish gets a number. Before the push: add it at the top of `VERSJONSLOGG.md` (in Norwegian, for players,
+  not for programmers), then build; the foot of the first page takes the number from there. Something new gets a
+  whole number (v.6), fixes and adjustments a decimal (v.5.1).
+- «Fast lenke» is a code that holds no songs, only a pointer (`songs/peker`) that follows «Ny lenke». The owner makes
+  it and closes it. A library or fixed link never goes into the repository.
 - Push only when the owner asks: a push changes the live site.
