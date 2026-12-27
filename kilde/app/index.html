@@ -1069,8 +1069,9 @@ function cutPoint(line,needs,bars){
 }
 // A song that leaves part of the page empty gives its crowded parts more room: their long lines go in two, a whole
 // part at a time so that the part still looks alike, the most crowded first, and only while it stays on one page.
-// How full a line must be to count as crowded: long lines sooner than lines of four or five bars.
-const crowded=(line,load)=>line.length>=4&&load>(line.length>=6?.82:.9);
+// How full a line must be to count as crowded: long lines sooner than lines of four or five bars. A long song is to
+// fill the page, so there every long line is split while there is room, crowded or not.
+const crowded=(line,load,long)=>line.length>=4&&load>(line.length<6?.9:long?0:.82);
 function roomier(bars,first,draw){
   if(first.svgs.length>1)return first;
   const hard=hardBreaks(bars),tried=new Set();
@@ -1080,7 +1081,7 @@ function roomier(bars,first,draw){
     r.lines.forEach((l,i)=>{
       if(!i||hard[l[0]])parts.push({from:i,lines:[],load:0,least:Infinity});
       const p=parts.at(-1);p.lines.push(l);
-      if(crowded(l,r.loads[i])){p.load=Math.max(p.load,r.loads[i]);p.least=Math.min(p.least,l.length);}
+      if(crowded(l,r.loads[i],r.long)){p.load=Math.max(p.load,r.loads[i]);p.least=Math.min(p.least,l.length);}
     });
     const p=parts.filter(p=>p.load&&!tried.has(p.lines[0][0])).sort((a,b)=>b.load-a.load)[0];
     if(!p)return r;
@@ -1227,7 +1228,9 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer}){
   const headEnd=y;
 
   const used=rows.reduce((a,row,r)=>a+row.h+(r?sp*3+row.section:0),0)+tailBoxes.length*sp*5;
-  const air=Math.max(0,Math.min(sp*2.6,(PAGE.h-PAGE.b-headEnd-used)/Math.max(1,rows.length-1)));
+  // A long song is spread down over the whole page. A short one stays together at the top.
+  const down=PAGE.h-PAGE.b-headEnd,long=bars.length>=32||(bars.length>=24&&used>down*.55);
+  const air=Math.max(0,Math.min(sp*(long?9:2.6),(down-used-1)/Math.max(1,rows.length-1)));
   rows.forEach((row,r)=>{
     let gap=r?sp*3+air+row.section:0;
     if(y+gap+row.h>PAGE.h-PAGE.b&&y>headEnd){page();gap=0;}
@@ -1364,7 +1367,7 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer}){
     });
   }
   return{svgs:out.map(p=>`<svg xmlns="http://www.w3.org/2000/svg" width="${PAGE.w}px" height="${PAGE.h}px" viewBox="0 0 ${PAGE.w} ${PAGE.h}"><rect width="100%" height="100%" fill="#fff"/>${p.join('')}</svg>`),
-    lines,hits,needs:set.map(m=>m.need),loads:lines.map(l=>l.reduce((a,i)=>a+set[i].need,0)/room)};
+    lines,hits,long,needs:set.map(m=>m.need),loads:lines.map(l=>l.reduce((a,i)=>a+set[i].need,0)/room)};
 }
 
 // Your corrections written into a copy of the score before the notes are drawn, in blue. The file is not touched.

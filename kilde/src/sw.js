@@ -1,8 +1,16 @@
-// Keeps the whole app on the device. A new upload gets a new name here, is fetched in the background,
-// and takes over when you press «Oppdater», or the next time the app has been closed and opened again.
+// Keeps the whole app on the device. A new upload gets a new name here and is fetched in the background.
+// The page then switches to it (local.js): at once if nothing has been touched yet, else when you press «Oppdater».
 const NAME='noteappen-__VERSION__',FILES=__FILES__;
 self.addEventListener('install',e=>{
-  e.waitUntil(caches.open(NAME).then(cache=>cache.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));
+  e.waitUntil((async()=>{
+    await (await caches.open(NAME)).addAll(FILES.map(f=>new Request(f,{cache:'reload'})));
+    // The first release had no way to switch, so a refresh showed it for ever. Take over from that one by itself.
+    for(const key of await caches.keys()){
+      if(!key.startsWith('noteappen-')||key===NAME)continue;
+      const page=await (await caches.open(key)).match('./local.js');
+      if(page&&!(await page.text()).includes("postMessage('update')"))await self.skipWaiting();
+    }
+  })());
 });
 self.addEventListener('message',e=>{if(e.data==='update')self.skipWaiting();});
 self.addEventListener('activate',e=>{

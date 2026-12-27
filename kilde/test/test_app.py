@@ -10,6 +10,7 @@ import contextlib
 import functools
 import http.server
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -94,26 +95,48 @@ async def drag(page, ul, start, end, touch):
     await page.wait_for_timeout(300)
 
 
-async def update_notice(browser, shots):
-    """en ny utlegging mens appen er åpen: varselet kommer, og «Oppdater» bytter"""
+def release(copy, tag):
+    """later som om en ny utgave er lagt ut"""
+    sw = copy / 'sw.js'
+    sw.write_text(re.sub(r"NAME='noteappen-[^']*'", f"NAME='noteappen-{tag}'", sw.read_text(), count=1))
+
+
+async def runs(page, tag):
+    """venter til appen har byttet til utgaven `tag`"""
+    for _ in range(240):
+        await page.wait_for_timeout(500)
+        with contextlib.suppress(Exception):  # siden laster kanskje akkurat nå
+            names = await page.evaluate('caches.keys()')
+            waiting = await page.evaluate('navigator.serviceWorker.getRegistration().then(r=>!!r.waiting||!!r.installing)')
+            if names == [f'noteappen-{tag}'] and not waiting:
+                return True
+    return False
+
+
+async def new_version(browser, shots):
+    """en ny utlegging: oppfriskning skal være nok, og er appen i bruk, skal den bare si fra"""
     with site() as (url, copy):
         context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True)
         page = await context.new_page()
         await page.goto(url)
         await page.wait_for_function('navigator.serviceWorker.controller', timeout=120000)
         check('ikke noe varsel første gang', await page.locator('#update').count() == 0)
-        sw = copy / 'sw.js'
-        sw.write_text(sw.read_text().replace("NAME='noteappen-", "NAME='noteappen-ny", 1))
+
+        release(copy, 'to')
+        await page.reload()
+        check('én oppfriskning henter den nye', await runs(page, 'to'))
+
+        await page.wait_for_timeout(1500)
+        await page.click('#tab-songs')
+        release(copy, 'tre')
         await page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
         await page.locator('#update').wait_for(timeout=120000)
         await page.screenshot(path=str(shots / '09-ny-versjon.png'))
-        check('den nye venter til du sier fra', await page.evaluate(
+        check('i bruk: den nye venter til du sier fra', await page.evaluate(
             'navigator.serviceWorker.getRegistration().then(r=>!!r.waiting)'))
         async with page.expect_navigation(timeout=60000):
             await page.locator('#update button').click()
-        await page.wait_for_timeout(1500)
-        names = await page.evaluate('caches.keys()')
-        check('«Oppdater» bytter til den nye', len(names) == 1 and names[0].startswith('noteappen-ny'), names)
+        check('«Oppdater» bytter til den nye', await runs(page, 'tre'))
         check('varselet er borte etterpå', await page.locator('#update').count() == 0)
         await context.close()
 
@@ -275,10 +298,36 @@ async def main(shots):
             await shot('08-tett')
             await page.click('#back')
 
+            print('Korte og lange låter')
+
+            async def lowest(title):
+                """hvor langt ned på siden det nederste akkordtegnet står, 0–1"""
+                await open_song(page, title)
+                if await page.evaluate("view.mode!=='chords'"):
+                    await page.click('#m-chords')
+                    await settled(page)
+                found = await page.evaluate("""(()=>{
+                    const info=[...view.song.info.values()].pop();
+                    return Math.max(...info.hits.flat().map(h=>h.bottom/info.page.h));
+                })()""")
+                pages = await page.evaluate('view.pages.length')
+                await shot(f'10-{title}')
+                await page.click('#back')
+                return found, pages
+
+            for name in ['lang']:
+                had = await page.evaluate('songs.length')
+                await page.set_input_files('#file', str(songs / f'{name}.mscz'))
+                await page.wait_for_function(f'songs.length>{had}', timeout=120000)
+            low, pages = await lowest('Lang vise')
+            check('en lang låt fyller siden', low > .8 and pages == 1, (low, pages))
+            low, pages = await lowest('Testvise i F')
+            check('en kort låt blir stående øverst', low < .4, low)
+
             check('ingen feil i konsollen', not errors, errors[:5])
 
             print('Ny versjon')
-            await update_notice(browser, shots)
+            await new_version(browser, shots)
             await browser.close()
     print(f'\n{len(FAILED)} feil' if FAILED else '\nAlt gikk bra.')
     return 1 if FAILED else 0

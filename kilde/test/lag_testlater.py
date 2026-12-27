@@ -88,6 +88,7 @@ SONGS = {
     'moll': ('Mollvise', -1, one('Dm', 'Gm', 'A7', 'Dm', 'Bb', 'Gm', 'A7', 'Dm'), {}),
     'opptakt': ('Med opptakt', 0, one('C', 'F', 'G', 'C'), {'pickup': 'G'}),
     'tett': ('Tett med akkorder', -3, CROWDED * 4, {}),
+    'lang': ('Lang vise', 0, one('C', 'Am', 'F', 'G', 'C', 'Em', 'Dm', 'G') * 5, {}),
 }
 
 

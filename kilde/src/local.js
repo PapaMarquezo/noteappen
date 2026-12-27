@@ -81,15 +81,21 @@
     const where=document.getElementById('where');
     if(where?.textContent.startsWith(stored))where.textContent=window.LOCAL;
   };
-  /* ---------- a new version is ready: say so, on the start screen only, and switch when asked ---------- */
-  let asked=false;
+  /* ---------- a new version is ready ---------- */
+  // Right after opening or refreshing there is nothing to disturb, so it is taken at once. Once you have started
+  // using the app it only says so, on the start screen, and waits for «Oppdater».
+  let asked=false,touched=false;
+  for(const type of['pointerdown','keydown'])addEventListener(type,()=>{touched=true;},{capture:true,once:true});
+  const take=worker=>{asked=true;worker.postMessage('update');};
   const offer=worker=>{
     // the very first time there is nothing old to replace
-    if(!navigator.serviceWorker.controller||document.getElementById('update'))return;
+    if(!navigator.serviceWorker.controller)return;
+    if(!touched){take(worker);return;}
+    if(document.getElementById('update'))return;
     const bar=document.createElement('div'),text=document.createElement('span');
     bar.id='update';bar.className='update';bar.setAttribute('role','status');
     text.textContent='Ny versjon av appen er klar.';
-    bar.append(text,button('Oppdater',()=>{asked=true;worker.postMessage('update');},true));
+    bar.append(text,button('Oppdater',()=>take(worker),true));
     document.getElementById('lib').prepend(bar);
   };
   const watch=registration=>{
