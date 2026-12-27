@@ -170,6 +170,18 @@ async def playing(browser, url, songs, shots):
         Spill.render(ctx,buffers,play.arr,{tempo:play.tune.tempo,count:false});
         const d=(await ctx.startRendering()).getChannelData(0);let top=0;for(const v of d)top=Math.max(top,Math.abs(v));return top;}""")
     check('det kommer lyd, uten å klippe', .1 < peak < 1, peak)
+    # an iPad's speaker plays little under 200 Hz: the bass must be heard by what lies above it
+    above = await page.evaluate("""async()=>{const level=async part=>{
+        const ctx=new OfflineAudioContext(1,44100*6,44100),buffers=await Spill.load(ctx);
+        Spill.render(ctx,buffers,play.arr,{tempo:play.tune.tempo,count:false,
+          mute:Object.fromEntries(['piano','bass','drums','melody'].map(k=>[k,k!==part]))});
+        const sound=await ctx.startRendering(),small=new OfflineAudioContext(1,sound.length,44100),src=small.createBufferSource();
+        let last=src;for(let i=0;i<2;i++){const f=small.createBiquadFilter();f.type='highpass';f.frequency.value=200;last.connect(f);last=f;}
+        src.buffer=sound;last.connect(small.destination);src.start();
+        const d=(await small.startRendering()).getChannelData(0);let sum=0;for(const v of d)sum+=v*v;
+        return 10*Math.log10(sum/d.length);};
+      return{bass:await level('bass'),piano:await level('piano')};}""")
+    check('bassen høres på en liten høyttaler', above['bass'] > above['piano'] - 4, above)
     await page.click('#pl-close')
     check('lukket: stille og umerket', await page.locator('#player').is_hidden() and await page.locator('.now').count() == 0
           and await page.evaluate('!play.run'))

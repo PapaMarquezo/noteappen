@@ -16,7 +16,7 @@ import wave
 SOUNDS = '/usr/share/sounds/sf2/FluidR3_GM.sf2'
 OUT = pathlib.Path(__file__).resolve().parent.parent.parent / 'lyd'
 # name: (program, lowest, highest, seconds held, seconds in all)
-TONES = {'piano': (0, 36, 84, 2.7, 3.0), 'bass': (32, 28, 55, 2.2, 2.5), 'melodi': (73, 55, 91, 3.6, 4.0)}
+TONES = {'piano': (0, 36, 84, 2.7, 3.0), 'bass': (33, 28, 61, 2.2, 2.5), 'melodi': (73, 55, 91, 3.6, 4.0)}
 # name: (key in the standard kit, seconds)
 # the tones are made equally strong (the drums keep the balance the kit has)
 LEVEL = {'piano': .045, 'bass': .09, 'melodi': .085}

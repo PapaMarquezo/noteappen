@@ -235,9 +235,9 @@ function midiOf(bytes){
 }
 
 /* ---------- sound ---------- */
-const SETS={piano:['piano',36,84],bass:['bass',28,55],melody:['melodi',55,91]};
+const SETS={piano:['piano',36,84],bass:['bass',28,61],melody:['melodi',55,91]};
 const DRUMS=['bass','skarp','kant','hihat','fot','ride','crash'];
-const LEVEL={piano:1.5,bass:.65,drums:1.1,melody:1.1,count:1.2};
+const LEVEL={piano:1.5,bass:.95,drums:1.1,melody:1.1,count:1.2};
 const files=()=>[...Object.values(SETS).flatMap(([set,lo,hi])=>every(lo,hi+1,3).map(p=>set+'-'+p)),...DRUMS.map(d=>'tromme-'+d)];
 let loaded=null;
 const load=(ctx,base='lyd/')=>loaded??=(async()=>{

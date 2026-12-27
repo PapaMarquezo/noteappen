@@ -2,6 +2,9 @@
 
 Nyeste øverst. Nummeret står også nederst på hovedsiden i appen.
 
+## v.7.1 – 27.12.2026
+- Bassen i avspillingen høres nå på iPad.
+
 ## v.7 – 27.12.2026
 Avspilling.
 - «▶ Spill» øverst spiller låta: piano, bass og trommer etter akkordene, og melodien etter notene.
