@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Prøver det delte biblioteket med en etterlignet Firebase (fake_firebase.js): eier, leser og «Ny lenke».
+
+    python3 -I kilde/bygg.py
+    python3 -I kilde/test/test_sky.py
+"""
+import asyncio
+import contextlib
+import json
+import pathlib
+import shutil
+import sys
+import tempfile
+import threading
+import functools
+import http.server
+
+from playwright.async_api import async_playwright
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+import lag_testlater  # noqa: E402
+
+FAILED = []
+
+
+def check(name, ok, seen=''):
+    print(('  ok   ' if ok else '  FEIL ') + name + ('' if ok else f'  -> {seen!r}'))
+    if not ok:
+        FAILED.append(name)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+@contextlib.contextmanager
+def site():
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = pathlib.Path(tmp) / 'noteappen'
+        shutil.copytree(ROOT, copy, ignore=shutil.ignore_patterns('.git', 'kilde'))
+        (copy / 'config.js').write_text('window.NOTEAPP_FIREBASE={};\n')
+        shutil.copy(HERE / 'fake_firebase.js', copy / 'vendor' / 'firebase.js')
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=tmp))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            yield f'http://127.0.0.1:{server.server_port}/noteappen/'
+        finally:
+            server.shutdown()
+
+
+async def main():
+    with tempfile.TemporaryDirectory() as tmp, site() as url:
+        songs = lag_testlater.main(tmp)
+        async with async_playwright() as p:
+            browser = await p.chromium.launch()
+            context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True,
+                                                service_workers='block')
+            page = await context.new_page()
+            errors = []
+            page.on('pageerror', lambda e: errors.append(str(e)[:300]))
+
+            async def server():
+                return json.loads(await page.evaluate("localStorage.getItem('fake-server')||'{}'"))
+
+            async def code():
+                return (await server())['eier/bibliotek']['kode']
+
+            def held(all_, c):
+                return {k.rsplit('/', 1)[1]: v for k, v in all_.items() if k.startswith(f'bibliotek/{c}/songs/')}
+
+            async def listed(count):
+                await page.wait_for_function(f"document.querySelectorAll('#list button.open').length=={count}", timeout=60000)
+
+            async def settings():
+                await page.click('#tab-songs')
+                if not await page.evaluate("document.getElementById('settings').open"):
+                    await page.click('#settings summary')
+
+            async def add(name):
+                await page.click('#tab-songs')
+                had = len(await page.locator('#list button.open').all())
+                await page.set_input_files('#file', str(songs / f'{name}.mscz'))
+                await listed(had + 1)
+
+            async def new_link():
+                await settings()
+                await page.get_by_role('button', name='Ny lenke', exact=True).click()
+                await page.get_by_role('button', name='Lag ny lenke').click()
+
+            async def shared_link():
+                await page.locator('#cloud-link').wait_for(timeout=60000)
+                return await page.input_value('#cloud-link')
+
+            print('Eieren')
+            await page.goto(url)
+            await page.evaluate("localStorage.setItem('fake-user','1')")
+            await page.reload()
+            await page.wait_for_function('window.NOTEAPP_VIEWER===false', timeout=30000)
+            await add('dur')
+            await add('moll')
+            first = await code()
+            before = held(await server(), first)
+            check('låtene ligger i biblioteket med koden', len(before) == 2, list(before))
+
+            print('Ny lenke')
+            await new_link()
+            link = await shared_link()
+            all_ = await server()
+            second = all_['eier/bibliotek']['kode']
+            check('biblioteket har fått ny kode, og lenken viser den', second != first and link.endswith('#k=' + second),
+                  (first, second, link))
+            check('alt er flyttet, og ingenting ligger igjen på den gamle',
+                  held(all_, second) == before and not held(all_, first) and 'stenges' not in all_['eier/bibliotek'],
+                  (len(held(all_, second)), len(held(all_, first)), all_['eier/bibliotek']))
+            await page.get_by_role('button', name='Lukk').click()
+            await page.click('#tab-songs')
+            await listed(2)
+
+            print('Når noe går galt')
+            await page.evaluate("sessionStorage.setItem('fake-no','set eier')")
+            await new_link()
+            await page.get_by_text('den gamle virker som før').wait_for(timeout=60000)
+            all_ = await server()
+            check('svikter byttet, er alt som før',
+                  all_['eier/bibliotek']['kode'] == second and held(all_, second) == before
+                  and len([k for k in all_ if k.startswith('bibliotek/')]) == 2, list(all_))
+            await page.get_by_role('button', name='Avbryt').click()
+            await page.evaluate("sessionStorage.setItem('fake-no','delete bibliotek')")
+            await new_link()
+            await shared_link()
+            all_ = await server()
+            third = all_['eier/bibliotek']['kode']
+            check('kan den gamle ikke slettes med en gang, huskes det',
+                  third != second and held(all_, third) == before and all_['eier/bibliotek'].get('stenges') == [second],
+                  all_['eier/bibliotek'])
+            await page.evaluate("sessionStorage.removeItem('fake-no')")
+            await page.reload()
+            await page.wait_for_function(
+                f"!JSON.parse(localStorage.getItem('fake-server'))['eier/bibliotek'].stenges", timeout=60000)
+            all_ = await server()
+            check('og gjøres ferdig neste gang', not held(all_, second) and held(all_, third) == before, list(all_))
+
+            print('Eierens andre enheter')
+            await page.evaluate(f"localStorage.setItem('noteapp-eier:u1','{first}')")
+            await page.reload()
+            await page.wait_for_function(f"localStorage.getItem('noteapp-eier:u1')=='{third}'", timeout=60000)
+            await page.wait_for_timeout(1500)
+            await page.click('#tab-songs')
+            await listed(2)
+            check('en enhet med gammel kode går over til den nye', True)
+
+            print('Den som leser')
+            await page.evaluate("localStorage.removeItem('fake-user')")
+            await page.goto('about:blank')
+            await page.goto(url + '#k=' + second)
+            await page.wait_for_timeout(2500)
+            await page.click('#tab-songs')
+            check('den gamle lenken viser ingen låter', await page.locator('#list button.open').count() == 0)
+            await page.goto('about:blank')
+            await page.goto(url + '#k=' + third)
+            await page.click('#tab-songs')
+            await listed(2)
+            await settings()
+            check('en leser har ikke «Ny lenke»',
+                  await page.get_by_role('button', name='Ny lenke', exact=True).count() == 0)
+            await page.locator('#list button.open', has_text='Testvise i F').click()
+            await page.wait_for_function(
+                "document.getElementById('busy').hidden&&document.getElementById('spread').children.length>0",
+                timeout=120000)
+            check('og ingen knapp for å eksportere PDF', await page.locator('#pdf').is_hidden())
+            await page.emulate_media(media='print')
+            check('eller skrive ut', await page.locator('#song').is_hidden())
+            await page.emulate_media(media='screen')
+
+            check('ingen feil i konsollen', not errors, errors[:5])
+            await browser.close()
+    print(f'\n{len(FAILED)} feil' if FAILED else '\nAlt gikk bra.')
+    return 1 if FAILED else 0
+
+
+if __name__ == '__main__':
+    sys.exit(asyncio.run(main()))

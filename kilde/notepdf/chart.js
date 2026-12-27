@@ -214,6 +214,9 @@ function readBars(sheet){
     const head=n===0?headWords(p,words,sheet):new Set();
     for(const w of words){
       if(head.has(w))continue;
+      // words set with a chord under the staff ("2. gang") go with that chord, however near the next line is
+      const mate=chords.find(c=>c.below&&w.y>c.s.bot&&Math.abs(c.y-w.y)<c.s.sp*3&&w.x<c.x+c.s.sp*10&&w.right>c.x-c.s.sp*10);
+      if(mate){systems.find(y=>y.staffs.includes(mate.s)).texts.push({...w,below:true,mate:true});continue;}
       const beside=systems.find(y=>w.right<y.x0+y.sp*.5&&w.y>y.top-y.sp&&w.y<y.bot+y.sp*1.5&&SECTION.test(w.text));
       if(beside){beside.texts.push({...w,below:false,beside:true});continue;}
       // the nearest system, with words between two systems belonging to the one they stand over
@@ -257,9 +260,10 @@ function readBars(sheet){
         const L=edges[i-1],R=edges[i],inCell=x=>x>L.x1-sp*.3&&x<R.x0-sp*.1;
         const inside=sys.music.filter(m=>inCell(m.x));
         const sound=inside.filter(m=>(HEAD(m.c)||m.petaluma||REST[m.c])&&m.y>m.s.top-m.s.sp*7&&m.y<m.s.bot+m.s.sp*7);
-        const held=sys.chords.filter(c=>owner.get(c)===i);
+        // chords under the staff are alternatives: they are kept apart from the ones the bar is played by
+        const held=sys.chords.filter(c=>owner.get(c)===i&&!c.below),lower=sys.chords.filter(c=>owner.get(c)===i&&c.below);
         pending||=!!L.rs;
-        if(!sound.length&&!held.length&&(i===1||R.x0-L.x1<sp*8))continue;
+        if(!sound.length&&!held.length&&!lower.length&&(i===1||R.x0-L.x1<sp*8))continue;
         // time signature
         const digits=inside.filter(m=>between(m.c,0xE080,0xE08B)&&m.s===T&&m.y>T.top-sp*.5&&m.y<T.bot+sp*.5).sort((a,b)=>a.x-b.x);
         if(digits.length){
@@ -319,6 +323,13 @@ function readBars(sheet){
           const other=[...over].find(([,d])=>d===c)?.[0];
           placed.push({at,...named(c),page:n,el:c.el,x:c.x,w:end(c)-c.x,y0:glyphs[0].y-size*.8,y1:glyphs[0].y+size*.25,...(other?{alt:named(other)}:{})});
         }
+        // an alternative under the staff starts where the note over it does
+        const under=lower.sort((a,b)=>a.x-b.x).map(c=>{
+          const col=trusted&&columns.reduce((best,o)=>Math.abs(o.x-c.x)<Math.abs((best?.x??1e9)-c.x)?o:best,null);
+          let at=col&&Math.abs(col.x-c.x)<sp*2?col.at:Math.round(Math.max(0,c.x-start)/Math.max(1,R.x0-start)*len/240)*240;
+          if(c.x<start+sp*1.5)at=0;
+          return{at:Math.max(0,Math.min(at,len-120)),...named(c)};
+        });
         // rhythm written out with slashes
         let rhythm=null;
         if(events.some(e=>between(e.c,0xE100,0xE106)&&e.s===T)){
@@ -335,7 +346,7 @@ function readBars(sheet){
           if(col)return col.at;
           return Math.min(len,Math.max(0,Math.round((x-start)/Math.max(1,R.x0-start)*len/240)*240));
         }))];
-        const bar={len,sig:{...sig},key,chords:placed,fermatas,rhythm,labels:[],texts:[],volta:null,rs:pending,re:!!R.re,dbl:!!R.double&&!R.re&&!R.rs,fin:!!R.fin&&!R.re,brk:false,
+        const bar={len,sig:{...sig},key,chords:placed,under,fermatas,rhythm,labels:[],texts:[],volta:null,rs:pending,re:!!R.re,dbl:!!R.double&&!R.re&&!R.rs,fin:!!R.fin&&!R.re,brk:false,
           mid:(start+R.x0)/2,left:L.x1,right:R.x0,trusted,
           page:n,staff:model.staffs.indexOf(T),start,cols:trusted?columns.map(o=>[o.x,o.at]):[],
           top:T.top,bot:sys.bot,sp,pw:page.width/(page.scale||1),ph:H};
@@ -373,7 +384,7 @@ function readBars(sheet){
         if(n===0&&sys===systems[0]&&w.y<sys.top-sp*3.5&&!jump&&!tempo&&!w.bold&&!w.framed&&!SECTION.test(w.text))continue;
         if(n===0&&[sheet.title,...sheet.composer.split(' \u00b7 ')].includes(w.text))continue;
         if(!/\p{L}|\u2669/u.test(w.text))continue;
-        if(w.below&&!jump&&!COUNT.test(w.text))continue;
+        if(w.below&&!w.mate&&!jump&&!COUNT.test(w.text))continue;
         if(jump){
           // words set against a barline may reach a little past it
           const bar=barAt(w.signX!==undefined&&w.end!==undefined?w.end-sp*1.5:w.right-sp);
@@ -386,7 +397,7 @@ function readBars(sheet){
         const bar=barAt(w.x+sp*1.5);
         if(tempo)bar.texts.push({kind:'tempo',words:w.text});
         else if(!w.below&&(SECTION.test(w.text)||w.framed&&w.text.length<=16))bar.labels.push(w.text);
-        else if(w.text.length<=60&&w.text.length>1)bar.texts.push({kind:'text',words:w.text,below:w.below});
+        else if(w.text.length<=60&&w.text.length>1&&!/^\s*(\d{1,2}[.)]\s*)+$/.test(w.text))bar.texts.push({kind:'text',words:w.text,below:w.below});
       }
       bars.push(...lineBars);
     }

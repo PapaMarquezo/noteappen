@@ -34,4 +34,18 @@ check('a name under the first line names that line', bars.findIndex(b => b.label
 const jump = bars.findIndex(b => b.texts.some(t => t.kind === 'jump'));
 check('D.S. belongs to the bar it ends, without the sign', [jump, bars[jump].texts[0].coda], [bars.length - 2, false]);
 check('the sign past the barline marks the coda', bars[jump + 1].texts.map(t => t.sym), ['coda']);
+
+// chords written under the staff: alternatives are read, the words sung there are not
+const { chordsOf } = require('../notepdf/transpose.js');
+const word = (text, x, y, base) => ({ paths: [], glyphs: letters(text, x, y, base) });
+const s = staffs[0], sung = s.bot + 300, lower = s.bot + 600;
+const page = { els: [
+  word('C', 1000, s.top - 200, 'ABCDEF+Edwin-Roman'),
+  // lyrics, among them words that could be read as chords
+  word('over', 1000, sung, 'Edwin-Roman'), word('A', 1600, sung, 'Edwin-Roman'), word('dag', 2200, sung, 'Edwin-Roman'),
+  // an alternative on a line of its own, with "2. gang" beside it
+  word('2. gang', 3000, lower, 'Edwin-Roman'), word('Dm7', 3900, lower, 'ABCDEF+Edwin-Roman'),
+] };
+const found = chordsOf(page, { staffs: [s], near: () => s }).map(c => (c.below ? 'under:' : '') + c.text);
+check('a chord under the staff is an alternative, and lyrics are left alone', found, ['C', 'under:Dm7']);
 console.log('Alt gikk bra.');

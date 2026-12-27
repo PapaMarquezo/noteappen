@@ -14,12 +14,24 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   wider than the others. Header (circled verse figures included), key box, tempo and time signature match the notes.
 - A− and A+ make the signs of the chord sheet smaller or larger. The bars per line follow, and it may take more
   pages. The size is kept for each song on the device; «Auto» is the size that puts the song best on one page.
-- Rehearsal marks and section names look alike everywhere: bold, in a circle (a letter or a number) or in a shape
-  with fully round ends (a longer name). Never like the key box, which is squarer with rounded corners.
-- Keys are written short: `B♭`, `Gm` (no "dur" or "moll").
+- Rehearsal marks and section names look alike everywhere: bold, with room round them, in a circle (a letter or a
+  number) or in a box with rounded corners (a longer name). The key box has square corners.
+- Keys are written short: `B♭`, `Gm` (no "dur" or "moll"). The key is shown on the chord sheet, not on the notes.
+- Chords written under the staff are alternatives: they are transposed and shown under their bar on the chord sheet.
+  Text style B for chord symbols («Harmony B») is drawn like style A.
+- A verse number on its own («2.») belongs to the words under the music and is not on the chord sheet.
+- The name of a setlist is a heading with its own «Endre navn» button, never a field that can be taken for search.
+- A line of a chord sheet or of the notes does not leave one bar alone: the bars are shared between the lines.
 - Chord names are the same on the chord sheet as in the notes. «Enkel» only changes a chord where that makes it
   easier to read. A chord in brackets above another is an alternative, and is on the chord sheet too.
 - The chords of a line stand level, and ties and slurs stay at their notes.
 - Notes that can fit one page, by drawing the lines closer and then shrinking a little, are not split over two.
 - After a change to the service worker or `local.js`, check that a refresh still brings the new version.
+- «Tekst» on the chord sheet puts the words under the chords: off until asked for, kept for each song on the device.
+  The words are read in the order they are sung (repeats, endings, D.S., coda); verses printed below follow. The
+  lines of chords stay as they are; they are only drawn closer or a little smaller to keep one page.
+- Every page says what it is for: the owner's own notes «Notert av MAS-B – kun til eget bruk», a PDF keeps its own
+  line and adds «Kun til eget bruk». PDF export and printing are only for the signed-in owner.
+- «Ny lenke» copies the library to a new code, compares, switches, and only then deletes the old one. It must never
+  delete the only copy (`kilde/test/test_sky.py` tries it with a stand-in for Firebase).
 - Push only when the owner asks: a push changes the live site.

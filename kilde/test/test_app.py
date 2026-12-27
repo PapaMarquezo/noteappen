@@ -6,6 +6,7 @@
     python3 -I kilde/test/test_app.py [mappe til skjermbilder]
 """
 import asyncio
+import base64
 import contextlib
 import functools
 import http.server
@@ -256,7 +257,18 @@ async def main(shots):
             await first.click()
             check('fjerning spør først', await first.inner_text() == 'Ta ut?' and len(await titles(page, '#set-items')) == 3)
             await shot('05-ta-ut')
-            await page.locator('#set-name').click()
+            await page.locator('#set-title').click()
+            check('navnet på setlisten er en overskrift, ikke et felt',
+                  await page.is_hidden('#set-name') and await page.is_visible('#set-rename'))
+            was = await page.inner_text('#set-title')
+            await page.click('#set-rename')
+            await page.fill('#set-name', 'Julebord')
+            await page.press('#set-name', 'Enter')
+            check('«Endre navn» gir et felt, og Enter lagrer navnet',
+                  await page.inner_text('#set-title') == 'Julebord' and await page.is_hidden('#set-name'))
+            await page.click('#set-rename')
+            await page.fill('#set-name', was)
+            await page.click('#set-name-ok')
             check('et trykk et annet sted angrer', await first.inner_text() == '✕', await first.inner_text())
             await first.click()
             await first.click()
@@ -383,18 +395,56 @@ async def main(shots):
             await page.click('#back')
             sheet = await drawn('Vise med deler', 'chords')
             await shot('12-deler-akkorder')
-            check('tonearten står i en boks i notene og i akkordene',
-                  'class="KeyBadge"' in notes[0] and 'class="KeyBadge"' in sheet[0])
+            badge = re.search(r'<g class="KeyBadge"><rect [^>]*>', sheet[0])
+            check('tonearten står bare på akkordsiden, i en boks med rette hjørner',
+                  'KeyBadge' not in notes[0] and badge and ' rx=' not in badge[0], badge and badge[0])
             head = await page.evaluate('view.song.look.head')
             check('overskriften med ringtallet er den samme i akkordene',
                   head['body'] in sheet[0] and len(head['boxes']) >= 4, len(head['boxes']))
             marks = [(float(h), float(r)) for h, r in
                      re.findall(r'<rect [^>]*height="([\d.]+)" rx="([\d.]+)" class="Mark"', sheet[0])]
-            check('delnavnene har helt runde ender i akkordene',
-                  len(marks) >= 3 and all(abs(r - h / 2) < .2 for h, r in marks), marks)
+            check('delnavnene står i firkanter med avrundede hjørner i akkordene',
+                  len(marks) >= 3 and all(abs(r - h * .27) < .2 for h, r in marks), marks)
             framed = re.findall(r'<path\b[^>]*class="(?:RehearsalMark|StaffText)"[^>]*stroke[^>]*>', notes[0])
             check('delnavnene tegnes om i notene også', framed and '#000100' not in notes[0], len(framed))
             await page.click('#back')
+
+            print('Akkorder under systemet')
+            await add('under')
+            await drawn('Akkorder under', 'chords')
+
+            async def lower():
+                return await page.evaluate("Promise.all(view.pages.map(p=>fetch(p.querySelector('img').src).then(r=>r.text())))"
+                                           ".then(a=>a.join('').split('class=\"Lower\"').length-1)")
+            check('alternativene under systemet står under taktene sine på akkordsiden', await lower() == 3, await lower())
+            placed = await page.evaluate("""async()=>{const{files}=await prepare(view.song.m,null);
+                const c=readChart(Object.entries(files).find(([n])=>n.endsWith('.mscx'))[1],false);
+                return c.bars.map(b=>[b.chords.length,b.under.length]);}""")
+            check('de blandes ikke med akkordene takten spilles på',
+                  [u for _, u in placed] == [0, 1, 0, 1, 0, 0, 1, 0] and all(n == 1 for n, _ in placed), placed)
+            # his second chord style («Harmony B») is drawn, and on the same line as the first
+            styles = await page.evaluate("""async()=>{const{files}=await prepare(view.song.m,null);
+                const a='<Harmony><root>14</root></Harmony>',b='<Harmony><root>14</root><style>harmony_b</style></Harmony>';
+                const s=await drawSigns(files,[{kind:'chord',x:a},{kind:'chord',x:b}]);
+                return[a,b].map(x=>s.get('chord|'+x)?.up??null);}""")
+            check('akkorder i stil B tegnes på samme linje som de andre',
+                  None not in styles and abs(styles[0] - styles[1]) < 3, styles)
+            said = await page.evaluate("""async()=>{const{files}=await prepare(view.song.m,null);
+                const c=readChart(Object.entries(files).find(([n])=>n.endsWith('.mscx'))[1],false);
+                return c.bars.flatMap(b=>b.texts.map(t=>t.x.replace(/<[^>]*>/g,'')));}""")
+            check('et versnummer alene kommer ikke med på akkordsiden', '2.' not in said and '2. gang' in said, said)
+            await page.click('#back')
+
+            print('Ingen takt alene')
+            even = await page.evaluate('[evened([0,8],[0,7,8],16),evened([0,8],[0,4,8],16),evened([0],[0,8,9],12),evened([0,8,9],[0,8,9],17)]')
+            check('en linje som ikke fikk plass, deles likt i stedet for å etterlate én takt',
+                  even == [[0, 4, 8], None, [0, 4, 8], None], even)
+            alone = await page.evaluate("""hardBreaks([{},{},{jumpAway:false},{jumpAway:true},{},{codaStart:true}]
+                .map(b=>({labels:[],texts:[],instr:[],voltas:[],...b})))""")
+            check('én takt mellom D.S. og coda får ikke en linje for seg', alone[4] is False and alone[5] is True, alone)
+
+            check('to raske trykk zoomer ikke',
+                  await page.evaluate("getComputedStyle(document.getElementById('key')).touchAction") == 'manipulation')
 
             print('Større og mindre akkorder')
 
@@ -513,6 +563,75 @@ async def main(shots):
                   (low, notes, pages))
             low, pages, notes = await lowest('Testvise i F')
             check('en kort låt blir stående øverst', low < .4, low)
+
+            print('Ord under akkordene')
+            await page.set_viewport_size({'width': 834, 'height': 1110})
+            await add('sang')
+            await add('salme')
+            said = """(async()=>{const{files}=await prepare(view.song.m,null);
+                return songWords(files['score.mscx']).map(v=>[v.head,v.lines.join(' ')]);})()"""
+
+            async def words_drawn():
+                svgs = await page.evaluate("Promise.all(view.pages.map(p=>fetch(p.querySelector('img').src).then(r=>r.text())))")
+                return sum(svg.count('class="Words"') for svg in svgs), len(svgs)
+
+            await drawn('Sang med ord', 'chords')
+            check('«Tekst» finnes når noten har ord', await page.locator('#words').is_visible())
+            check('ordene er av til du slår dem på', (await words_drawn())[0] == 0)
+            await page.click('#words')
+            await settled(page)
+            await shot('15-ord')
+            got = await page.evaluate(said)
+            check('ordene står i den rekkefølgen de synges, delt i A og B',
+                  got == [['A', 'Her kommer vi og synger med.'], ['A', 'Der går de nå og ler av det.'],
+                          ['B', 'Så blir det natt, og vi går hjem.']], got)
+            count, pages = await words_drawn()
+            check('ordene tegnes under akkordene, på samme side', count >= 3 and pages == 1, (count, pages))
+            await page.click('#back')
+            await drawn('Sang med ord', 'chords')
+            check('valget huskes for sangen', (await words_drawn())[0] >= 3)
+            await page.click('#words')
+            await settled(page)
+            check('og kan slås av igjen', (await words_drawn())[0] == 0)
+            await page.click('#back')
+            await drawn('Salme med vers', 'chords')
+            await page.click('#words')
+            await settled(page)
+            await shot('15-salme')
+            got = await page.evaluate(said)
+            check('versene som er trykt under notene, følger etter det første, med nummer',
+                  [h for h, _ in got] == ['1.', '2.', '3.'] and got[1][1].startswith('Vinden blåser'), got)
+            lines = await page.evaluate("""(async()=>{const{files}=await prepare(view.song.m,null);
+                return songWords(files['score.mscx'])[0].lines;})()""")
+            check('første vers får like lange linjer som versene under',
+                  lines == ['Snøen faller', 'ned på byen,', 'lyset brenner', 'i vårt vindu.'], lines)
+            await page.click('#back')
+            await drawn('Lang vise', 'chords')
+            check('uten ord i noten er det ingen «Tekst»-knapp', await page.locator('#words').is_hidden())
+            await page.click('#back')
+
+            print('Bunnlinje og filer som dras inn')
+            footer = await page.evaluate("""(async()=>{
+                const song=view.song,real=signsFor;let seen;
+                signsFor=(chart,sizes,footer,...rest)=>{seen=footer;return real(chart,sizes,footer,...rest);};
+                await drawChart(song,song.orig,false);signsFor=real;
+                const r=await fitPages(song.m,null,null,await noteChange(song,0));
+                return[seen,r.mss.match(/<oddFooterC>([^<]*)</)?.[1],r.mss.match(/<showFooter>([^<]*)</)?.[1]];})()""")
+            check('akkorder og noter har bunnlinjen din',
+                  footer == ['Notert av MAS-B – kun til eget bruk'] * 2 + ['1'], footer)
+            await page.click('#tab-songs')
+            had = await page.evaluate('songs.length')
+            data = base64.b64encode((songs / 'valg.mscz').read_bytes()).decode()
+            drop = """([data,name,type])=>{const dt=new DataTransfer();
+                dt.items.add(new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],name));
+                const e=new DragEvent(type,{dataTransfer:dt,bubbles:true,cancelable:true});document.body.dispatchEvent(e);
+                return[e.defaultPrevented,document.getElementById('lib').classList.contains('dropping')];}"""
+            over = await page.evaluate(drop, [data, 'dratt-inn.mscz', 'dragover'])
+            check('lista viser at den tar imot filen', over == [True, True], over)
+            dropped = await page.evaluate(drop, [data, 'dratt-inn.mscz', 'drop'])
+            await page.wait_for_function('document.getElementById("msg").textContent.startsWith("Lagt til")', timeout=120000)
+            check('en fil som slippes på lista, legges til', dropped == [True, False] and await page.evaluate('songs.length') >= had,
+                  (dropped, had))
 
             check('ingen feil i konsollen', not errors, errors[:5])
 

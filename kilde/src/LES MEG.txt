@@ -14,6 +14,10 @@ FØRSTE GANG
 - De andre: du trykker Innstillinger > «Del lenken til biblioteket» og sender lenken.
   Alle som har lenken, kan se låtene.
 
+STENGE FOR NOEN
+Innstillinger > «Ny lenke» flytter biblioteket til en ny lenke. Den gamle slutter å virke for alle,
+så send den nye til dem som fortsatt skal ha tilgang.
+
 PÅ HVER IPAD
 Åpne lenken i Safari, trykk Del og «Legg til på Hjem-skjerm».
 Spør appen om lenken når den åpnes fra ikonet, limer du den inn én gang.

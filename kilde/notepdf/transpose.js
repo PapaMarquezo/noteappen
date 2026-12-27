@@ -99,19 +99,41 @@ const CHORD=/^\(?([A-H])([#b\u266d\u266f]?)((?:(?!\/[A-H])[^\s])*)(?:\/([A-H])([
 const SUFFIX=/^(?:maj|ma|min|mi|m|M|dim|aug|sus|add|omit|no|alt|[\d+\-–()°øo^,.\/#b\u266d\u266f\u00b0\u00f8\u0394\u25b3\u2206\ue000-\uf8ff])*$/;
 const BASS=/^\/[A-H][#b\u266d\u266f]?$/;
 const ACC={'#':1,'\u266f':1,b:-1,'\u266d':-1,'':0};
+const fontOf=g=>g.base.replace(/^[A-Z]{6}\+/,'');
+// words that may stand on the same line as an alternative chord without making it a line of lyrics
+const BESIDE=/^(\(?\d+\.?|gang|x\d+|\d+x|siste|last|time|x|\d+nd|\d+st|\d+rd|\d+th|:|\)|\()[.:)]*$/i;
 function chordsOf(page,model){
-  const out=[];
+  const out=[],below=[];
   page.els.forEach((el,i)=>{
     if(!el.glyphs.length||el.glyphs.some(g=>/Leland|Bravura$|MuseJazz$/.test(g.base)))return;
     // brackets round an optional chord stand a little apart from it
     const text=el.glyphs.map(g=>g.ch).join('').replace(/^\(\s+/,'(').replace(/\s+\)$/,')'),m=text.match(CHORD);
     if(!m&&!BASS.test(text)||/Italic|Bold/.test(el.glyphs[0].base))return;
     const s=model.near(el.glyphs[0].y),y=el.glyphs[0].y;
-    if(y>s.top||y<s.top-s.sp*12)return;
+    const under=y>s.bot&&y<s.bot+s.sp*9;
+    if(!under&&(y>s.top||y<s.top-s.sp*12))return;
     // the whole rest of the word must be chord writing, so "Coda" and "Bro" stay words
     if(m&&(!SUFFIX.test(m[3])||/[.,]$/.test(text)))return;
-    out.push({el:i,text,x:el.glyphs[0].x,y,s,pre:[],post:[]});
+    (under?below:out).push({el:i,text,x:el.glyphs[0].x,y,s,pre:[],post:[]});
   });
+  // Under the staff an alternative chord may be written. It is told from the words sung there by being set as the
+  // chords over the staff are; where words are set the same way, its line may not hold any of them.
+  const first=c=>page.els[c.el].glyphs[0];
+  const lyricLine=c=>page.els.some((el,i)=>{
+    const g=el.glyphs[0];if(!g||i===c.el||/Leland|Bravura$|MuseJazz$/.test(g.base)||Math.abs(g.y-c.y)>c.s.sp*.6||model.near(g.y)!==c.s)return false;
+    if(below.some(o=>o.el===i))return false;
+    const word=el.glyphs.map(o=>o.ch).join('').trim();
+    return /\p{L}|-/u.test(word)&&!word.split(/\s+/).every(w=>BESIDE.test(w));
+  });
+  const wordFonts=new Set(page.els.filter((el,i)=>el.glyphs.length&&!below.some(o=>o.el===i)&&/\p{Ll}{2}/u.test(el.glyphs.map(o=>o.ch).join(''))
+    &&el.glyphs[0].y>model.near(el.glyphs[0].y).bot).map(el=>fontOf(el.glyphs[0])));
+  const over=[...out];
+  for(const c of below){
+    const f=first(c);
+    if(!over.some(o=>fontOf(first(o))===fontOf(f)&&Math.abs(first(o).size-f.size)<f.size*.2))continue;
+    if(wordFonts.has(fontOf(f))&&lyricLine(c))continue;
+    out.push({...c,below:true});
+  }
   bracketsOf(page,model,out);
   return out;
 }
@@ -587,7 +609,7 @@ function transposePage(page,model,opt){
      a chord goes where that chord goes. */
   const level=new Map();
   for(const s of staffs){
-    const sp=s.sp,row=chords.filter(c=>c.s===s);
+    const sp=s.sp,row=chords.filter(c=>c.s===s&&!c.below);
     const under=c=>row.find(d=>d!==c&&d.y-c.y>sp*1.5&&d.y-c.y<sp*5.5&&c.x<rightOf(page,d)+sp*.5&&rightOf(page,c)>d.x-sp*.5&&(/[()]/.test(c.text)||Math.abs(c.x-d.x)<sp));
     const plain=row.filter(c=>!under(c));
     if(!plain.length)continue;
@@ -613,7 +635,7 @@ function transposePage(page,model,opt){
     for(const f of s.arts){const v=marks.get(f.el)?.get(f.k);if(v?.dy!==undefined&&f.c===0xE4C0)tops.push([f.x,f.x+f.w,f.y+v.dy-sp*1.8]);}
     for(const a of accents)if(a.s===s)tops.push([a.x,a.x+a.w,a.top]);
     for(const c of[...chords,...added.filter(a=>a.s===s)]){
-      if(c.s!==s)continue;const x1=c.id?c.x1:Math.max(...els[c.el].glyphs.map(g=>g.x+g.w));
+      if(c.s!==s||c.below)continue;const x1=c.id?c.x1:Math.max(...els[c.el].glyphs.map(g=>g.x+g.w));
       const y=c.y+(c.id?0:level.get(c.el)||0);
       for(const t of tops)if(t[1]>c.x-sp*.3&&t[0]<x1+sp*.3)up=Math.max(up,y+sp*.45-t[2]);
     }
@@ -625,8 +647,14 @@ function transposePage(page,model,opt){
       for(const b of bots)if(b[1]>x0&&b[0]<x1)down=Math.max(down,b[2]+sp*.3-(el.glyphs[0].y-h));
     }
     for(const{box}of under)for(const b of bots)if(b[1]>box.x0&&b[0]<box.x1)down=Math.max(down,b[2]+sp*.3-box.y0);
+    // a chord under the staff makes room downwards, with the words that stand with it
+    const lower=chords.filter(c=>c.s===s&&c.below);
+    for(const c of lower){
+      const g=els[c.el].glyphs,h=g[0].size*.72,x1=Math.max(...g.map(o=>o.x+o.w));
+      for(const b of bots)if(b[1]>g[0].x&&b[0]<x1)down=Math.max(down,b[2]+sp*.3-(g[0].y-h));
+    }
     if(up)lift.set(s,Math.min(up,sp*7));
-    if(down)sink.set(s,{by:Math.min(down,sp*4),set:new Set([...words,...under].map(w=>w.i))});
+    if(down)sink.set(s,{by:Math.min(down,sp*4),set:new Set([...[...words,...under].map(w=>w.i),...lower.flatMap(c=>[c.el,...c.pre,...c.post])])});
   }
 
   /* a frame round a rehearsal mark belongs to the line below it, and moves as one with its word */
@@ -653,7 +681,7 @@ function transposePage(page,model,opt){
   /* the title and the names at the head of the page give way to chords that are lifted into them */
   const first=staffs.reduce((a,b)=>b.top<a.top?b:a),head=new Set();let headUp=0;
   if(lift.get(first)){
-    const sp=first.sp,row=room.filter(r=>r.c.s===first).map(r=>{const g=els[r.c.el]?.glyphs[0],y=g?g.y+(level.get(r.c.el)||0):added.find(a=>a.id===r.c.el).y;return{x0:r.x0+r.push,x1:r.x1+r.push,top:y-lift.get(first)-(g?.size||sp*2.2)*.75};});
+    const sp=first.sp,row=room.filter(r=>r.c.s===first&&!r.c.below).map(r=>{const g=els[r.c.el]?.glyphs[0],y=g?g.y+(level.get(r.c.el)||0):added.find(a=>a.id===r.c.el).y;return{x0:r.x0+r.push,x1:r.x1+r.push,top:y-lift.get(first)-(g?.size||sp*2.2)*.75};});
     els.forEach((el,i)=>{
       if(chordEl.has(i)||!el.glyphs.length||el.glyphs.some(g=>between(code(g),0xE000,0xF8FF)))return;
       const g=el.glyphs[0],x0=g.x,x1=el.glyphs.at(-1).x+el.glyphs.at(-1).w;
@@ -690,7 +718,7 @@ function transposePage(page,model,opt){
 
   /* put each element back */
   // every chord of a line is lifted with it, also one that stands above another, and so are its brackets
-  const chordStaff=new Map(chords.flatMap(c=>[c.el,...c.pre,...c.post].map(i=>[i,c.s])));
+  const chordStaff=new Map(chords.filter(c=>!c.below).flatMap(c=>[c.el,...c.pre,...c.post].map(i=>[i,c.s])));
   els.forEach((el,i)=>{
     if(isStaff.has(i)||out.has(i))return;
     const box=boxOf(el);if(!box)return;
@@ -814,39 +842,22 @@ async function transposePdf(PDFLib,bytes,target,glyphs,readPage,octave=0,more={}
   return{bytes:await sheet.doc.save(),sheet,iv};
 }
 /* ---------- what every page of notes gets, transposed or not ---------- */
-// Section names are marked the same way whatever the file looks like, and the key stands at the top left of the page.
+// Section names are marked the same way whatever the file looks like.
 const PART_NAME=/^(intro|vers|verse|ref|refr|refreng|chorus|bro|bridge|mellomspill|mellom|interlude|solo|outro|coda|pre|pre-?chorus|pre-?ref)\s*\d*[.:]?$/i;
 function rounded(x0,y0,x1,y1,r){
   const k=r*.5523;
   return[['M',x0+r,y0],['L',x1-r,y0],['C',x1-r+k,y0,x1,y0+r-k,x1,y0+r],['L',x1,y1-r],['C',x1,y1-r+k,x1-r+k,y1,x1-r,y1],['L',x0+r,y1],
     ['C',x0+r-k,y1,x0,y1-r+k,x0,y1-r],['L',x0,y0+r],['C',x0,y0+r-k,x0+r-k,y0,x0+r,y0],['h']];
 }
-const boxOps=(x0,y0,x1,y1,w)=>pathOps({segs:rounded(x0,y0,x1,y1,(y1-y0)*.3),op:'S',width:w,dash:null},(x,y)=>[x,y]);
-// A rehearsal mark is a circle round a letter or a number, and has fully round ends round a longer name, so that
-// it is never taken for the box of the key.
+// A rehearsal mark is a circle round a letter or a number, and a box with round corners round a longer name.
 function markOps(name,x0,y0,x1,y1,w){
-  let h=y1-y0;
-  if(name.replace(/[.:]$/,'').length<=2){
+  let h=y1-y0;const round=name.replace(/[.:]$/,'').length<=2;
+  if(round){
     const mx=(x0+x1)/2,my=(y0+y1)/2;h=Math.max(h,x1-x0);x0=mx-h/2;x1=mx+h/2;y0=my-h/2;y1=my+h/2;
   }
-  return pathOps({segs:rounded(x0,y0,x1,y1,Math.min(h,x1-x0)/2),op:'S',width:w,dash:null},(x,y)=>[x,y]);
+  return pathOps({segs:rounded(x0,y0,x1,y1,round?h/2:h*.27),op:'S',width:w,dash:null},(x,y)=>[x,y]);
 }
-// a sign drawn by the note engine (its paths, each with its own matrix), moved and scaled onto the page
-function signOps(paths,T){
-  return paths.map(({d,m})=>{
-    const out=[],t=d.match(/[MLCZ]|-?\d*\.?\d+(?:e-?\d+)?/gi)||[];let cmd='',i=0;
-    const point=()=>{const x=Number(t[i++]),y=Number(t[i++]);return T(m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]).map(n2).join(' ');};
-    while(i<t.length){
-      if(/[a-z]/i.test(t[i]))cmd=t[i++].toUpperCase();
-      if(cmd==='Z'){out.push('h');continue;}
-      if(cmd==='C')out.push(`${point()} ${point()} ${point()} c`);
-      else{out.push(`${point()} ${cmd==='M'?'m':'l'}`);if(cmd==='M')cmd='L';}
-    }
-    return`q 0 0 0 rg ${out.join(' ')} f* Q\n`;
-  }).join('');
-}
-// badge: {paths, x, y, w, h, sp} in the engine's units, where x/y/w/h is the box of the key's name and sp its staff space
-async function dressPdf(PDFLib,bytes,readPage,badge){
+async function dressPdf(PDFLib,bytes,readPage){
   const doc=await PDFLib.PDFDocument.load(bytes,{updateMetadata:false}),{PDFName}=PDFLib;
   let changed=false;
   for(let n=0;n<doc.getPageCount();n++){
@@ -864,20 +875,13 @@ async function dressPdf(PDFLib,bytes,readPage,badge){
       if(g.y>s.top&&!(frame>=0&&PART_NAME.test(name)))return;
       // without a box of its own, only a section name set apart as one gets it
       if(frame<0&&!(PART_NAME.test(name)&&(/Bold/.test(g.base)||name===name.toUpperCase())&&g.y>s.top-s.sp*14))return;
-      const b=frame<0?{x0:x0-g.size*.3,x1:x1+g.size*.3,y0:g.y-g.size*.98,y1:g.y+g.size*.34}:boxes[frame];
-      const ops=markOps(name,b.x0,b.y0,b.x1,b.y1,s.sp*.16);
+      // Room round the word, also where the file drew its own box close round it. A circle that is roomy already is
+      // left the size it is: a row of them, as in A A B A, would otherwise run together.
+      const round=name.replace(/[.:]$/,'').length<=2,pad=round?.12:.4;
+      const least={x0:x0-g.size*pad,x1:x1+g.size*pad,y0:g.y-g.size*(round?.98:1.05),y1:g.y+g.size*(round?.28:.4)},box=boxes[frame]??least;
+      const ops=markOps(name,Math.min(box.x0,least.x0),Math.min(box.y0,least.y0),Math.max(box.x1,least.x1),Math.max(box.y1,least.y1),s.sp*.2);
       if(frame<0)extra.push(ops);else out.set(frame,ops);
     });
-    if(!n&&badge){
-      const first=staffs.reduce((a,b)=>b.top<a.top?b:a),k=first.sp/badge.sp,pad=first.sp*.8;
-      const w=Math.max(badge.w*k+pad*2,badge.h*k+pad*2),h=badge.h*k+pad*2,x=Math.min(...staffs.map(s=>s.x0));
-      const head=els.map((el,i)=>({el,b:boxes[i]})).filter(o=>o.b&&o.el.glyphs.length&&o.b.y1<first.top-first.sp)
-        .map(({el,b})=>({...b,y0:b.y0-el.glyphs[0].size*.75}));
-      let y=head.length?Math.min(...head.map(b=>b.y0)):first.top-first.sp*10;
-      for(const b of[...head].sort((a,b)=>a.y0-b.y0))if(b.x0<x+w+first.sp&&b.x1>x-first.sp&&b.y0<y+h&&b.y1>y)y=b.y1+first.sp*.6;
-      const dx=x+w/2-(badge.x+badge.w/2)*k,dy=y+h/2-(badge.y+badge.h/2)*k;
-      extra.push(boxOps(x,y,x+w,y+h,first.sp*.2),signOps(badge.paths,(a,b)=>[a*k+dx,b*k+dy]));
-    }
     if(!out.size&&!extra.length)continue;
     const data=Uint8Array.from(splice(page,out,extra),c=>c.charCodeAt(0)&255),node=doc.getPage(n).node,before=node.get(PDFName.of('Contents'));
     node.set(PDFName.of('Contents'),doc.context.register(doc.context.flateStream(data)));
