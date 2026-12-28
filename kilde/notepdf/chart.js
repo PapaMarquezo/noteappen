@@ -166,7 +166,7 @@ function lengthOf(m,sys,model){
   let d,flags=0;
   if(REST[m.c])d=REST[m.c];
   else{
-    d=m.c===0xE0A2||m.c===0xE102?1920:m.c===0xE0A3||m.c===0xE103?960:m.c===0xE0A0||m.c===0xE0A1?3840:480;
+    d=m.c===0xE0A2||m.c===0xE102||m.c===0xF4BC?1920:m.c===0xE0A3||m.c===0xE103||m.c===0xF4BD?960:m.c===0xE0A0||m.c===0xE0A1?3840:480;
     if(d===480){
       const stem=model.vlines.find(v=>v.y1-v.y0>sp*1.5&&(Math.abs(v.x-m.x)<sp*.25||Math.abs(v.x-m.x-m.w)<sp*.25)&&m.y>v.y0-sp*1.2&&m.y<v.y1+sp*1.2);
       if(stem){
@@ -191,7 +191,7 @@ function timesOf(events,sp){
   const columns=[];
   for(const e of events){
     const c=columns.at(-1);
-    if(c&&e.x-c.x<sp*1.35)c.list.push(e);else columns.push({x:e.x,list:[e]});
+    if(c&&e.x-c.x<Math.max(sp*1.35,...c.list.map(o=>(o.w||0)+sp*.25)))c.list.push(e);else columns.push({x:e.x,list:[e]});
   }
   const ends=[];let t=0;
   for(const c of columns){
@@ -202,9 +202,78 @@ function timesOf(events,sp){
   return{columns,total:ends.length?Math.max(...ends):0};
 }
 
+/* ---------- the melody ---------- */
+const WHITE=[0,2,4,5,7,9,11],SHARPED=[3,0,4,1,5,2,6]; // the letters (C is 0) in the order a key signature takes them
+const ALTERED={0xE260:-1,0xE261:0,0xE262:1,0xE263:2,0xE264:-2};
+const SLASH=c=>between(c,0xE100,0xE106);
+
+// a number over a group («3»): its notes and rests take two thirds of their written time
+function triplets(events,signs,sp){
+  for(const sign of signs){
+    const line=events.filter(e=>e.s===sign.s).sort((a,b)=>a.x-b.x),mid=sign.x+sign.w/2;
+    let best=null;
+    for(let i=0;i<line.length;i++)for(let j=i+1;j<Math.min(line.length,i+6);j++){
+      const group=line.slice(i,j+1),total=group.reduce((t,e)=>t+(e.tri?0:e.d),0)*2/3;
+      if(![240,480,960,1920].includes(Math.round(total))||group.some(e=>e.tri))continue;
+      const off=Math.abs((group[0].x+group.at(-1).x+group.at(-1).w)/2-mid);
+      if(off<sp*4&&(!best||off<best.off))best={off,group};
+    }
+    for(const e of best?.group??[]){e.d=e.d*2/3;e.tri=true;}
+  }
+}
+
+// «8» over or under the staff moves what stands under it an octave up or down, as far as its line goes
+function ottavas(sys,T,page){
+  const{sp}=sys,out=[],lines=[];
+  for(const el of page.els??[])for(const p of el.paths){
+    const pts=points(p);
+    for(let i=1;i<pts.length;i++)if(Math.abs(pts[i][1]-pts[i-1][1])<1)lines.push({x0:Math.min(pts[i-1][0],pts[i][0]),x1:Math.max(pts[i-1][0],pts[i][0]),y:pts[i][1]});
+  }
+  lines.sort((a,b)=>a.x0-b.x0);
+  for(const m of sys.music){
+    if(!between(m.c,0xE510,0xE51D)||m.s!==T)continue;
+    let end=null;
+    for(const l of lines)if(Math.abs(l.y-m.y)<sp*1.6&&(end===null?l.x0>m.x-sp&&l.x0<m.x+m.w+sp*4:l.x0>=end-sp&&l.x0<end+sp*3))end=Math.max(end??0,l.x1);
+    const by=between(m.c,0xE514,0xE516)?24:12;
+    out.push({from:m.x-sp*1.5,to:(end??m.x+sp*3)+sp*.5,by:m.y<T.top?by:-by});
+  }
+  return out;
+}
+
+// The notes of the top staff in one bar: the highest where several sound, with the pitch the clef, the key and the
+// accidentals before them give. topD(x): the diatonic number of the top line there (38 is F5, under a treble clef).
+function sungIn(events,T,key,topD,moved){
+  const altered=new Map((T.accs??[]).filter(a=>a.note).map(a=>[a.note.g,ALTERED[a.c]]));
+  const mine=events.filter(e=>e.s===T&&!REST[e.c]&&!SLASH(e.c)&&e.g).sort((a,b)=>a.at-b.at||a.y-b.y);
+  const before=new Map(),out=[];
+  let until=0,last=-1;
+  // every accidental counts for the notes after it in the bar, whether or not they are part of the tune
+  for(const e of mine){
+    const D=topD(e.x)+Math.round((T.top-e.y)/(T.sp/2)),octave=Math.floor(D/7),letter=D-7*octave;
+    if(altered.has(e.g))before.set(D,altered.get(e.g));
+    const signed=key>0&&SHARPED.slice(0,key).includes(letter)?1:key<0&&SHARPED.slice(7+key).includes(letter)?-1:0;
+    const alter=before.has(D)?before.get(D):signed;
+    // the higher of two notes at once, and no lower voice while a higher one is held
+    if(e.at<until-1&&(e.at<=last+1||D<out.at(-1).D))continue;
+    const up=moved.find(o=>e.x>=o.from&&e.x<=o.to)?.by??0;
+    out.push({at:e.at,d:e.d,p:12*(octave+1)+WHITE[letter]+alter+up,D,x:e.x,y:e.y,w:e.w,own:before.has(D)});
+    last=e.at;until=e.at+e.d;
+  }
+  return out;
+}
+
+// a curve from a note to the next one on the same line or space: one long note
+function tie(a,b,curves,sp,right,left){
+  if(!a||!b||a.D!==b.D)return false;
+  const from=q=>q.x0>a.x-sp*.3&&q.x0<a.x+a.w+sp*1.2&&Math.abs(q.y-a.y)<sp*2.5;
+  const to=q=>q.x1>b.x-sp*1.2&&q.x1<b.x+b.w+sp*.3&&Math.abs(q.y-b.y)<sp*2.5;
+  // on one line, or cut in two where the line ends
+  return right===undefined?curves.some(q=>from(q)&&to(q)):curves.some(q=>from(q)&&q.x1>right-sp*2)||left.some(q=>to(q)&&q.x0<b.x-sp);
+}
+
 function readBars(sheet){
   const bars=[],pageInfo=[];
-  let sig={n:4,d:4},footer='';
+  let sig={n:4,d:4},footer='',clef=38,carried=null; // carried: the last note of the line before, with its curves
   sheet.pages.forEach((p,n)=>{
     if(!p)return;
     const{page,model,chords}=p,systems=systemsOf(p),words=wordsOf(p),H=page.height/(page.scale||1);
@@ -247,7 +316,8 @@ function readBars(sheet){
       }
       const edges=[{x0:sys.x0,x1:sys.x0},...marks];
       if(!marks.length||marks.at(-1).x1<sys.x1-sp*2)edges.push({x0:sys.x1,x1:sys.x1});
-      const lineBars=[];let pending=false;
+      const lineBars=[];let pending=false,sung=null;
+      const raised=ottavas(sys,T,page);
       // every chord belongs to a bar: the first one whose closing line is past it
       const heard=sys.music.filter(m=>HEAD(m.c)||m.petaluma||REST[m.c]);
       const owner=new Map(sys.chords.map(c=>{
@@ -287,9 +357,17 @@ function readBars(sheet){
             events.push({...m,...lengthOf(m,sys,model),x:m.x});
           }
         }
+        triplets(events,inside.filter(m=>m.c===0xE883),sp);
         const{columns,total}=timesOf(events,sp);
         let len=full,trusted=!!columns.length&&Math.abs(total-full)<2;
         if(!bars.length&&!lineBars.length&&columns.length&&total<full-1&&total%60===0){len=total;trusted=true;}
+        // the tune: what the top staff holds. A note tied to the one before keeps its pitch, over barlines and lines too
+        const notes=sungIn(events,T,key,x=>T.clefs?.filter(c=>c.x<x).at(-1)?.topD??clef,raised).filter(o=>o.at<len-1);
+        for(const note of notes){
+          note.tie=sung?tie(sung,note,sys.curves,sp):!!carried&&tie(carried.note,note,carried.curves,sp,carried.right,sys.curves);
+          if(note.tie&&!note.own)note.p=(sung??carried.note).p;
+          sung=note;carried=null;
+        }
         const start=columns.length?columns[0].x:Math.max(L.x1+sp,...inside.filter(m=>between(m.c,0xE050,0xE08F)||between(m.c,0xE260,0xE264)).map(m=>m.x+m.w+sp));
         // on which beat each chord stands
         const beat=sig.d===8&&sig.n>3&&sig.n%3===0?720:1920/sig.d,placed=[];
@@ -348,10 +426,13 @@ function readBars(sheet){
         }))];
         const bar={len,sig:{...sig},key,chords:placed,under,fermatas,rhythm,labels:[],texts:[],volta:null,rs:pending,re:!!R.re,dbl:!!R.double&&!R.re&&!R.rs,fin:!!R.fin&&!R.re,brk:false,
           mid:(start+R.x0)/2,left:L.x1,right:R.x0,trusted,
+          notes:notes.map(o=>({at:Math.round(o.at),d:Math.round(Math.min(o.d,len-o.at)),p:o.p,...(o.tie?{tie:true}:{})})),
           page:n,staff:model.staffs.indexOf(T),start,cols:trusted?columns.map(o=>[o.x,o.at]):[],
           top:T.top,bot:sys.bot,sp,pw:page.width/(page.scale||1),ph:H};
         pending=false;lineBars.push(bar);
       }
+      carried=sung?{note:sung,curves:sys.curves,right:sys.x1}:null;
+      clef=T.clefs?.at(-1)?.topD??clef;
       if(!lineBars.length)continue;
       lineBars.at(-1).brk=true;
       const barAt=x=>lineBars.find(b=>x<b.right-sp*.4)??lineBars.at(-1);

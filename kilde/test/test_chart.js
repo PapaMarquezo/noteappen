@@ -48,4 +48,31 @@ const page = { els: [
 ] };
 const found = chordsOf(page, { staffs: [s], near: () => s }).map(c => (c.below ? 'under:' : '') + c.text);
 check('a chord under the staff is an alternative, and lyrics are left alone', found, ['C', 'under:Dm7']);
+
+// the tune of a PDF: the top line, with its ties and «8» signs
+{
+  const s = staff(2300), y = steps => s.top + steps * SP;
+  const head = (ch, x, steps, w = 1.3) => ({ paths: [], glyphs: [{ ch, x, y: y(steps), w: w * SP, size: 4 * SP, base: 'Leland' }] });
+  const bow = (x0, x1, at) => ({ glyphs: [], paths: [{ segs: [['M', x0, at], ['C', x0 + 100, at - 60, x1 - 100, at - 60, x1, at]], width: 8, op: 'f' }] });
+  const line = (x0, x1, at) => ({ glyphs: [], paths: [{ segs: [['M', x0, at], ['L', x1, at]], width: 8, op: 'S' }] });
+  const whole = '\ue0a2', quarter = '\ue0a4';
+  const made = [
+    ...[3000, 6000, 9350].map(x => barline(x, s)),
+    // a long F held into the next bar, with a second voice under it, set a notehead to the side
+    head(whole, 1000, 3.5, 1.5), head(whole, 3300, 3.5, 1.5), bow(1120, 3300, y(2.7)),
+    ...[0, 1, 2, 3].map(i => head(quarter, 3440 + i * 600, i ? 4.5 : 4)),
+    // «8» over the first two notes of the third bar
+    head('\ue510', 6300, -3), line(6500, 7300, y(-3)),
+    ...[0, 1, 2, 3].map(i => head(quarter, 6300 + i * 700, 2)),
+  ];
+  const bar_lines = made.map((e, i) => i).filter(i => made[i].paths.length && made[i].paths[0].segs[0][1] === made[i].paths[0].segs[1][1]);
+  const read = chartData({
+    title: 'Prøve', composer: '', fifths: 0, chords: 0, naming: { german: false },
+    pages: [{ page: { els: made, width: 9924, height: 14030, scale: 1 }, model: { staffs: [s], isBar: new Set(bar_lines), near: () => s, vlines: [], polys: [] }, chords: [] }],
+  }).bars;
+  const tune = read.map(b => b.notes.map(n => `${n.p}/${n.d}${n.tie ? '~' : ''}`).join(' '));
+  const equal = (name, got, want) => { assert.deepStrictEqual(got, want, `${name}: ${JSON.stringify(tune)}`); console.log('  ok', name); };
+  equal('a tied note is one long note, and the voice under it is left alone', tune.slice(0, 2), ['65/1920', '65/1920~']);
+  equal('what stands under «8» sounds an octave higher', tune[2], '83/480 83/480 71/480 71/480');
+}
 console.log('Alt gikk bra.');

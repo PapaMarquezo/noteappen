@@ -111,25 +111,43 @@ function playOrder(list){
   return out;
 }
 
+/* ---------- the feel ---------- */
+// The songs are played straight, swung or shuffled, in eighths or sixteenths. In swing and shuffle the off-beat comes
+// late, by this many ticks (480 to the quarter).
+const LATE={swing:{8:72,16:24},shuffle:{8:80,16:40}};
+// what the words of the notes ask for
+function feelOf(said){
+  const style=/shuffle/i.test(said)?'shuffle':/swing/i.test(said)?'swing':'straight';
+  const unit=/16\s*(th|[-\u2010\u2011 ]?del)|sekstendel|half[- ]?time/i.test(said)?16:8;
+  return{style,unit};
+}
+// where a time in the order of playing lands when the off-beats come late. Everything between two off-beats is
+// stretched or squeezed with them, so that shorter notes keep their order. 6/8 and the like is in threes already.
+function warper(placed,feel){
+  const late=LATE[feel?.style]?.[feel.unit];
+  if(!late)return x=>x;
+  const s=feel.unit===16?120:240;
+  return x=>{
+    const bar=placed.findLast(b=>b.t<=x);
+    if(!bar||bar.beat===720)return x;
+    const p=mod(x-bar.t+(bar.up??0),2*s);
+    return x-p+(p<s?p*(s+late)/s:s+late+(p-s)*(s-late)/s);
+  };
+}
+
 /* ---------- the accompaniment ---------- */
 const beatOf=sig=>sig.d===8&&sig.n>3&&sig.n%3===0?720:1920/sig.d;
 const fullOf=sig=>sig.n*1920/sig.d;
 const every=(from,len,step)=>{const out=[];for(let x=from;x<len;x+=step)out.push(x);return out;};
 
-// bars[i] = {len, sig, chords: [{pos,r,n,b}], carry: {r,n,b} | null}; order: the bars as they are played;
-// melody: [{t,d,p,v}] with t counted in ticks from the start of the playing order
-function arrange({bars,order,melody=[],semis=0,swing=false,lead=false}){
-  const events=[],placed=[];
-  let t=0,chord=null,before=-2;
-  const root=c=>mod(pitchOf(c.r)+semis,12),low=c=>mod(pitchOf(c.b??c.r)+semis,12);
-  order.forEach((at,i)=>{
-    const bar=bars[at];if(!bar)return;
+// the bars as they are played, each with the chords that sound in it: [{at: ticks into the bar, c: chord or null}]
+function*walk(bars,order){
+  let chord=null,before=-2,i=0;
+  for(const at of order){
+    const bar=bars[at],first=!i++;if(!bar)continue;
     // after a jump the chord that sounds is the one written before this bar, not the one just played
     if(at!==before+1)chord=bar.carry??null;
     before=at;
-    const{len,sig}=bar,beat=beatOf(sig),beats=Math.max(1,Math.round(len/beat)),pickup=!i&&len<fullOf(sig),last=i===order.length-1;
-    placed.push({t,len,at,sig,beat});
-    // which chord sounds where in the bar
     const changes=[{at:0,c:chord}];
     for(const c of[...bar.chords].sort((a,b)=>a.pos-b.pos)){
       let next=changes.at(-1).c;
@@ -139,6 +157,21 @@ function arrange({bars,order,melody=[],semis=0,swing=false,lead=false}){
       if(c.pos===0)changes[0].c=next;else changes.push({at:c.pos,c:next});
     }
     chord=changes.at(-1).c;
+    yield{at,bar,changes,first};
+  }
+}
+
+// bars[i] = {len, sig, chords: [{pos,r,n,b}], carry: {r,n,b} | null}; order: the bars as they are played;
+// melody: [{t,d,p,v}] with t counted in ticks from the start of the playing order
+function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},lead=false}){
+  const events=[],placed=[];
+  let t=0,n=0;
+  const root=c=>mod(pitchOf(c.r)+semis,12),low=c=>mod(pitchOf(c.b??c.r)+semis,12);
+  for(const{at,bar,changes,first}of walk(bars,order)){
+    const{len,sig}=bar,beat=beatOf(sig),beats=Math.max(1,Math.round(len/beat)),pickup=first&&len<fullOf(sig),last=++n===order.length;
+    placed.push({t,len,at,sig,beat,up:pickup?fullOf(sig)-len:0});
+    const compound=beat===720,style=compound?'straight':feel.style,fine=!compound&&feel.unit===16;
+    const hit=(x,drum,v)=>{if(x<len)add('drums',x,240,{drum,v});};
     const sounding=x=>changes.findLast(c=>c.at<=x).c;
     const turns=changes.map(c=>c.at);
     const add=(part,x,d,more)=>events.push({t:t+x,d,part,...more});
@@ -161,29 +194,125 @@ function arrange({bars,order,melody=[],semis=0,swing=false,lead=false}){
         const p=x>0&&!turns.includes(x)&&c.b==null?own+fifth:own;
         add('bass',x,d,{p,v:x===0?.8:.66});
       });
+      // the back beat: 2 and 4, and 2 and 3 in a waltz
+      const back=x=>beats===3?x>0:Math.round(x/beat)%2===1;
       if(last){
         add('drums',0,480,{drum:'crash',v:.4});add('drums',0,480,{drum:'bass',v:.8});
+      }else if(style==='swing'&&!fine){
+        // the ride goes «ding, ding-ga», with the foot on the back beat
+        for(const x of every(0,len,beat)){
+          hit(x,'ride',back(x)?.42:.34);hit(x,'bass',x?.22:.3);
+          if(!back(x))continue;
+          hit(x,'fot',.5);
+          if(beats!==3||x===beat)hit(x+beat/2,'ride',.24);
+        }
       }else if(beats===3){
-        add('drums',0,240,{drum:'bass',v:.75});
-        for(const x of[beat,2*beat])add('drums',x,240,{drum:'kant',v:.3}),add('drums',x,240,{drum:'hihat',v:.45});
+        hit(0,'bass',.75);
+        for(const x of[beat,2*beat])hit(x,'kant',.3),hit(x,'hihat',.45);
+        if(fine||style!=='straight')for(const x of every(0,len,fine?120:240))if(x%beat)hit(x,'hihat',.2);
       }else{
-        const step=beat===720?240:beat>=960?480:240;
-        for(const x of every(0,len,step))add('drums',x,step,{drum:'hihat',v:x%beat?.26:.46});
-        for(const x of every(0,len,2*beat))add('drums',x,240,{drum:'bass',v:x?.65:.8});
-        for(const x of every(beat,len,2*beat))add('drums',x,240,{drum:'kant',v:.55});
+        const step=fine?120:compound?240:beat>=960?480:240;
+        for(const x of every(0,len,step))hit(x,'hihat',x%beat===0?.46:fine&&x%240?.16:.26);
+        for(const x of every(0,len,2*beat))hit(x,'bass',x?.65:.8);
+        // sixteenths: one more on the bass drum, just before the next beat one or three
+        if(fine)for(const x of every(0,len,2*beat))hit(x+2*beat-120,'bass',.45);
+        for(const x of every(beat,len,2*beat))style==='shuffle'?hit(x,'skarp',.42):hit(x,'kant',.55);
       }
     }
     t+=len;
-  });
+  }
   for(const n of melody)if(n.t<t)events.push({t:n.t,d:n.d,part:'melody',set:lead?'piano':'melody',p:n.p+semis,v:n.v});
-  // swing: the second of two eighths comes late
-  if(swing)for(const e of events){
-    const bar=placed.findLast(b=>b.t<=e.t);
-    if(bar&&(e.t-bar.t)%480===240){e.t+=80;e.d=Math.max(60,e.d-80);}
+  const late=warper(placed,feel);
+  for(const e of events){
+    const from=Math.round(late(e.t)),to=Math.round(late(e.t+e.d));
+    e.t=from;e.d=Math.max(30,to-from);
   }
   events.sort((a,b)=>a.t-b.t);
   return{events,bars:placed,end:t};
 }
+// The song as a MIDI file for Logic and the like: the tempo, the key and the section names (markers) in one track,
+// the chords as plain block chords with the bass at the bottom in the next, so that the program can read them back,
+// and the melody in a third. rate: how much faster or slower than written.
+function midiFile({bars,order,melody=[],semis=0,tempo=[],rate=1,fifths=0,minor=false,title='',feel}){
+  const played=[...walk(bars,order)],text=new TextEncoder();
+  let reached=0;
+  const late=warper(played.map(({bar,first})=>{
+    const full=fullOf(bar.sig),at={t:reached,beat:beatOf(bar.sig),up:first&&bar.len<full?full-bar.len:0};
+    reached+=bar.len;return at;
+  }),feel);
+  // Bars of the program start where the bars of the song do. Two short bars that make a whole one count as one;
+  // an upbeat at the start is put at the end of an empty bar; any other bar of another length gets its own time.
+  const groups=[];
+  for(let i=0;i<played.length;){
+    const full=fullOf(played[i].bar.sig);
+    let len=played[i].bar.len,k=i+1;
+    while(len<full&&k<played.length&&played[k].bar.len<full&&len+played[k].bar.len<=full&&i>0)len+=played[k++].bar.len;
+    groups.push({from:i,to:k,len,sig:played[i].bar.sig,full});i=k;
+  }
+  const offset=groups.length&&groups[0].len<groups[0].full?groups[0].full-groups[0].len:0;
+  const meter=(len,sig)=>{
+    if(len===fullOf(sig))return[sig.n,sig.d];
+    for(const d of[4,8,16,32])if(len%(1920/d)===0)return[len/(1920/d),d];
+    return[sig.n,sig.d];
+  };
+  const meta=[],chords=[],tune=[];
+  const say=(list,at,order,type,data)=>list.push({at,order,bytes:[0xff,type,...vlq(data.length),...data]});
+  const sound=(list,ch,at,end,p,v)=>{
+    list.push({at,order:2,bytes:[0x90|ch,p,v]},{at:end,order:1,bytes:[0x80|ch,p,0]});
+  };
+  let t=offset,last='';
+  for(const g of groups){
+    const[n,d]=meter(g===groups[0]?g.full:g.len,g.sig),now=n+'/'+d;
+    if(now!==last)say(meta,last?t:0,1,0x58,[n,Math.log2(d),24,8]);
+    last=now;
+    for(const{bar,changes}of played.slice(g.from,g.to)){
+      for(const name of bar.labels??[])say(meta,t,2,0x06,[...text.encode(name)]);
+      changes.forEach(({at,c},k)=>{
+        const end=changes[k+1]?.at??bar.len;
+        if(!c||end<=at)return;
+        const root=48+mod(pitchOf(c.r)+semis,12),low=36+mod(pitchOf(c.b??c.r)+semis,12);
+        for(const p of[low,...intervals(c.n).map(x=>root+x)])sound(chords,0,t+at,t+end,p,80);
+      });
+      t+=bar.len;
+    }
+  }
+  // two notes of the same pitch may not lie over each other: the first one stops where the second begins
+  const notes=new Map();
+  for(const m of melody){
+    const at=Math.round(late(m.t))+offset,end=Math.round(late(m.t+m.d))+offset,p=Math.max(0,Math.min(127,m.p+semis));
+    if(at>=t)continue;
+    const list=notes.get(p)??notes.set(p,[]).get(p);
+    list.push({at,end:Math.min(end,t),v:Math.max(1,Math.min(127,Math.round(m.v*127)))});
+  }
+  for(const[p,list]of notes){
+    list.sort((a,b)=>a.at-b.at||b.end-a.end);
+    const own=list.filter((m,i)=>!i||m.at!==list[i-1].at);
+    own.forEach((m,i)=>{const end=Math.min(m.end,own[i+1]?.at??m.end);if(end>m.at)sound(tune,1,m.at,end,p,m.v);});
+  }
+  // the tempo, and the key signature as it sounds
+  const beats=(tempo.length?[...tempo].sort((a,b)=>a.t-b.t):[{t:0,bpm:120}]);
+  let before=0;
+  beats.forEach((m,i)=>{
+    const us=Math.round(6e7/(m.bpm*rate));
+    if(Math.abs(us-before)<50)return;
+    before=us;
+    say(meta,i?m.t+offset:0,0,0x51,[us>>16&255,us>>8&255,us&255]);
+  });
+  say(meta,0,0,0x59,[fifths&255,minor?1:0]);
+  const track=(name,list,first=[])=>{
+    const head=[];say(head,0,-1,0x03,[...text.encode(name)]);
+    const out=[];let now=0;
+    for(const e of[...head,...first,...list.sort((a,b)=>a.at-b.at||a.order-b.order)]){out.push(...vlq(e.at-now),...e.bytes);now=e.at;}
+    out.push(0,0xff,0x2f,0);
+    return[...text.encode('MTrk'),...u32(out.length),...out];
+  };
+  const piano=ch=>[{at:0,order:0,bytes:[0xc0|ch,0]}];
+  const tracks=[track(title,meta),track('Akkorder',chords,piano(0))];
+  if(tune.length)tracks.push(track('Melodi',tune,piano(1)));
+  return new Uint8Array([...text.encode('MThd'),...u32(6),0,1,0,tracks.length,480>>8,480&255,...tracks.flat()]);
+}
+const vlq=v=>{const out=[v&127];while(v>>=7)out.unshift(v&127|128);return out;};
+const u32=v=>[v>>>24&255,v>>16&255,v>>8&255,v&255];
 // one bar counted before the music (two where a bar has fewer than three beats); an upbeat is counted into its place
 function countIn(bar){
   const full=fullOf(bar.sig),beat=beatOf(bar.sig),one=Math.max(1,Math.round(full/beat)),n=one<3?one*2:one;
@@ -331,6 +460,6 @@ function render(ctx,buffers,arr,{tempo,from=0,mute={},count=true}){
   return list.length;
 }
 
-const Spill={intervals,voicing,marksOf,playOrder,arrange,countIn,clock,midiOf,files,load,start,render};
+const Spill={intervals,voicing,marksOf,playOrder,feelOf,arrange,countIn,clock,midiOf,midiFile,files,load,start,render};
 if(typeof module!=='undefined')module.exports=Spill;else window.Spill=Spill;
 })();

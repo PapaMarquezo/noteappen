@@ -68,8 +68,28 @@ same('toneart flytter bass og melodi, og melodi etter siste takt tas ikke med',
 // after a jump the chord written before the bar sounds, not the one just played
 const jumped = S.arrange({ bars, order: [0, 1, 1, 4] });
 same('etter et hopp gjelder akkorden som står før takta', jumped.events.filter(e => e.part === 'bass' && e.t === 3840).map(e => e.p), [36]);
-const swung = S.arrange({ bars, order: [0, 1], swing: true });
+const swung = S.arrange({ bars, order: [0, 1], feel: { style: 'shuffle', unit: 8 } });
 same('swing: annenhver åttedel kommer sent', swung.events.filter(e => e.drum === 'hihat' && e.t < 960).map(e => e.t), [0, 320, 480, 800]);
+// the feel: what the drums and the melody do with it
+const feel = (style, unit, more = {}) => S.arrange({ bars, order: [0, 1], feel: { style, unit }, ...more });
+const drums = (arr, drum) => arr.events.filter(e => e.drum === drum && e.t < 1920).map(e => e.t);
+same('rett: ingenting kommer sent', drums(feel('straight', 8), 'hihat'), [0, 240, 480, 720, 960, 1200, 1440, 1680]);
+same('swing spiller «ding, ding-ga» på ride-cymbalen, med foten på to og fire',
+  [drums(feel('swing', 8), 'ride'), drums(feel('swing', 8), 'fot'), drums(feel('swing', 8), 'hihat')],
+  [[0, 480, 792, 960, 1440, 1752], [480, 1440], []]);
+same('shuffle har skarptromme på to og fire', drums(feel('shuffle', 8), 'skarp'), [480, 1440]);
+same('16-deler gir 16-deler på hi-haten', drums(feel('straight', 16), 'hihat').slice(0, 5), [0, 120, 240, 360, 480]);
+same('16-dels swing: bare annenhver 16-del kommer sent', drums(feel('swing', 16), 'hihat').slice(0, 5), [0, 144, 240, 384, 480]);
+const run8 = [0, 240, 480, 600].map((t, i) => ({ t, d: i < 2 ? 240 : 120, p: 72, v: .5 }));
+same('melodien følger med, og korte toner holder rekkefølgen', feel('shuffle', 8, { melody: run8 }).events.filter(e => e.part === 'melody').map(e => e.t), [0, 320, 480, 640]);
+const six = { len: 1440, sig: { n: 6, d: 8 }, carry: null, chords: [{ pos: 0, ...C }] };
+same('6/8 går allerede i treere, så den rører vi ikke', S.arrange({ bars: [six, six], order: [0, 1], feel: { style: 'shuffle', unit: 8 } })
+  .events.filter(e => e.drum === 'hihat' && e.t < 1440).map(e => e.t), [0, 240, 480, 720, 960, 1200]);
+const pick = S.arrange({ bars: [{ len: 240, sig, carry: null, chords: [] }, bars[0]], order: [0, 1], feel: { style: 'shuffle', unit: 8 }, melody: [{ t: 0, d: 240, p: 72, v: .5 }, { t: 240, d: 240, p: 74, v: .5 }] });
+same('en opptakt på en åttedel er en sen åttedel', pick.events.filter(e => e.part === 'melody').map(e => [e.t, e.d]), [[80, 160], [240, 320]]);
+same('feel leses av ordene i notene', ['Medium Swing', 'Shuffle ♩=96', '16-dels groove', 'Halftime shuffle', 'Rolig'].map(w => S.feelOf(w)).map(f => f.style + f.unit),
+  ['swing8', 'shuffle8', 'straight16', 'shuffle16', 'straight8']);
+
 const waltz = S.arrange({ bars: [{ len: 1440, sig: { n: 3, d: 4 }, carry: null, chords: [{ pos: 0, ...C }] }, { len: 1440, sig: { n: 3, d: 4 }, carry: C, chords: [] }], order: [0, 1] });
 same('vals: bass på én, piano på alle tre', [waltz.events.filter(e => e.part === 'bass' && e.t < 1440).map(e => e.t),
   [...new Set(waltz.events.filter(e => e.part === 'piano' && e.t < 1440).map(e => e.t))]], [[0], [0, 480, 960]]);
@@ -85,6 +105,71 @@ same('tempoendring', [time.sec(960), time.sec(1440), time.tick(2)], [1, 2, 1440]
 const bytes = new Uint8Array([77, 84, 104, 100, 0, 0, 0, 6, 0, 1, 0, 1, 1, 224, 77, 84, 114, 107, 0, 0, 0, 24,
   0, 255, 81, 3, 9, 39, 192, 0, 0x90, 60, 80, 0, 0x99, 38, 90, 0x83, 0x60, 0x90, 60, 0, 0, 255, 47, 0]);
 same('MIDI leses', S.midiOf(bytes), { notes: [{ t: 0, d: 480, p: 60, v: 80 / 127 }], tempo: [{ t: 0, bpm: 100 }] });
+
+// the MIDI file for Logic, read back: what stands in the other tracks than the notes, too
+const read = data => {
+  const tracks = [], text = new TextDecoder();
+  let i = 14;
+  while (i < data.length) {
+    const end = i + 8 + data.slice(i + 4, i + 8).reduce((a, b) => a * 256 + b, 0), list = [];
+    let j = i + 8, t = 0;
+    const many = () => { let v = 0, b; do { b = data[j++]; v = v * 128 + (b & 127); } while (b & 128); return v; };
+    while (j < end) {
+      t += many();
+      const status = data[j++];
+      if (status === 255) {
+        const kind = data[j++], len = many(), d = data.slice(j, j + len);
+        j += len;
+        if (kind === 3) list.push([t, 'navn', text.decode(d)]);
+        if (kind === 6) list.push([t, 'merke', text.decode(d)]);
+        if (kind === 0x51) list.push([t, 'tempo', Math.round(6e7 / (d[0] * 65536 + d[1] * 256 + d[2]))]);
+        if (kind === 0x58) list.push([t, 'takt', d[0] + '/' + 2 ** d[1]]);
+        if (kind === 0x59) list.push([t, 'toneart', (d[0] << 24 >> 24) + (d[1] ? 'm' : '')]);
+      } else {
+        const a = data[j++], b = (status & 240) === 0xc0 ? 0 : data[j++];
+        if ((status & 240) === 0x90) list.push([t, 'på', a]);
+        if ((status & 240) === 0x80) list.push([t, 'av', a]);
+      }
+    }
+    tracks.push(list);
+    i = end;
+  }
+  return tracks;
+};
+const only = (track, what) => track.filter(e => e[1] === what).map(e => [e[0], e[2]]);
+const struck = (track, at) => track.filter(e => e[1] === 'på' && e[0] === at).map(e => e[2]).sort((a, b) => a - b);
+const full = (more = {}) => ({ len: 1920, sig: { n: 4, d: 4 }, carry: null, chords: [], ...more });
+const G = { r: 15, n: '7' }, F = { r: 13, n: '' };
+const song = [
+  full({ len: 480, labels: ['INTRO'] }),                                              // an upbeat
+  full({ chords: [{ pos: 0, ...C }, { pos: 960, ...G }], labels: ['VERS'] }),
+  full({ carry: G, chords: [{ pos: 960, b: 19, n: '' }] }),                           // the same chord over a new bass note
+  full({ carry: G, chords: [{ pos: 0, n: 'N.C.' }, { pos: 960, ...F }] }),
+];
+const file = S.midiFile({ bars: song, order: [0, 1, 2, 3, 1], tempo: [{ t: 0, bpm: 100 }, { t: 2400, bpm: 80 }],
+  fifths: -3, minor: true, title: 'Prøve',
+  melody: [{ t: 0, d: 960, p: 60, v: .5 }, { t: 480, d: 480, p: 60, v: 1 }, { t: 480, d: 240, p: 60, v: 1 }, { t: 99999, d: 1, p: 1, v: 1 }] });
+const [first, chords, tune] = read(file);
+same('tre spor', [read(file).length, file[11], only(first, 'navn'), only(chords, 'navn'), only(tune, 'navn')],
+  [3, 3, [[0, 'Prøve']], [[0, 'Akkorder']], [[0, 'Melodi']]]);
+same('opptakten ligger sist i en tom takt', only(first, 'merke'), [[1440, 'INTRO'], [1920, 'VERS'], [7680, 'VERS']]);
+same('tempo, taktart og toneart', [only(first, 'tempo'), only(first, 'takt'), only(first, 'toneart')],
+  [[[0, 100], [3840, 80]], [[0, '4/4']], [[0, '-3m']]]);
+same('akkorden med bassen nederst', [struck(chords, 1920), struck(chords, 2880)], [[36, 48, 52, 55], [43, 55, 59, 62, 65]]);
+same('akkorden holder til neste takt', struck(chords, 3840), [43, 55, 59, 62, 65]);
+same('ny basstone under samme akkord', struck(chords, 4800), [47, 55, 59, 62, 65]);
+same('N.C. er stille', [struck(chords, 5760), struck(chords, 6720)], [[], [41, 53, 57, 60]]);
+same('etter repetisjonen gjelder det som står i takta', struck(chords, 7680), [36, 48, 52, 55]);
+same('to toner i samme høyde ligger ikke oppå hverandre', tune.filter(e => e[1] === 'på' || e[1] === 'av').map(e => [e[0], e[1]]),
+  [[1440, 'på'], [1920, 'av'], [1920, 'på'], [2400, 'av']]);
+const higher = read(S.midiFile({ bars: song, order: [1], semis: 2, rate: 1.5, tempo: [{ t: 0, bpm: 100 }] }));
+same('i en annen toneart, fortere og uten melodi', [higher.length, struck(higher[1], 0), only(higher[0], 'tempo')], [2, [38, 50, 54, 57], [[0, 150]]]);
+// a bar that is not of the length of the time signature gets its own, so that the next one starts on a bar line
+const odd = read(S.midiFile({ bars: [full(), full({ len: 960 }), full()], order: [0, 1, 2] }));
+same('en kort takt midt i får sin egen taktart', only(odd[0], 'takt'), [[0, '4/4'], [1920, '2/4'], [2880, '4/4']]);
+const halves = read(S.midiFile({ bars: [full(), full({ len: 1440 }), full({ len: 480 }), full()], order: [0, 1, 2, 3] }));
+same('to halve som blir en hel takt teller som en', only(halves[0], 'takt'), [[0, '4/4']]);
+same('notene leses også av appen selv', S.midiOf(file).notes.length, 2 + 4 + 5 + 5 + 5 + 4 + 4 + 5);
 
 // every sound the player asks for is in lyd/
 const fs = require('fs'), path = require('path');

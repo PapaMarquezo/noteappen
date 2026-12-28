@@ -45,8 +45,16 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   whole number (v.6), fixes and adjustments a decimal (v.5.1).
 - «Fast lenke» is a code that holds no songs, only a pointer (`songs/peker`) that follows «Ny lenke». The owner makes
   it and closes it. A library or fixed link never goes into the repository.
-- Transposing is what the toolbar is for: − key + in the middle and big, «Tilbake til» to the left, the rest under
-  «Verktøy» (not shown when it would be empty). What belongs to editing stands on a line of its own while editing.
+- The layout is close to forScore: white groups that float on a grey desk, the page between them. Top left «Låter» and
+  «Setlister», the title in the middle, top right Noter/Akkorder, the headphones («Avspilling») and ⋯ («Flere valg»).
+  A tap in the middle of the page hides and shows the controls.
+- Transposing is what the bottom row is for: − key + in the middle and big, «Tilbake til» to the left, the page
+  buttons («Neste låt ›») to the right. Everything else is under ⋯. What belongs to editing stands on a line of its
+  own while editing.
+- Over a song the list is a panel from the side, and the song stays as it was behind it. With no song open the list
+  is the page. Deleting the song that is open gives the whole list back, with «Angre».
+- While it plays, a small bar (Stopp, tempo, bar and feel) stands where the transposing is. A tap on the page folds
+  the playback box to that bar, so that every bar can be tapped; «Stopp» in the bar gives the page back.
 - «Enkel»/«Vanlig» is kept for each song on the device.
 - A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt», and replacing can be
   undone, like removing a song or a setlist.
@@ -55,8 +63,20 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   place of does not come back from that address (`noteapp-avlost`).
 - «Klar uten nett» only when both the app's files and the songs have been seen to be on the device.
 - The picture of where to tap is shown once on a device.
-- «▶ Spill»: the chords give piano, bass and drums, the notes give the melody (PDF songs have none, text sheets are
-  not played). It plays what the sheet says (repeats, endings, D.S., coda) in the sounding key shown, and a tap on a
-  bar starts there. The logic is in `kilde/src/spill.js` (`node kilde/test/test_spill.js`); the sounds in `lyd/` are
+- «Avspilling» only opens the panel: instruments, tempo and feel are chosen first, and nothing sounds before «Start».
+  A tap on a bar marks where it starts (and jumps there when it is playing). The chords give piano, bass and drums, the
+  notes give the melody (text sheets are not played). It plays what the sheet says (repeats, endings, D.S., coda) in the
+  sounding key shown. The logic is in `kilde/src/spill.js` (`node kilde/test/test_spill.js`); the sounds in `lyd/` are
   made by `kilde/lyd/lag_lyder.py`.
+- Feel: «Straight», «Swing» (ride cymbal) or «Shuffle», in 8ths or 16ths. It is read from the words of the notes (or swing
+  set in the file), can be changed, and is kept for each song on the device. The engine plays straight: the feel is made
+  in `spill.js`, also for the melody and the MIDI file. 6/8 and the like has no choice.
+- The melody of a PDF is read from the top staff (`sungIn` in `kilde/notepdf/chart.js`): the upper voice, with ties and
+  «8» signs. Where the lengths of a bar do not add up, the app says the rhythm is unsure.
+- «Eksporter MIDI» (owner only, like the PDF) is `Spill.midiFile`: the song as played, in the sounding key and the chosen
+  tempo. Markers are the section names, «Akkorder» is block chords with the bass lowest (Logic reads them into its
+  chord track), «Melodi» the notes. Every bar starts on a bar line of the program.
+- In the lists a swipe to the left brings «Slett» (in a setlist «Ta ut») in over the right end of the row; the title
+  stays. It can always be undone. Readers cannot swipe. What moves in a list is seen to move (not with reduced
+  motion), and dragging in a setlist scrolls the page near the top and bottom of the screen.
 - Push only when the owner asks: a push changes the live site.

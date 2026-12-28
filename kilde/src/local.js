@@ -44,7 +44,7 @@
   };
 
   /* ---------- a finished file: share it or save it ---------- */
-  const TYPES={pdf:'application/pdf',json:'application/json'};
+  const TYPES={pdf:'application/pdf',json:'application/json',mid:'audio/midi'};
   const button=(text,act,main)=>{const b=document.createElement('button');b.textContent=text;if(main)b.className='main';b.onclick=act;return b;};
   const downloads={save:({filename,data})=>new Promise((done,no)=>{
     const file=new File([data],filename,{type:TYPES[filename.split('.').pop()]??'application/octet-stream'});

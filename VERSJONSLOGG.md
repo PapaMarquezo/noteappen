@@ -2,6 +2,26 @@
 
 Nyeste øverst. Nummeret står også nederst på hovedsiden i appen.
 
+## v.8 – 28.12.2026
+Ny layout, avspilling med feel, melodi i PDF-låter, MIDI til Logic, og lettere å rydde i listene.
+- Nytt utseende med mer plass til arket. Øverst til venstre finner du låter og setlister, i midten tittelen, og til høyre Noter/Akkorder, hodetelefoner og «⋯».
+- Transponeringen står nederst i midten, og «Neste låt ›» nede til høyre når du spiller fra en setliste.
+- Låtlista glir inn fra siden, og låta du har oppe står urørt bak. Trykk utenfor for å gå tilbake.
+- Det meste annet ligger under «⋯».
+- Hodetelefonene åpner «Avspilling» uten å starte. Velg instrumenter og feel, og trykk «Start».
+- Mens det spiller, står «Stopp» og tempo nederst. Trykk på knappen ved siden av for å få fram valgene igjen.
+- Trykk på en takt for å velge hvor du starter. Et trykk på arket legger boksen sammen, så du når alle takter.
+- Velg feel: «Straight», «Swing» eller «Shuffle», i 8-deler eller 16-deler. Appen leser det som står i notene, og husker det du velger for hver låt.
+- PDF-låter har nå melodi, lest fra øverste stemme på siden.
+- «Eksporter MIDI» under «⋯» (bare for eier) lager en fil med akkorder, delnavn og melodi.
+- Fila følger tonearten og tempoet du har valgt, og repetisjoner og hopp er skrevet ut.
+- Melodien i fila har samme feel som du hører.
+- Får appen ikke lest en fil du legger inn, sier den nå hva du kan gjøre.
+- Sveip mot venstre på en låt for å få fram «Slett», eller «Ta ut» i en setliste. «Angre» henter den tilbake.
+- Du ser hva som skjer: låta glir ut når den fjernes, og de andre glir på plass når du flytter rekkefølgen.
+- En låt du har flyttet, lyser opp der den havnet.
+- Dra en låt mot toppen eller bunnen av skjermen, så ruller siden med. Jo nærmere kanten, jo fortere.
+
 ## v.7.1 – 27.12.2026
 - Bassen i avspillingen høres nå på iPad.
 
