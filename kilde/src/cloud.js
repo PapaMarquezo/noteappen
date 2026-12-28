@@ -31,7 +31,7 @@
     if(where)where.textContent=text;
   };
   const about=()=>tell(window.NOTEAPP_VIEWER
-    ?'Låtene hentes fra det felles biblioteket. Ser du ingen låter, er lenken stengt eller koden feil (se Innstillinger).'
+    ?'Låtene hentes fra det felles biblioteket. Ser du ingen låter, er lenken stengt eller koden feil (se Innstillinger under ⋯).'
     :'Du er logget inn. Det du legger inn her, ser alle som har lenken.');
   window.LOCAL='Henter låtene …';
 
@@ -304,7 +304,7 @@
     act(async()=>show(await fixedCode()));
   }
   function settings(user){
-    const box=document.getElementById('settings');
+    const box=document.getElementById('cloud-box');
     if(!box)return;
     const row=make('div',{className:'cloudrow'});
     const button=(text,act)=>row.append(make('button',{type:'button',textContent:text,onclick:act}));

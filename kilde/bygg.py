@@ -24,9 +24,8 @@ page = rep(page, '<title>Noteappen – prøveversjon</title>', '''<title>Noteapp
 <link rel="icon" href="icons/192.png">''')
 page = re.sub(r'<meta name="claude:search"[^>]*>\n', '', page)
 page = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^>]*>', '<link rel="stylesheet" href="fonts.css">', page)
-page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;padding:16px;z-index:100}
-.filesheet>div{background:#fff;border-radius:16px;padding:18px;width:min(520px,100%);display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
-.filesheet div div{display:flex;gap:10px;flex-wrap:wrap}
+page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;z-index:100}
+.filesheet>div{position:fixed;display:flex;flex-direction:column;gap:6px;padding:8px;width:160px;background:#fff;border-radius:18px;box-shadow:0 0 0 1px #0000001a,0 12px 38px #11131659}
 .filesheet button{background:var(--desk)}
 .filesheet button.main{background:var(--blue);color:#fff;font-weight:700}
 .cloudsheet{align-items:center}
@@ -35,7 +34,7 @@ page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;background:
 .cloudsheet input{font:inherit;font-size:18px;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 10px;width:100%;box-sizing:border-box}
 .cloudsheet p{margin:0}
 .cloudrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.update{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:8px 8px 8px 14px;border:2px solid var(--blue);border-radius:12px;background:#fff}
+.update{position:fixed;left:10px;right:10px;top:var(--under,76px);z-index:40;max-width:600px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 8px 8px 14px;border:2px solid var(--blue);border-radius:12px;background:#fff;box-shadow:0 6px 20px rgba(17,19,22,.25)}
 .update button{background:var(--blue);color:#fff;font-weight:700}
 </style>''', 1)
 page = rep(page, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>',

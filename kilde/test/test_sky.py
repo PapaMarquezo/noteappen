@@ -51,6 +51,20 @@ def site():
             server.shutdown()
 
 
+async def to_list(page, where='songs'):
+    """lista, feltet fra siden, med låtene eller setlistene"""
+    await page.evaluate('w=>browsing()?showLib(w):openLib(w)', where)
+
+
+async def open_settings(page):
+    """innstillingene, nederst i «⋯»"""
+    await page.evaluate('closeLib()')
+    if await page.locator('#more').is_hidden():
+        await page.click('#more-open')
+    if await page.locator('#settings').is_hidden():
+        await page.click('#settings-open')
+
+
 async def main():
     with tempfile.TemporaryDirectory() as tmp, site() as url:
         songs = lag_testlater.main(tmp)
@@ -74,19 +88,14 @@ async def main():
             async def listed(count):
                 await page.wait_for_function(f"document.querySelectorAll('#list button.open').length=={count}", timeout=60000)
 
-            async def settings():
-                await page.click('#tab-songs')
-                if not await page.evaluate("document.getElementById('settings').open"):
-                    await page.click('#settings summary')
-
             async def add(name):
-                await page.click('#tab-songs')
+                await to_list(page)
                 had = len(await page.locator('#list button.open').all())
                 await page.set_input_files('#file', str(songs / f'{name}.mscz'))
                 await listed(had + 1)
 
             async def new_link():
-                await settings()
+                await open_settings(page)
                 await page.get_by_role('button', name='Ny lenke', exact=True).click()
                 await page.get_by_role('button', name='Lag ny lenke').click()
 
@@ -115,13 +124,13 @@ async def main():
             check('alt er flyttet, og ingenting ligger igjen på den gamle',
                   held(all_, second) == before and not held(all_, first) and 'stenges' not in all_['eier/bibliotek'],
                   (len(held(all_, second)), len(held(all_, first)), all_['eier/bibliotek']))
-            await page.get_by_role('button', name='Lukk').click()
-            await page.click('#tab-songs')
+            await page.get_by_role('button', name='Lukk', exact=True).click()
+            await to_list(page)
             await listed(2)
 
             print('Fast lenke')
             async def fixed_link():
-                await settings()
+                await open_settings(page)
                 await page.get_by_role('button', name='Fast lenke', exact=True).click()
             await fixed_link()
             await page.get_by_role('button', name='Lag fast lenke').click()
@@ -131,12 +140,12 @@ async def main():
             check('den faste lenken peker på biblioteket og har ingen låter selv',
                   list(k for k in all_ if k.startswith(f'bibliotek/{fixed}/')) == [f'bibliotek/{fixed}/songs/peker'], list(all_))
             check('og peker på koden som er i bruk', all_[f'bibliotek/{fixed}/songs/peker']['kode'] == second, all_)
-            await page.get_by_role('button', name='Lukk').click()
+            await page.get_by_role('button', name='Lukk', exact=True).click()
 
             print('Lenke til en setliste')
 
             async def make_set():
-                await page.click('#tab-sets')
+                await to_list(page, 'sets')
                 await page.click('#set-new')
                 await page.click('#set-more')
                 await page.locator('#set-add .open', has_text='Testvise i F').click()
@@ -148,7 +157,7 @@ async def main():
             set_id = await page.evaluate('setlists[0].id')
             check('«Del lenken» gir lenken til biblioteket og setlisten',
                   set_link.endswith(f'#k={second}&liste={set_id}'), set_link)
-            await page.get_by_role('button', name='Lukk').click()
+            await page.get_by_role('button', name='Lukk', exact=True).click()
             await page.evaluate("localStorage.removeItem('fake-user')")
             await page.goto('about:blank')
             await page.goto(set_link)
@@ -156,14 +165,15 @@ async def main():
             check('den som åpner den, kommer rett til setlisten',
                   await page.inner_text('#set-title') == 'Setliste 1' and await page.locator('#set-items li .open').count() == 1)
             check('adressen beholder koden, men ikke setlisten', page.url.endswith('#k=' + second), page.url)
-            check('en leser kan verken dele eller slette den',
-                  await page.locator('#set-share').is_hidden() and await page.locator('#set-del').is_hidden())
+            check('en leser kan verken dele, endre eller slette den',
+                  await page.locator('#set-share').is_hidden() and await page.locator('#set-more').is_hidden()
+                  and await page.locator('#set-items .swipe').count() == 0)
             await page.wait_for_function("window.NOTEAPP_OFFLINE.songs===true", timeout=30000)
             check('låtene meldes som lagret på enheten', True)
 
             await page.goto('about:blank')
             await page.goto(url + f'#f={fixed}')
-            await page.click('#tab-songs')
+            await to_list(page)
             await listed(2)
             await page.goto('about:blank')
             await page.goto(set_link)
@@ -178,8 +188,7 @@ async def main():
             old = url + '#k=' + 'a' * 20  # en kode som har sluttet å virke
             await home.goto(old)
             await home.wait_for_function("localStorage.getItem('noteapp-kode')==='" + 'a' * 20 + "'", timeout=30000)
-            await home.click('#tab-songs')
-            await home.locator('summary', has_text='Innstillinger').click()
+            await open_settings(home)
             await home.get_by_role('button', name='Bytt kode').click()
             await home.fill('#cloud-code', set_link)
             await home.get_by_role('button', name='Åpne').click()
@@ -187,7 +196,7 @@ async def main():
             check('en innlimt setlistelenke åpner setlisten', await home.inner_text('#set-title') == 'Setliste 1')
             await home.goto('about:blank')
             await home.goto(old)
-            await home.click('#tab-songs')
+            await to_list(home)
             await home.wait_for_function("document.querySelectorAll('#list button.open').length==2", timeout=30000)
             check('den gamle koden i startadressen tar ikke over igjen',
                   await home.evaluate("localStorage.getItem('noteapp-kode')") == second)
@@ -204,12 +213,13 @@ async def main():
             await page.evaluate("localStorage.setItem('fake-user','1')")
             await page.reload()
             await page.wait_for_function('window.NOTEAPP_VIEWER===false', timeout=30000)
-            await page.click('#tab-songs')
+            await to_list(page)
             await listed(2)
             # setlisten tas bort igjen, så tellingene under er som før
-            await page.click('#tab-sets')
-            await page.locator('#sets .open').click()
-            await page.click('#set-del')
+            await to_list(page, 'sets')
+            await page.locator('#sets .open').click(button='right')
+            await page.locator('#sets .swipe button').click()
+            await page.wait_for_function('setlists.length==0')
             await page.wait_for_timeout(300)
 
             print('Når noe går galt')
@@ -243,7 +253,7 @@ async def main():
             await page.reload()
             await page.wait_for_function(f"localStorage.getItem('noteapp-eier:u1')=='{third}'", timeout=60000)
             await page.wait_for_timeout(1500)
-            await page.click('#tab-songs')
+            await to_list(page)
             await listed(2)
             check('en enhet med gammel kode går over til den nye', True)
 
@@ -252,15 +262,17 @@ async def main():
             await page.goto('about:blank')
             await page.goto(url + '#k=' + second)
             await page.wait_for_timeout(2500)
-            await page.click('#tab-songs')
+            await to_list(page)
             check('den gamle lenken viser ingen låter', await page.locator('#list button.open').count() == 0)
             await page.goto('about:blank')
             await page.goto(url + '#k=' + third)
-            await page.click('#tab-songs')
+            await to_list(page)
             await listed(2)
-            await settings()
+            await open_settings(page)
             check('en leser har ikke «Ny lenke»',
                   await page.get_by_role('button', name='Ny lenke', exact=True).count() == 0)
+            await page.keyboard.press('Escape')
+            await to_list(page)
             await page.locator('#list button.open', has_text='Testvise i F').click()
             await page.wait_for_function(
                 "document.getElementById('busy').hidden&&document.getElementById('spread').children.length>0",
@@ -273,9 +285,9 @@ async def main():
             print('Den som har den faste lenken')
             await page.goto('about:blank')
             await page.goto(url + '#f=' + fixed)
-            await page.click('#tab-songs')
+            await to_list(page)
             await listed(2)
-            await settings()
+            await open_settings(page)
             check('ser låtene, men kan ikke endre noe',
                   await page.evaluate('window.NOTEAPP_VIEWER') is True
                   and await page.get_by_role('button', name='Fast lenke', exact=True).count() == 0)
@@ -287,7 +299,7 @@ async def main():
                 all['eier/bibliotek']={kode:now};all[`bibliotek/${f}/songs/peker`]={kode:now};
                 localStorage.setItem('fake-server',JSON.stringify(all));}""", [third, moved, fixed])
             await page.reload()
-            await page.click('#tab-songs')
+            await to_list(page)
             await listed(2)
             check('og følger med til neste kode', True)
             await page.goto('about:blank')
@@ -295,7 +307,7 @@ async def main():
             await page.evaluate("localStorage.setItem('fake-user','1')")
             await page.reload()
             await page.wait_for_function('window.NOTEAPP_VIEWER===false', timeout=30000)
-            await page.click('#tab-songs')
+            await to_list(page)
             await listed(2)
             await fixed_link()
             await page.get_by_role('button', name='Steng den faste lenken').click()

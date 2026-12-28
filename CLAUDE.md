@@ -45,14 +45,24 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   whole number (v.6), fixes and adjustments a decimal (v.5.1).
 - «Fast lenke» is a code that holds no songs, only a pointer (`songs/peker`) that follows «Ny lenke». The owner makes
   it and closes it. A library or fixed link never goes into the repository.
-- The layout is close to forScore: white groups that float on a grey desk, the page between them. Top left «Låter» and
-  «Setlister», the title in the middle, top right Noter/Akkorder, the headphones («Avspilling») and ⋯ («Flere valg»).
-  A tap in the middle of the page hides and shows the controls.
-- Transposing is what the bottom row is for: − key + in the middle and big, «Tilbake til» to the left, the page
-  buttons («Neste låt ›») to the right. Everything else is under ⋯. What belongs to editing stands on a line of its
+- What is chosen looks the same everywhere: on/off is light blue with a blue ring (`--tint`), one of several is a white
+  tile in a grey track, and filled blue is kept for the one main action (Start/Stopp, +, Del). The sheet is black on
+  white.
+- The layout is close to forScore, but the app is not a copy of it: the owner wants it to have its own face (beat
+  numbers that count, the tempo written as over the notes). White groups float on a grey desk, the page between them.
+  Top left «Låter» and «Setlister», the title in the middle, top right Noter/Akkorder, the headphones («Avspilling»)
+  and ⋯ («Flere valg»). A tap in the middle of the page (half its width; a quarter at each side turns) hides and
+  shows the controls. The note icon opens the songs and the list icon the setlists; the same icon closes. What is
+  added, is added with the round «+» at the bottom of the panel.
+- Transposing is what the bottom row is for: − key + in the middle and big, «Tilbake til» to the left, two arrows
+  to the right (blue when one goes to another song of the setlist). Everything else is under ⋯. What belongs to editing stands on a line of its
   own while editing.
-- Over a song the list is a panel from the side, and the song stays as it was behind it. With no song open the list
-  is the page. Deleting the song that is open gives the whole list back, with «Angre».
+- There is one place for settings: «Innstillinger» at the bottom of «⋯» (instrument, note names, backup, the shared
+  library, «Klar uten nett», version). «⋯» is always there, for readers too. Think about how often a thing is used
+  before it gets a place on the screen: «Klar uten nett» is only said for a few seconds under the title.
+- The lists are a panel from the side, under the top buttons, and the song (or the first screen) stays as it was
+  behind it. Deleting the song that is open leaves the panel, with the first screen behind, and «Angre» puts the song
+  back on the screen too.
 - While it plays, a small bar (Stopp, tempo, bar and feel) stands where the transposing is. A tap on the page folds
   the playback box to that bar, so that every bar can be tapped; «Stopp» in the bar gives the page back.
 - «Enkel»/«Vanlig» is kept for each song on the device.
@@ -62,8 +72,14 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - A reader's address keeps the code, so the Home Screen app starts with it; a code that a pasted one has taken the
   place of does not come back from that address (`noteapp-avlost`).
 - «Klar uten nett» only when both the app's files and the songs have been seen to be on the device.
-- The picture of where to tap is shown once on a device.
-- «Avspilling» only opens the panel: instruments, tempo and feel are chosen first, and nothing sounds before «Start».
+- The app opens in the note view. Until a song has been opened there is a first screen where the sheet will be (where
+  to tap, a name under each button at the top, instrument, the newest setlist), with no button to get past it. Later
+  the song that was open last comes back (`noteapp-last`). «⋯» → «Slik bruker du appen» lays the first screen over
+  the song again. No sheet is ever needed to reach the buttons.
+- The headphones open the panel and close it (there is no ✕), and nothing sounds before «Start». It has two tabs,
+  «Avspilling» and «Metronom»; the last one used comes back. In «Avspilling»: Start (which says the bar it begins at),
+  tempo with 25–100 %, then the instruments as chips («Klikk» is one of them), then feel as one line that opens, then
+  count-in.
   A tap on a bar marks where it starts (and jumps there when it is playing). The chords give piano, bass and drums, the
   notes give the melody (text sheets are not played). It plays what the sheet says (repeats, endings, D.S., coda) in the
   sounding key shown. The logic is in `kilde/src/spill.js` (`node kilde/test/test_spill.js`); the sounds in `lyd/` are
@@ -71,12 +87,29 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Feel: «Straight», «Swing» (ride cymbal) or «Shuffle», in 8ths or 16ths. It is read from the words of the notes (or swing
   set in the file), can be changed, and is kept for each song on the device. The engine plays straight: the feel is made
   in `spill.js`, also for the melody and the MIDI file. 6/8 and the like has no choice.
+- A new feel or key while it plays comes in on the next beat (`swap` in `spill.js`): nothing starts over.
+- The engine must not stop its clock: breath marks, caesuras and the pause of a section break are taken out of the
+  copy it plays (`engineTune`), or the melody comes after the chords.
 - The melody of a PDF is read from the top staff (`sungIn` in `kilde/notepdf/chart.js`): the upper voice, with ties and
   «8» signs. Where the lengths of a bar do not add up, the app says the rhythm is unsure.
 - «Eksporter MIDI» (owner only, like the PDF) is `Spill.midiFile`: the song as played, in the sounding key and the chosen
   tempo. Markers are the section names, «Akkorder» is block chords with the bass lowest (Logic reads them into its
   chord track), «Melodi» the notes. Every bar starts on a bar line of the program.
-- In the lists a swipe to the left brings «Slett» (in a setlist «Ta ut») in over the right end of the row; the title
-  stays. It can always be undone. Readers cannot swipe. What moves in a list is seen to move (not with reduced
-  motion), and dragging in a setlist scrolls the page near the top and bottom of the screen.
+- In the lists a swipe to the left, holding a row or a right click brings «Slett» (in a setlist «Flytt øverst» and
+  «Ta ut») in over the right end of the row; the title stays. Whole setlists are removed the same way. It can always
+  be undone. Readers cannot do it. No other buttons stand in the rows but the handle and the key (★ in its list is
+  the song's own key). What moves in a list is seen to move (not with reduced motion), nothing is coloured
+  afterwards, and dragging in a setlist scrolls the list near its top and bottom.
+- The «Metronom» tab is the metronome by itself: it goes until it is stopped and counts the beats of the bar (1 2 3 4,
+  the first ringed, the one that sounds filled; 6/8 counts two). The time signature is the one of the bar you start at.
+  «Klikk» among the instruments is the click along with the playing (it swings with the feel). The subdivisions are
+  drawn as notes, never written as «8-deler», which is the word for the feel: the notes that fill one beat (1, 2 and 4;
+  in 6/8 a dotted quarter, 3 and 6). The click is made in `spill.js` and goes past the limiter, so that the first beat
+  is heard as the first. A sheet that cannot be played has the metronome alone, with its time signature chosen by hand
+  (kept for each sheet on the device). Tempo can be set as 25, 50, 75 or 100 % of the song's; 25 % gives a metronome on
+  quarters the eighths.
+- «Tilbakestill tonearter» (only when a key differs) puts a setlist back: for the owner the key of each song, for a
+  reader the keys of the setlist. It can be undone.
+- A finished file (PDF, MIDI, backup) gives «Del …» and «Last ned» beside the button that made it; a tap elsewhere
+  takes them away. There is no «Lukk».
 - Push only when the owner asks: a push changes the live site.

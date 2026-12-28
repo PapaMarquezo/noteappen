@@ -163,7 +163,7 @@ function*walk(bars,order){
 
 // bars[i] = {len, sig, chords: [{pos,r,n,b}], carry: {r,n,b} | null}; order: the bars as they are played;
 // melody: [{t,d,p,v}] with t counted in ticks from the start of the playing order
-function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},lead=false}){
+function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},lead=false,click=0}){
   const events=[],placed=[];
   let t=0,n=0;
   const root=c=>mod(pitchOf(c.r)+semis,12),low=c=>mod(pitchOf(c.b??c.r)+semis,12);
@@ -175,6 +175,15 @@ function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},le
     const sounding=x=>changes.findLast(c=>c.at<=x).c;
     const turns=changes.map(c=>c.at);
     const add=(part,x,d,more)=>events.push({t:t+x,d,part,...more});
+    // the metronome: the beats of the bar (click 4), and the eighths or sixteenths between them; an upbeat is the
+    // end of a full bar, so its beats are counted from the bar line that follows
+    if(click){
+      const{main}=meterOf(sig),step=click===16?120:click===8?240:main,up=pickup?fullOf(sig)-len:0;
+      for(let x=mod(-up,step);x<len;x+=step){
+        const drum=x+up===0?'klikk-1':(x+up)%main?'klikk-u':'klikk';
+        add('click',x,60,{drum,v:drum==='klikk-1'?.95:drum==='klikk'?.75:.5});
+      }
+    }
     // piano and bass strike on the strong beats, and again wherever the chord changes
     const strong=last?[0]:beats>=4?every(0,len,2*beat):beats===3?[0,beat,2*beat]:every(0,len,beat);
     const lows=last?[0]:beats===3?[0]:strong;
@@ -366,8 +375,20 @@ function midiOf(bytes){
 /* ---------- sound ---------- */
 const SETS={piano:['piano',36,84],bass:['bass',28,61],melody:['melodi',55,91]};
 const DRUMS=['bass','skarp','kant','hihat','fot','ride','crash'];
-const LEVEL={piano:1.5,bass:.95,drums:1.1,melody:1.1,count:1.2};
+const LEVEL={piano:1.5,bass:.95,drums:1.1,melody:1.1,count:1.2,click:1.2};
 const files=()=>[...Object.values(SETS).flatMap(([set,lo,hi])=>every(lo,hi+1,3).map(p=>set+'-'+p)),...DRUMS.map(d=>'tromme-'+d)];
+// The click of the metronome is made here, not fetched: a short tone that is heard through the small speakers of an
+// iPad, highest on the first beat of the bar.
+const CLICKS={'klikk-1':[2400,.75],'klikk':[1600,.6],'klikk-u':[1100,.45]};
+function clickSounds(ctx){
+  const out={},n=Math.round(ctx.sampleRate*.06);
+  for(const[name,[hz,level]]of Object.entries(CLICKS)){
+    const buffer=ctx.createBuffer(1,n,ctx.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<n;i++){const t=i/ctx.sampleRate;data[i]=Math.sin(2*Math.PI*hz*t)*Math.exp(-t/.012)*Math.min(1,i/24)*level;}
+    out['tromme-'+name]=buffer;
+  }
+  return out;
+}
 let loaded=null;
 const load=(ctx,base='lyd/')=>loaded??=(async()=>{
   const buffers={};
@@ -376,6 +397,7 @@ const load=(ctx,base='lyd/')=>loaded??=(async()=>{
     if(!r.ok)throw new Error('fant ikke lyden '+name);
     buffers[name]=await ctx.decodeAudioData(await r.arrayBuffer());
   }));
+  Object.assign(buffers,clickSounds(ctx));
   return buffers;
 })().catch(e=>{loaded=null;throw e;});
 
@@ -385,9 +407,12 @@ function mixer(ctx,mute){
   limit.threshold.value=-10;limit.ratio.value=8;limit.attack.value=.003;limit.release.value=.15;
   out.gain.value=1.25;out.connect(limit);limit.connect(ctx.destination);
   for(const part of Object.keys(LEVEL)){
-    parts[part]=ctx.createGain();parts[part].gain.value=mute[part]?0:LEVEL[part];parts[part].connect(out);
+    parts[part]=ctx.createGain();parts[part].gain.value=mute[part]?0:LEVEL[part];
+    // the click goes past the limiter, which would make the first beat of a bar as loud as the others
+    parts[part].connect(part==='click'?ctx.destination:out);
   }
-  return{out,parts,limit,set:(part,off)=>parts[part].gain.setTargetAtTime(off?0:LEVEL[part],ctx.currentTime,.02)};
+  return{out,parts,end:()=>{limit.disconnect();parts.click.disconnect();},
+    set:(part,off)=>parts[part].gain.setTargetAtTime(off?0:LEVEL[part],ctx.currentTime,.02)};
 }
 function voice(ctx,buffers,mix,e,when,until){
   const src=ctx.createBufferSource(),gain=ctx.createGain();
@@ -412,9 +437,27 @@ function timeline(arr,tempo,from,count){
   const list=[...lead,...arr.events.filter(e=>e.t>=bar.t).map(e=>({...e,s:time.sec(e.t),x:time.sec(e.t+e.d)}))].sort((a,b)=>a.s-b.s);
   return{time,list,start,end:time.sec(arr.end)};
 }
+// the time (seconds of the song) of the first beat at or after s, from bar nr. `from` on
+function beatAfter(arr,from,time,s){
+  for(let i=from;i<arr.bars.length;i++){
+    const bar=arr.bars[i];
+    for(let x=0;x<bar.len;x+=bar.beat){const at=time.sec(bar.t+x);if(at>=s-1e-6)return at;}
+  }
+  return Infinity;
+}
+// What is left of the old events up to the beat `cut`, and the new ones from there. The first `done` have been sent to
+// the sound already, and the count is not made anew. moved: the new ones are in another key, so what is held over
+// the beat is struck again.
+function spliced(list,done,other,cut,moved=false){
+  const before=e=>e.s<cut-1e-6;
+  const held=moved?other.filter(e=>!e.drum&&before(e)&&e.x>cut+.05).map(e=>({...e,s:cut})):[];
+  const rest=[...list.slice(done).filter(e=>e.part==='count'||before(e)),...held,...other.filter(e=>!before(e))];
+  return[...list.slice(0,done),...rest.sort((a,b)=>a.s-b.s)];
+}
 // plays from bar nr. `from`; `rate` 1 is the tempo of the song
 function start(ctx,buffers,arr,{tempo,from=0,rate=1,mute={},count=true,onPlace,onEnd}){
-  const mix=mixer(ctx,mute),{time,list,start:first,end}=timeline(arr,tempo,from,count),sources=new Set();
+  const mix=mixer(ctx,mute),line=timeline(arr,tempo,from,count),{time,start:first,end}=line,sources=new Map();
+  let list=line.list,sent=-Infinity; // sent: the sound has been given what comes before this
   const clicks=list.filter(e=>e.part==='count'&&e.s<first-1e-6).length; // a pickup takes the last of them
   let at=ctx.currentTime+.15,song=Math.min(first,list[0]?.s??first),next=0,done=false,shown='';
   const now=()=>song+(ctx.currentTime-at)*rate,when=s=>at+(s-song)/rate;
@@ -424,8 +467,9 @@ function start(ctx,buffers,arr,{tempo,from=0,rate=1,mute={},count=true,onPlace,o
       const e=list[next++],begin=when(e.s);
       if(begin<ctx.currentTime-.1)continue; // too late to be of use, as after the screen has slept
       const src=voice(ctx,buffers,mix,e,Math.max(begin,ctx.currentTime),when(e.x));
-      sources.add(src);src.onended=()=>sources.delete(src);
+      sources.set(src,e);src.onended=()=>sources.delete(src);
     }
+    sent=Math.max(sent,until);
     if(now()>end+.3*rate){stop();onEnd?.();}
   };
   const look=()=>{
@@ -447,11 +491,63 @@ function start(ctx,buffers,arr,{tempo,from=0,rate=1,mute={},count=true,onPlace,o
     if(done)return;
     done=true;clearInterval(timer);
     mix.out.gain.setTargetAtTime(0,ctx.currentTime,.02);
-    for(const src of sources)try{src.stop(ctx.currentTime+.1);}catch(e){}
-    setTimeout(()=>mix.limit.disconnect(),300);
+    for(const src of sources.keys())try{src.stop(ctx.currentTime+.1);}catch(e){}
+    setTimeout(mix.end,300);
+  }
+  // Another arrangement of the same bars, for a new feel or key: it comes in on the next beat that has not been
+  // sent to the sound yet, and nothing starts over.
+  function swap(other,moved=false){
+    if(done)return;
+    const cut=beatAfter(arr,from,time,Math.max(sent,now()));
+    list=spliced(list,next,timeline(other,tempo,from,false).list,cut,moved);
+    // in a new key, what was struck in the old one does not ring on past the beat
+    if(moved&&cut<Infinity)for(const[src,e]of sources)
+      if(!e.drum&&e.part!=='count'&&e.x>cut+.05)try{src.stop(Math.max(ctx.currentTime,when(cut))+.06);}catch(err){}
+    arr=other;
   }
   pump();
-  return{stop,mute:mix.set,rate:r=>{const s=now();at=ctx.currentTime;song=s;rate=r;}};
+  return{stop,swap,mute:mix.set,rate:r=>{const s=now();at=ctx.currentTime;song=s;rate=r;}};
+}
+// What a time signature is to the metronome: how many beats are counted, and how long each is (480: a quarter).
+function meterOf(sig){
+  const beat=beatOf(sig),compound=beat===720,main=compound?720:Math.min(480,beat);
+  return{compound,main,beats:Math.max(1,Math.round(fullOf(sig)/main))};
+}
+// The metronome by itself: it goes until it is stopped, and says which beat of the bar sounds. A new tempo,
+// division or time signature comes in on the next beat.
+function metronome(ctx,buffers,{bpm,rate=1,sub=4,sig={n:4,d:4},onBeat}){
+  const mix=mixer(ctx,{}),sources=new Set(),coming=[];
+  let at=ctx.currentTime+.15,now=bpm*rate,meter=meterOf(sig),beat=0,done=false;
+  const pump=()=>{
+    if(at<ctx.currentTime-.1)at=ctx.currentTime+.05; // after the screen has slept
+    while(at<ctx.currentTime+.35){
+      const length=meter.main/480*60/now,n=Math.max(1,Math.round(meter.main/(sub===16?120:sub===8?240:meter.main)));
+      beat%=meter.beats;
+      for(let k=0;k<n;k++){
+        const drum=k?'klikk-u':beat?'klikk':'klikk-1';
+        const src=voice(ctx,buffers,mix,{part:'click',drum,v:k?.5:beat?.75:.95},at+length*k/n,0);
+        sources.add(src);src.onended=()=>sources.delete(src);
+      }
+      coming.push({at,beat});
+      at+=length;beat++;
+    }
+  };
+  // the beat is shown when it is heard
+  const look=()=>{
+    const s=ctx.currentTime-(ctx.outputLatency||0);
+    while(coming.length&&coming[0].at<=s+.02)onBeat?.(coming.shift().beat);
+  };
+  const timer=setInterval(()=>{pump();look();},25);pump();
+  return{
+    stop(){
+      if(done)return;
+      done=true;clearInterval(timer);
+      mix.out.gain.setTargetAtTime(0,ctx.currentTime,.02);
+      for(const src of sources)try{src.stop(ctx.currentTime+.1);}catch(e){}
+      setTimeout(mix.end,300);
+    },
+    rate:r=>{now=bpm*r;},sub:s=>{sub=s;},meter:s=>{meter=meterOf(s);},mute(){},swap(){}
+  };
 }
 // the whole thing at once into an offline context, for tests and for listening to outside the app
 function render(ctx,buffers,arr,{tempo,from=0,mute={},count=true}){
@@ -460,6 +556,6 @@ function render(ctx,buffers,arr,{tempo,from=0,mute={},count=true}){
   return list.length;
 }
 
-const Spill={intervals,voicing,marksOf,playOrder,feelOf,arrange,countIn,clock,midiOf,midiFile,files,load,start,render};
+const Spill={intervals,voicing,marksOf,playOrder,feelOf,arrange,countIn,clock,midiOf,midiFile,beatAfter,spliced,files,load,start,render,clickSounds,meterOf,metronome};
 if(typeof module!=='undefined')module.exports=Spill;else window.Spill=Spill;
 })();

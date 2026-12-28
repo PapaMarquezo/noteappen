@@ -46,12 +46,26 @@
   /* ---------- a finished file: share it or save it ---------- */
   const TYPES={pdf:'application/pdf',json:'application/json',mid:'audio/midi'};
   const button=(text,act,main)=>{const b=document.createElement('button');b.textContent=text;if(main)b.className='main';b.onclick=act;return b;};
-  const downloads={save:({filename,data})=>new Promise((done,no)=>{
+  // left of the menu the button stands in, level with it; where there is no room there, under the button
+  function place(card,anchor){
+    const w=card.offsetWidth,h=card.offsetHeight,within=(x,most)=>Math.max(8,Math.min(most,x));
+    const at=anchor?.offsetParent&&anchor.getBoundingClientRect();
+    let x=(innerWidth-w)/2,y=(innerHeight-h)/2;
+    if(at){
+      const menu=(anchor.closest('.pop')??anchor).getBoundingClientRect();
+      if(menu.left-w-8>=8){x=menu.left-w-8;y=at.top+at.height/2-h/2;}
+      else{x=at.left+at.width/2-w/2;y=at.bottom+6+h>innerHeight-8?at.top-h-6:at.bottom+6;}
+    }
+    card.style.left=within(x,innerWidth-w-8)+'px';card.style.top=within(y,innerHeight-h-8)+'px';
+  }
+  const downloads={save:({filename,data,anchor})=>new Promise((done,no)=>{
     const file=new File([data],filename,{type:TYPES[filename.split('.').pop()]??'application/octet-stream'});
-    const sheet=document.createElement('div'),name=document.createElement('b'),row=document.createElement('div');
-    sheet.className='filesheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Fila er klar');
-    name.textContent=filename;
-    const close=()=>{sheet.remove();};
+    // two choices beside the button that made the file; a tap anywhere else takes them away
+    const sheet=document.createElement('div'),card=document.createElement('div');
+    sheet.className='filesheet';sheet.setAttribute('role','dialog');sheet.setAttribute('aria-label','Fila er klar: '+filename);
+    const away=()=>{close();no(Object.assign(new Error('avbrutt'),{code:'declined'}));};
+    const key=e=>{if(e.key==='Escape'){e.stopPropagation();away();}};
+    const close=()=>{sheet.remove();removeEventListener('keydown',key,true);removeEventListener('resize',away);};
     const save=()=>{
       const url=URL.createObjectURL(file),link=document.createElement('a');
       link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();
@@ -60,13 +74,15 @@
     };
     // the share sheet opens only straight from a touch, so the finished file gets its own button
     if(navigator.canShare?.({files:[file]})){
-      row.append(button('Del …',async()=>{
+      card.append(button('Del …',async()=>{
         try{await navigator.share({files:[file]});close();done({status:'saved'});}
         catch(e){if(e.name!=='AbortError'){console.error(e);save();}}
       },true),button('Last ned',save));
-    }else row.append(button('Last ned',save,true));
-    row.append(button('Lukk',()=>{close();no(Object.assign(new Error('avbrutt'),{code:'declined'}));}));
-    const card=document.createElement('div');card.append(name,row);sheet.append(card);document.body.append(sheet);
+    }else card.append(button('Last ned',save,true));
+    sheet.onclick=e=>{e.stopPropagation();if(e.target===sheet)away();};
+    sheet.append(card);document.body.append(sheet);
+    addEventListener('keydown',key,true);addEventListener('resize',away);
+    place(card,anchor);
   })};
 
   window.claude={use:async name=>{
@@ -124,7 +140,7 @@
       take(true,()=>{go.disabled=false;go.textContent='Oppdater';text.textContent='Får ikke oppdatert uten nett. Prøv igjen senere.';});
     },true);
     bar.append(text,go);
-    document.getElementById('lib').prepend(bar);
+    document.body.append(bar);
   };
   const watch=registration=>{
     if(!registration)return; // some browsers give nothing back when the app may not be stored

@@ -1,6 +1,32 @@
 # Versjonslogg for Noteappen
 
-Nyeste øverst. Nummeret står også nederst på hovedsiden i appen.
+Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
+
+## v.9 – 28.12.2026
+Appen åpner rett i notevisningen, listene og menyene er ryddet, og du har fått en metronom.
+- Første gang ser du hvor du kan trykke, og hva knappene øverst er til. Du trenger ikke trykke deg forbi noe. Det finnes igjen under «⋯» → «Slik bruker du appen».
+- Senere åpner appen låta du hadde sist, i samme toneart og setliste.
+- Noteikonet øverst viser låtene og listeikonet setlistene. Trykk på det samme ikonet for å lukke.
+- Ny, rund «+» nederst i lista legger til låt, ny setliste eller låter i en setliste.
+- Sveip mot venstre, hold inne eller høyreklikk på en rad for å slette. I en setliste får du «Flytt øverst» og «Ta ut». Hele setlister slettes på samme måte.
+- Radene i en setliste viser bare tonearten. ★ i nedtrekkslista er låtas egen toneart.
+- Alle innstillinger ligger nå nederst under «⋯».
+- «Klar uten nett» vises bare et øyeblikk når appen åpnes.
+- Den gule markeringen når du flytter en låt, er borte.
+- Rettet: avspillingen kom i utakt i låter med pustetegn eller pauser mellom delene.
+- Nytt feel eller ny toneart kommer nå på neste slag, uten at takta starter på nytt.
+- Ny rute under hodetelefonene, med to faner: «Avspilling» og «Metronom». Appen husker hvilken du brukte sist.
+- Instrumentene står rett under tempoet. «Klikk» er ett av dem, så klikket kan gå sammen med resten.
+- «▶ Start» sier hvilken takt du begynner fra. Feel står på én linje, og åpnes med et trykk. ✕ er borte: hodetelefonene lukker.
+- Metronomen går til du trykker «Stopp», og teller 1, 2, 3, 4 mens den går. Velg med notetegnene om den klikker på fjerdedeler, åttedeler eller sekstendeler.
+- Øv saktere med 25, 50, 75 eller 100 % av tempoet i låta.
+- Tekstark har også metronom. Der velger du tempo og taktart selv.
+- Nye farger på valgene: lyseblått er på, og en hvit brikke viser hvilket av flere du har valgt.
+- «Tilbakestill tonearter» nederst i en setliste setter alle låtene tilbake, og kan angres.
+- Nederst til høyre står bare piler. En blå pil går til en annen låt i setlisten.
+- Midtfeltet som skjuler og viser knappene, er litt større.
+- Etter «Eksporter PDF» eller «Eksporter MIDI» kommer «Del» og «Last ned» rett ved siden av knappen. Trykk et annet sted for å lukke.
+- «▶ Start» i setlisten er borte: trykk på den første låta. På førsteskjermen heter snarveien nå «Åpne».
 
 ## v.8 – 28.12.2026
 Ny layout, avspilling med feel, melodi i PDF-låter, MIDI til Logic, og lettere å rydde i listene.

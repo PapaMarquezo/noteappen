@@ -171,6 +171,35 @@ const halves = read(S.midiFile({ bars: [full(), full({ len: 1440 }), full({ len:
 same('to halve som blir en hel takt teller som en', only(halves[0], 'takt'), [[0, '4/4']]);
 same('notene leses også av appen selv', S.midiOf(file).notes.length, 2 + 4 + 5 + 5 + 5 + 4 + 4 + 5);
 
+// a new feel or key while it plays comes in on the next beat
+const clocked = S.clock([{ t: 0, bpm: 120 }]), twice = { bars: [{ t: 0, len: 1920, beat: 480 }, { t: 1920, len: 1920, beat: 480 }] };
+same('neste slag fra der lyden er sendt', [S.beatAfter(twice, 0, clocked, 0), S.beatAfter(twice, 0, clocked, .6), S.beatAfter(twice, 0, clocked, 2.1),
+  S.beatAfter(twice, 1, clocked, 0), S.beatAfter(twice, 0, clocked, 9)], [0, 1, 2.5, 2, Infinity]);
+const ev = (s, x, name, more) => ({ s, x, name, ...more }), names = l => l.map(e => e.name + '@' + e.s);
+const old = [ev(0, 2, 'a'), ev(.5, .7, 'b'), ev(.75, .9, 'c'), ev(1, 1.2, 'd'), ev(1.5, 1.7, 'e'), ev(1.5, 1.6, 'klikk', { part: 'count' })];
+const fresh = [ev(0, 2, 'A'), ev(.5, .7, 'B'), ev(1, 1.2, 'D'), ev(1.5, 1.7, 'E')];
+same('det gamle fram til slaget, det nye derfra, og tellingen blir', names(S.spliced(old, 2, fresh, 1)),
+  ['a@0', 'b@0.5', 'c@0.75', 'D@1', 'klikk@1.5', 'E@1.5']);
+same('i en ny toneart slås det som holdes over slaget an på nytt', names(S.spliced(old, 2, fresh, 1, true)),
+  ['a@0', 'b@0.5', 'c@0.75', 'A@1', 'D@1', 'klikk@1.5', 'E@1.5']);
+
+// the metronome: on the beats, or with the eighths or sixteenths between them; highest on the first beat of a bar
+const clicks = (bars, click, more) => S.arrange({ bars, order: bars.map((b, i) => i), click, ...more }).events
+  .filter(e => e.part === 'click').map(e => [e.t, { 'klikk-1': '1', klikk: 'slag', 'klikk-u': 'u' }[e.drum]]);
+const bar = (len, n, d) => ({ len, sig: { n, d }, carry: null, chords: [] });
+same('uten metronom er det ingen klikk', clicks([bar(1920, 4, 4)], 0), []);
+same('klikk på firedelene', clicks([bar(1920, 4, 4)], 4), [[0, '1'], [480, 'slag'], [960, 'slag'], [1440, 'slag']]);
+same('klikk på åttendelene', clicks([bar(960, 2, 4)], 8), [[0, '1'], [240, 'u'], [480, 'slag'], [720, 'u']]);
+same('klikk på sekstendelene', clicks([bar(480, 1, 4)], 16), [[0, '1'], [120, 'u'], [240, 'u'], [360, 'u']]);
+same('6/8 telles i punkterte firedeler, og deles i åttendeler', [clicks([bar(1440, 6, 8)], 4), clicks([bar(1440, 6, 8)], 8).length],
+  [[[0, '1'], [720, 'slag']], 6]);
+same('en opptakt er slutten av en takt', clicks([bar(720, 4, 4), bar(1920, 4, 4)], 4).slice(0, 3), [[240, 'slag'], [720, '1'], [1200, 'slag']]);
+same('klikket svinger med', clicks([bar(960, 2, 4)], 8, { feel: { style: 'swing', unit: 8 } }).map(e => e[0]), [0, 312, 480, 792]);
+
+same('metronomen teller slagene i takta', [[4, 4], [3, 4], [2, 4], [6, 8], [12, 8], [2, 2], [3, 8]]
+  .map(([n, d]) => S.meterOf({ n, d }).beats), [4, 3, 2, 2, 4, 4, 3]);
+same('og i 6/8 er slaget en punktert firedel', [S.meterOf({ n: 6, d: 8 }).main, S.meterOf({ n: 4, d: 4 }).main], [720, 480]);
+
 // every sound the player asks for is in lyd/
 const fs = require('fs'), path = require('path');
 same('alle lydfilene finnes', S.files().filter(f => !fs.existsSync(path.join(__dirname, '../../lyd', f + '.mp3'))), []);
