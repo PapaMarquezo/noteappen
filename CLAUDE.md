@@ -112,4 +112,21 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   reader the keys of the setlist. It can be undone.
 - A finished file (PDF, MIDI, backup) gives «Del …» and «Last ned» beside the button that made it; a tap elsewhere
   takes them away. There is no «Lukk».
+- All text in the app is short and precise: say what a thing is or does. No explanatory sentences, and no bar numbers
+  in menus or messages (the sheet has none).
+- A chart written in the app («Nytt akkordskjema») is kept as `chart` on the song, with a MuseScore file and MusicXML
+  made from it. The editor and the model are in `kilde/src/skjema.js` (`node kilde/test/test_skjema.js`, and `charts`
+  in `test_app.py`).
+  - Chords are counted from the key in force: a new key in the form moves them. «Moduler …» never moves what is written,
+    except in a repeat («Gjenta: Vers»), which is then written out in the new key.
+  - Never double sharps or flats; E♯, H♯, C♭ and F♭ only where the key has them. The list of keys is the same in major
+    and minor (C/Am).
+  - A tie never goes into another chord.
+  - A bar is as wide as its chords need: rather two bars on a line than smaller text (hm7♭5, a7♭9, g7sus4 and
+    gadd9/H may share a bar).
+  - A draft is saved after every tap; «Ferdig» saves the song. A new chart goes into the open setlist after the song
+    on the screen, and never takes the id of a song that «Angre» may still bring back.
+- Ordinary chord sheets look like the charts: four bars a line and large chords when there is room. «Stil»
+  (Standard|Jazz) under «⋯» follows the file until it is switched, and is kept for each song on the device.
+- The feel is written «Swing 8ths», «Shuffle 16ths»; «Straight» is not written on the sheet.
 - Push only when the owner asks: a push changes the live site.

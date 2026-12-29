@@ -39,13 +39,13 @@ page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;z-index:100
 </style>''', 1)
 page = rep(page, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>',
            '<script src="config.js"></script>\n<script src="local.js"></script>\n<script src="vendor/firebase.js"></script>\n'
-           '<script src="cloud.js"></script>\n<script src="spill.js"></script>\n<script src="vendor/jszip/3.10.1/jszip.min.js"></script>')
+           '<script src="cloud.js"></script>\n<script src="spill.js"></script>\n<script src="skjema.js"></script>\n<script src="vendor/jszip/3.10.1/jszip.min.js"></script>')
 page = rep(page, "const CDN='https://cdnjs.cloudflare.com/ajax/libs/'", "const CDN='./vendor/'")
 assert not re.search(r'(src|href)="https://(cdnjs|fonts)', page)
 (OUT / 'index.html').write_text(page)
 
 shutil.copyfile(APP / 'styles.js', OUT / 'styles.js')
-for name in ['local.js', 'cloud.js', 'config.js', 'spill.js']:
+for name in ['local.js', 'cloud.js', 'config.js', 'spill.js', 'skjema.js']:
     shutil.copyfile(SRC / name, OUT / name)
 
 # the reader of note PDFs is one file made of several

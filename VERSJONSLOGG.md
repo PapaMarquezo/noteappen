@@ -2,6 +2,20 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.10 – 29.12.2026
+Nå kan du lage akkordskjema rett i appen, og akkordarkene har fått nytt utseende.
+- «+» i låtlista → «Nytt akkordskjema». Velg tittel, toneart, taktart og Standard eller Jazz.
+- Skriv takt for takt: delnavn, repetisjoner, 1. og 2. hus, N.C., pause, bindebue og modulasjon.
+- «Gjenta del …» setter inn en del du har skrevet før.
+- Tempo og feel skrives øverst på arket.
+- Skjemaet kan rettes, transponeres, spilles av og eksporteres (PDF, MuseScore og MIDI).
+- Akkordarkene har fire takter i linja og større akkorder når det er plass.
+- «Stil: Standard/Jazz» under «⋯».
+- Feel heter «8ths» og «16ths».
+- Kortere tekster i hele appen.
+- Mer luft mellom tempoet og delnavnet under.
+- Rettet: rytmer i 6/8 kunne bli skrevet feil på akkordarket.
+
 ## v.9 – 28.12.2026
 Appen åpner rett i notevisningen, listene og menyene er ryddet, og du har fått en metronom.
 - Første gang ser du hvor du kan trykke, og hva knappene øverst er til. Du trenger ikke trykke deg forbi noe. Det finnes igjen under «⋯» → «Slik bruker du appen».

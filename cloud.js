@@ -31,8 +31,8 @@
     if(where)where.textContent=text;
   };
   const about=()=>tell(window.NOTEAPP_VIEWER
-    ?'Låtene hentes fra det felles biblioteket. Ser du ingen låter, er lenken stengt eller koden feil (se Innstillinger under ⋯).'
-    :'Du er logget inn. Det du legger inn her, ser alle som har lenken.');
+    ?'Felles bibliotek. Ingen låter? Sjekk koden under ⋯ → Innstillinger.'
+    :'Alle med lenken ser det du legger inn.');
   window.LOCAL='Henter låtene …';
 
   /* ---------- the database, as the page knows it ---------- */
@@ -208,7 +208,7 @@
       if(moved)return{closed:false};
       moving=false;
       // (an error with a code is the database saying no; without one there was no answer at all)
-      if(asked&&!e.code)throw Object.assign(new Error('Byttet ble ikke bekreftet. Åpne siden på nytt når du har nett, så ser du hvilken lenke som gjelder.'),{unsure:true});
+      if(asked&&!e.code)throw Object.assign(new Error('Byttet er ikke bekreftet. Åpne siden på nytt med nett.'),{unsure:true});
       // nothing has changed for anyone; the half-made copy is taken away if it can be
       empty(to).catch(()=>{});
       throw new Error('Fikk ikke laget ny lenke, så den gamle virker som før ('+(inNorwegian(e).message||e.code)+').');
@@ -217,7 +217,7 @@
   function newLink(user){
     const msg=say(),go=make('button',{className:'main',textContent:'Lag ny lenke'}),stop=make('button',{textContent:'Avbryt',onclick:close});
     open('Ny lenke',
-      make('p',{textContent:'Den gamle lenken slutter å virke, for alle. Låtene og setlistene dine følger med til den nye, som du må sende til dem som fortsatt skal ha tilgang. En fast lenke virker videre.'}),
+      make('p',{textContent:'Den gamle lenken stenges for alle. Send den nye til dem som skal ha tilgang. Fast lenke virker videre.'}),
       msg,make('div',{},go,stop));
     go.onclick=async()=>{
       if(navigator.onLine===false){msg.textContent='Dette krever nett.';return;}
@@ -250,8 +250,8 @@
   // it opens the library and goes straight to the setlist
   window.NOTEAPP_SHARE_SET=(id,name)=>{
     if(!code)return;
-    const address=link()+'&liste='+id,[box,input]=field('Lenken gir også tilgang til resten av biblioteket.',{type:'text',value:address,readOnly:true,id:'set-link'}),msg=say();
-    if(navigator.onLine===false)msg.textContent='Du er uten nett nå. Lenken virker når setlisten er sendt.';
+    const address=link()+'&liste='+id,[box,input]=field('Gir tilgang til hele biblioteket.',{type:'text',value:address,readOnly:true,id:'set-link'}),msg=say();
+    if(navigator.onLine===false)msg.textContent='Uten nett. Virker når setlisten er sendt.';
     const copy=async()=>{try{await navigator.clipboard.writeText(address);msg.textContent='Kopiert.';}catch(e){input.select();msg.textContent='Merk lenken og kopier den.';}};
     open(`Lenke til «${name}»`,box,msg,make('div',{},
       make('button',{className:'main',textContent:'Kopier lenken',onclick:copy}),
@@ -262,7 +262,7 @@
   /* ---------- the choices under «Innstillinger» ---------- */
   const link=()=>location.origin+location.pathname+'#k='+code;
   function share(first){
-    const address=link(),[box,input]=field('Alle som har denne lenken, kan se låtene. Del den bare med dem du spiller med.',{type:'text',value:address,readOnly:true,id:'cloud-link'}),msg=say();
+    const address=link(),[box,input]=field('Alle med lenken ser låtene.',{type:'text',value:address,readOnly:true,id:'cloud-link'}),msg=say();
     msg.textContent=typeof first==='string'?first:'';
     const copy=async()=>{try{await navigator.clipboard.writeText(address);msg.textContent='Kopiert.';}catch(e){input.select();msg.textContent='Merk lenken og kopier den.';}};
     open('Lenke til biblioteket',box,msg,make('div',{},
@@ -285,12 +285,12 @@
           await done(fb.setDoc(fixedPlace(),{kode:made}));
           show(made);
         });
-        open('Fast lenke',make('p',{textContent:'En fast lenke virker også etter «Ny lenke», helt til du stenger den. Gi den bare til noen som alltid skal ha tilgang. Med den kan man se låtene, ikke endre dem.'}),
+        open('Fast lenke',make('p',{textContent:'Virker også etter «Ny lenke», til du stenger den. Bare lesing.'}),
           msg,make('div',{},make('button',{type:'button',className:'main',textContent:'Lag fast lenke',onclick:make_it}),shut()));
         return;
       }
       const address=location.origin+location.pathname+'#f='+f;
-      const[box,input]=field('Virker også etter «Ny lenke», helt til du stenger den.',{type:'text',value:address,readOnly:true,id:'fixed-link'});
+      const[box,input]=field('Virker til du stenger den.',{type:'text',value:address,readOnly:true,id:'fixed-link'});
       const copy=async()=>{try{await navigator.clipboard.writeText(address);msg.textContent='Kopiert.';}catch(e){input.select();msg.textContent='Merk lenken og kopier den.';}};
       const stop=()=>act(async()=>{
         await done(fb.deleteDoc(pointer(f)));
@@ -389,10 +389,10 @@
       if(owner){
         follow(user);
         let made=null;try{made=sessionStorage.getItem('noteapp-ny-lenke');sessionStorage.removeItem('noteapp-ny-lenke');}catch(e){}
-        if(made)share(made==='ja'?'Den gamle lenken er stengt. Send denne til dem du spiller med.'
-          :'Ny lenke er laget. Den gamle stenges ferdig neste gang appen har nett. Send denne til dem du spiller med.');
+        if(made)share(made==='ja'?'Gammel lenke stengt. Send den nye.'
+          :'Ny lenke laget. Den gamle stenges når appen har nett.');
       }
     }
-    else{window.NOTEAPP_LOADING=false;tell(byFixed?'Den faste lenken er stengt.':'Skriv inn koden du har fått, så kommer låtene.');dispatchEvent(new Event('noteapp-role'));if(!user)askCode();}
+    else{window.NOTEAPP_LOADING=false;tell(byFixed?'Den faste lenken er stengt.':'Skriv inn koden.');dispatchEvent(new Event('noteapp-role'));if(!user)askCode();}
   });
 })();

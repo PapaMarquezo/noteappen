@@ -44,7 +44,7 @@
   };
 
   /* ---------- a finished file: share it or save it ---------- */
-  const TYPES={pdf:'application/pdf',json:'application/json',mid:'audio/midi'};
+  const TYPES={pdf:'application/pdf',json:'application/json',mid:'audio/midi',mscz:'application/vnd.musescore.mscz'};
   const button=(text,act,main)=>{const b=document.createElement('button');b.textContent=text;if(main)b.className='main';b.onclick=act;return b;};
   // left of the menu the button stands in, level with it; where there is no room there, under the button
   function place(card,anchor){
@@ -93,7 +93,7 @@
 
   /* ---------- kept when the browser clears up, and ready without a network ---------- */
   navigator.storage?.persist?.().catch(()=>{});
-  window.LOCAL='Låtene lagres på denne enheten. Ta en sikkerhetskopi av og til.';
+  window.LOCAL='Lagres på denne enheten. Ta sikkerhetskopi.';
   // The worker puts every file in its store at once, or none: with the page there, the whole app is there.
   const kept=async()=>{
     for(const key of await caches.keys())if(key.startsWith('noteappen-')&&await (await caches.open(key)).match('./index.html'))return true;
@@ -137,7 +137,7 @@
     text.textContent='Ny versjon av appen er klar.';
     const go=button('Oppdater',()=>{
       go.disabled=true;go.textContent='Oppdaterer …';
-      take(true,()=>{go.disabled=false;go.textContent='Oppdater';text.textContent='Får ikke oppdatert uten nett. Prøv igjen senere.';});
+      take(true,()=>{go.disabled=false;go.textContent='Oppdater';text.textContent='Oppdatering krever nett.';});
     },true);
     bar.append(text,go);
     document.body.append(bar);

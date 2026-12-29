@@ -158,7 +158,7 @@ async def playing(browser, url, songs, shots):
     check('«Avspilling» åpner avspilleren uten å starte', await page.get_attribute('#play-open', 'aria-label') == 'Avspilling'
           and await page.locator('#player').is_visible() and await page.inner_text('#pl-go') == '▶ Start' and await page.evaluate('!play.run'))
     pressed = "()=>[...document.querySelectorAll('#pl-feel [aria-pressed=true]')].map(b=>b.textContent)"
-    check('feel står som i notene: straight, 8-deler', await page.evaluate(pressed) == ['Straight', '8-deler'], await page.evaluate(pressed))
+    check('feel står som i notene: straight, 8ths', await page.evaluate(pressed) == ['Straight', '8ths'], await page.evaluate(pressed))
     sheet = await page.locator('#stage').bounding_box()
     await page.mouse.click(sheet['x'] + sheet['width'] * .5, sheet['y'] + sheet['height'] * .85)
     check('et trykk på arket legger boksen sammen til en linje, så alle takter kan nås',
@@ -209,11 +209,11 @@ async def playing(browser, url, songs, shots):
     hats = "play.arr.events.filter(e=>e.drum==='hihat'&&e.t<960).map(e=>e.t)"
     await page.evaluate('window.going=play.run')
     check('feel står på én linje til man åpner den', await page.locator('[data-feel="shuffle"]').is_hidden()
-          and await page.inner_text('#pl-feel-now') == 'Straight, 8-deler', await page.inner_text('#pl-feel-now'))
+          and await page.inner_text('#pl-feel-now') == 'Straight 8ths', await page.inner_text('#pl-feel-now'))
     await page.click('#pl-feel-open')
     await page.click('[data-feel="shuffle"]')
     await page.wait_for_function(f"play.run&&JSON.stringify({hats})==='[0,320,480,800]'", timeout=30000)
-    check('shuffle høres med en gang', await page.evaluate(pressed) == ['Shuffle', '8-deler'])
+    check('shuffle høres med en gang', await page.evaluate(pressed) == ['Shuffle', '8ths'])
     check('og uten å starte på nytt', await page.evaluate('play.run===going'))
     await page.click('[data-unit="16"]')
     await page.wait_for_function(f"play.run&&{hats}.length===8", timeout=30000)
@@ -505,6 +505,217 @@ async def lists(browser, url, songs, shots):
           and await page.locator('.swipe').count() == 0)
     check('og ser ingen pluss', await page.locator('.fab:visible').count() == 0 and await page.locator('#add-file').is_hidden())
     check('ingen feil i konsollen i listene', not errors, errors[:5])
+    await context.close()
+
+
+async def chart_press(page, text):
+    """en knapp i akkordskjemaet med akkurat denne teksten (ikke taktene på arket)"""
+    at = await page.evaluate("""t=>{const b=[...document.querySelectorAll('#chart-editor button')].find(b=>!b.closest('[data-sheet]')&&b.offsetParent!==null
+        &&((b.getAttribute('aria-label')||'')===t||b.textContent.replace(/\\s+/g,' ').trim()===t));
+        if(!b)return null;const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}""", text)
+    assert at, f'ingen knapp {text!r}'
+    await page.mouse.click(*at)
+    await page.wait_for_timeout(100)
+
+
+async def charts(browser, url, songs, shots):
+    """akkordskjemaet: lages, lagres, rettes, slettes og angres, også i en setliste"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block',
+                                        accept_downloads=True)
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(800)
+    for i, name in enumerate(['dur', 'moll']):
+        await page.set_input_files('#file', str(songs / f'{name}.mscz'))
+        await page.wait_for_function(f'songs.length=={i + 1}', timeout=120000)
+    editor = page.locator('#chart-editor')
+
+    async def new(title):
+        await to_list(page)
+        await page.click('#add-file')
+        await page.click('#new-chart')
+        await page.wait_for_timeout(300)
+        if title:
+            await editor.locator('input').first.fill(title)
+
+    async def write(*chords):
+        for chord in chords:
+            await chart_press(page, chord)
+
+    async def done():
+        await chart_press(page, 'Ferdig')
+        await page.wait_for_function("!Skjema.isOpen()", timeout=60000)
+        await page.wait_for_timeout(300)
+
+    async def shown():
+        await settled(page)
+
+    # the charts as they are kept: title, id and the roots written in the first part
+    kept = """async()=>{const db=await claude.use('db');return new Promise(ok=>{const stop=db.collection('songs').onSnapshot(found=>{
+        setTimeout(()=>stop&&stop(),0);ok(found.docs.map(d=>({id:d.id,...d.data()})).filter(r=>r.chart)
+        .map(r=>[r.title,r.id,r.chart.parts.flatMap(p=>p.bars).flatMap(b=>b.c).filter(Boolean).length]));});});}"""
+    charts_now = lambda: page.evaluate("songs.filter(s=>s.chart).map(s=>[s.title,s.id,s.chart.parts.flatMap(p=>p.bars).flatMap(b=>b.c).filter(Boolean).length])")
+
+    await to_list(page)
+    await page.click('#add-file')
+    check('«+» byr på akkordskjema og fil', await page.locator('#new-chart').is_visible()
+          and await page.locator('#add-menu input#file').count() == 1)
+    await page.screenshot(path=str(shots / '80-pluss.png'))
+    await page.click('#new-chart')
+    await page.wait_for_timeout(300)
+    await chart_press(page, 'Avbryt')
+    check('«Avbryt» lagrer ingenting', not await page.evaluate("Skjema.isOpen()") and await page.evaluate('songs.length') == 2)
+
+    # a setlist with a song open: the new chart goes in after it
+    await page.evaluate("""saveSet({id:'proveliste',kind:'setlist',name:'Prøveliste',items:songs.map(s=>({song:s.id,key:null,easy:false,mode:'chords',octave:0,orig:s.orig}))})""")
+    await page.wait_for_timeout(300)
+    await page.evaluate("openItem('proveliste',0)")
+    await shown()
+    before = await page.evaluate("setById('proveliste').items.map(x=>x.song)")
+
+    await new('Skjema en')
+    await page.screenshot(path=str(shots / '81-skjema.png'))
+    await chart_press(page, 'Opprett')
+    await write('C', 'F')
+    await page.screenshot(path=str(shots / '82-skriver.png'))
+    await done()
+    await shown()
+    made = await charts_now()
+    check('skjemaet er lagret', [c[::2] for c in made] == [['Skjema en', 2]] and await page.evaluate(kept) == made,
+          (made, await page.evaluate(kept)))
+    first = made[0][1]
+    items = await page.evaluate("setById('proveliste').items.map(x=>x.song)")
+    check('og lagt i setlisten etter den som var framme', items == [before[0], first, before[1]], (before, items))
+    check('det åpnes som akkordark', await page.evaluate("view.mode==='chords'&&view.song.rec.id") == first)
+    await page.screenshot(path=str(shots / '83-ferdig.png'))
+
+    async def edit():
+        await page.click('#more-open')
+        await page.click('#edit')
+        await page.wait_for_function("Skjema.isOpen()")
+        await page.wait_for_timeout(300)
+
+    await edit()
+    await write('G')
+    await done()
+    await shown()
+    made = await charts_now()
+    check('retting gir ingen ny låt', made == [['Skjema en', first, 3]] and await page.evaluate(kept) == made, made)
+    check('og setlisten er som før', await page.evaluate("setById('proveliste').items.map(x=>x.song)") == items)
+
+    await edit()
+    await chart_press(page, '✎ Endre')
+    await editor.locator('input').first.fill('Nytt navn')
+    await chart_press(page, 'Lagre')
+    await done()
+    await shown()
+    made = await charts_now()
+    check('nytt navn, samme låt', made == [['Nytt navn', first, 3]] and await page.evaluate(kept) == made, made)
+
+    await edit()
+    await done()
+    await shown()
+    check('«Ferdig» uten å rette endrer ingenting', await charts_now() == made)
+
+    # it is there again after the page is loaded anew
+    await page.reload()
+    await page.wait_for_function('songs.length==3', timeout=60000)
+    check('skjemaet er der etter omlasting', await charts_now() == made and await page.evaluate(kept) == made)
+    await to_list(page)
+    row = page.locator('#list li', has_text='Nytt navn')
+    check('lista sier at det er et akkordskjema', 'akkordskjema' in await row.inner_text(), await row.inner_text())
+
+    # a draft that was not finished comes up again, and goes into the same song
+    await open_song(page, 'Nytt navn')
+    await edit()
+    await write('Am')
+    await page.reload()
+    await page.wait_for_function("window.Skjema&&Skjema.isOpen()", timeout=60000)
+    await page.wait_for_timeout(500)
+    check('utkastet kommer opp igjen', await editor.is_visible())
+    check('og lageret er ikke rørt ennå', await page.evaluate(kept) == made)
+    await done()
+    await shown()
+    made = await charts_now()
+    check('utkastet går inn i samme låt', made == [['Nytt navn', first, 4]] and await page.evaluate(kept) == made, made)
+    await page.reload()
+    await page.wait_for_function('songs.length==3', timeout=60000)
+    await page.wait_for_timeout(1500)
+    check('etter «Ferdig» er det ikke noe utkast', not await page.evaluate("Skjema.isOpen()")
+          and await page.evaluate("localStorage.getItem('noteapp-skjema')") is None)
+
+    # an empty new chart is not kept
+    await new('')
+    await chart_press(page, 'Opprett')
+    await done()
+    check('et tomt skjema blir ikke lagret', await page.evaluate('songs.length') == 3)
+
+    # taken away and brought back, while it is the one on the screen
+    await open_song(page, 'Nytt navn')
+    await to_list(page)
+    await act(page, page.locator('#list li', has_text='Nytt navn'), 'Slett')
+    await page.wait_for_timeout(900)
+    check('slettet skjema er borte', await charts_now() == [] and await page.evaluate(kept) == [])
+    await page.locator('#undo button').click()
+    await page.wait_for_timeout(900)
+    check('«Angre» henter det tilbake', await charts_now() == made and await page.evaluate(kept) == made,
+          (made, await charts_now()))
+    check('og det står på skjermen igjen', await page.evaluate("view.song?.rec.id") == first)
+
+    # a new chart with the name of a deleted one does not take its place when that is brought back
+    await to_list(page)
+    await act(page, page.locator('#list li', has_text='Nytt navn'), 'Slett')
+    await page.wait_for_timeout(900)
+    await new('Skjema en')
+    await chart_press(page, 'Opprett')
+    await write('Dm')
+    await done()
+    await shown()
+    check('nytt skjema får sin egen plass', [c[1] for c in await charts_now()] != [first], await charts_now())
+    await page.locator('#undo button').click()
+    await page.wait_for_timeout(900)
+    both = sorted(c[::2] for c in await page.evaluate(kept))
+    check('«Angre» gir begge', both == [['Nytt navn', 4], ['Skjema en', 1]], both)
+
+    # out of the setlist and back; the song itself stays
+    await page.evaluate("closeLib()")
+    items = await page.evaluate("setById('proveliste').items.map(x=>x.song)")
+    await to_list(page, 'sets')
+    await page.locator('#sets .open', has_text='Prøveliste').click()
+    await page.wait_for_timeout(300)
+    await act(page, page.locator('#set-items li', has_text='Nytt navn'), 'Ta ut')
+    await page.wait_for_timeout(900)
+    check('tatt ut av setlisten, ikke av biblioteket', first not in await page.evaluate("setById('proveliste').items.map(x=>x.song)")
+          and len(await charts_now()) == 2)
+    await page.locator('#undo button').click()
+    await page.wait_for_timeout(900)
+    check('og tilbake på samme plass', await page.evaluate("setById('proveliste').items.map(x=>x.song)") == items)
+
+    # the backup has the chart, and gives it back on another device
+    text = await page.evaluate('bundle(songs,setlists)')
+    with tempfile.TemporaryDirectory() as tmp:
+        backup = pathlib.Path(tmp) / 'kopi.json'
+        backup.write_text(text)
+        other = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+        second = await other.new_page()
+        second.on('pageerror', lambda e: errors.append(str(e)))
+        await second.goto(url)
+        await second.wait_for_timeout(800)
+        await second.set_input_files('#file', str(backup))
+        await second.wait_for_function('songs.length==4', timeout=60000)
+        had = await page.evaluate("songs.filter(s=>s.chart).map(s=>[s.title,JSON.stringify(s.chart)]).sort()")
+        got = await second.evaluate("songs.filter(s=>s.chart).map(s=>[s.title,JSON.stringify(s.chart)]).sort()")
+        check('sikkerhetskopien har skjemaene med', had == got and len(got) == 2, (len(had), len(got)))
+        await other.close()
+    await open_song(page, 'Nytt navn')
+    await page.click('#more-open')
+    check('skjemaet kan rettes og eksporteres', await page.locator('#edit').is_visible() and await page.locator('#mscz').is_visible())
+    await page.screenshot(path=str(shots / '84-meny.png'))
+    await page.evaluate('closeMenu()')
+    check('ingen feil i konsollen med skjemaet', not errors, errors[:5])
     await context.close()
 
 
@@ -1728,6 +1939,9 @@ async def main(shots):
             await first_time(browser, url, songs, shots)
             print('Metronom, tonearter og eksport')
             await practice(browser, url, songs, shots)
+
+            print('Akkordskjema')
+            await charts(browser, url, songs, shots)
 
             print('Ny versjon')
             await new_version(browser, shots)

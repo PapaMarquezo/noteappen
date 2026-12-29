@@ -153,8 +153,10 @@ function*walk(bars,order){
       let next=changes.at(-1).c;
       if(c.r!=null)next={r:c.r,n:c.n,b:c.b};
       else if(c.b!=null&&next)next={...next,b:c.b};        // a new bass note under the same chord
-      else if(/^n\.?\s?c\.?$/i.test((c.n||'').trim()))next=null; // no chord
-      if(c.pos===0)changes[0].c=next;else changes.push({at:c.pos,c:next});
+      else if(/^n\.?\s?c\.?$/i.test((c.n||'').trim())||c.n==='pause')next=null; // no chord
+      // a written pause is silent: the drums stop as well
+      const hush=c.n==='pause';
+      if(c.pos===0)Object.assign(changes[0],{c:next,hush});else changes.push({at:c.pos,c:next,hush});
     }
     chord=changes.at(-1).c;
     yield{at,bar,changes,first};
@@ -169,6 +171,7 @@ function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},le
   const root=c=>mod(pitchOf(c.r)+semis,12),low=c=>mod(pitchOf(c.b??c.r)+semis,12);
   for(const{at,bar,changes,first}of walk(bars,order)){
     const{len,sig}=bar,beat=beatOf(sig),beats=Math.max(1,Math.round(len/beat)),pickup=first&&len<fullOf(sig),last=++n===order.length;
+    const from=events.length;
     placed.push({t,len,at,sig,beat,up:pickup?fullOf(sig)-len:0});
     const compound=beat===720,style=compound?'straight':feel.style,fine=!compound&&feel.unit===16;
     const hit=(x,drum,v)=>{if(x<len)add('drums',x,240,{drum,v});};
@@ -227,6 +230,11 @@ function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},le
         if(fine)for(const x of every(0,len,2*beat))hit(x+2*beat-120,'bass',.45);
         for(const x of every(beat,len,2*beat))style==='shuffle'?hit(x,'skarp',.42):hit(x,'kant',.55);
       }
+    }
+    // the drums put in where a pause is written are taken out again (the metronome goes on)
+    if(changes.some(c=>c.hush)){
+      const quiet=x=>changes.findLast(c=>c.at<=x).hush;
+      for(let i=events.length-1;i>=from;i--)if(events[i].part==='drums'&&quiet(events[i].t-t))events.splice(i,1);
     }
     t+=len;
   }

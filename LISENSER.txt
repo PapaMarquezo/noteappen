@@ -6,6 +6,8 @@ pdf-lib 1.17.1, MIT. https://github.com/Hopding/pdf-lib
 PDF.js 3.11.174, Apache 2.0. https://github.com/mozilla/pdf.js
 Firebase JavaScript SDK, Apache 2.0. https://github.com/firebase/firebase-js-sdk
 Atkinson Hyperlegible (skrifttype), SIL Open Font License 1.1.
+MuseJazz Text (skrifttype, et utdrag her kalt Jazzskrift), Copyright © 2016 Abraham Lee, SIL Open Font License 1.1.
+DejaVu Serif (utdrag: ♭ ♮ ♯ △), Bitstream Vera-lisensen. https://dejavu-fonts.github.io/License.html
 Lydene i avspillingen (mappen lyd/) er laget av FluidR3 GM SoundFont, MIT:
 
 Copyright © 2000-2002, 2008 Frank Wen
