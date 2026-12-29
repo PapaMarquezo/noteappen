@@ -16,7 +16,9 @@ Det blir lettere å skrive og rydde i akkordskjema.
 - «Eksporter MusicXML» i stedet for MuseScore-fil. Fila kan åpnes i de fleste noteprogrammer.
 - Avspilling og metronom ser ut som i akkordskjemaet: stor «Tap tempo her», tempoet kan skrives inn, og slagene
   vises som prikker.
-- Akkorder, toneart, taktart og tempo har samme skrift som notene. Null har ikke lenger strek.
+- Arket har samme skrift som notene, resten av appen én annen skrift. Null har ikke lenger strek.
+- «Notert av MAS-B» står bare på låtene i biblioteket. Ellers står det «Kun til eget bruk».
+- Når du holder på en takt, er det nok å trykke utenfor én gang for å lukke vinduet.
 - En mollakkord blir værende i moll når du velger 7, maj7 eller 9. Nytt under «Flere …»: 11, m11, 6/9 og 7♯11.
 - Nytt: «Fermate» under «Endre takt …».
 - Nytt: «Notert av» i skjemaet. Står det tomt, står det bare «Kun til eget bruk» nederst på arket.

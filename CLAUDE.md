@@ -15,9 +15,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - A− and A+ make the signs of the chord sheet smaller or larger. The bars per line follow, and it may take more
   pages. The size is kept for each song on the device; «Auto» is the size that puts the song best on one page. On a
   phone (narrower than 600 px) «Auto» takes larger signs, and A− and A+ count from there; a PDF is not made for the phone.
-- Fonts: what belongs to the music (chords, chord keys, key, time signature, tempo) is in the notes' own text font,
-  Edwin. What belongs to the app (buttons, menus, names, percentages) is sans, with a zero without a slash. Both fonts
-  are added by `bygg.py` from `kilde/fonter/`.
+- Fonts: the sheet is in the notes' own text font, Edwin. Everything else is sans, with a zero without a slash, also
+  the keys in the lists and under the sheet, the tempo, and the chord keys of the editor. Both fonts are added by
+  `bygg.py` from `kilde/fonter/`.
 - Rehearsal marks and section names look alike everywhere: bold, with room round them, in a circle (a letter or a
   number) or in a box with rounded corners (a longer name). The key box has square corners.
 - Keys are written short: `B♭`, `Gm` (no "dur" or "moll"). The key is shown on the chord sheet, not on the notes.
@@ -42,9 +42,10 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   endings, D.S., coda); verses printed below follow. The lines of chords stay as they are.
 - A song from a newer MuseScore breaks its lines in the notes where it does in MuseScore, at the same size, and jazz
   chords are written as in the PDF: 7 and 9 in full size on the line, a large triangle.
-- Every page says what it is for: the owner's own notes «Notert av MAS-B – kun til eget bruk», a PDF keeps its own
+- Every page says what it is for: the notes of the owner's library «Notert av MAS-B – kun til eget bruk» (without a
+  library, as at the test address, only «Kun til eget bruk»), a PDF keeps its own
   line and adds «Kun til eget bruk». A chart made in the app says what stands in «Notert av (valgfritt)», and with
-  that empty only «Kun til eget bruk»; older charts keep MAS-B. PDF export and printing are only for the signed-in owner.
+  that empty only «Kun til eget bruk»; older charts in the library keep MAS-B. PDF export and printing are only for the signed-in owner.
 - «Ny lenke» copies the library to a new code, compares, switches, and only then deletes the old one. It must never
   delete the only copy (`kilde/test/test_sky.py` tries it with a stand-in for Firebase).
 - Every publish gets a number. Before the push: add it at the top of `VERSJONSLOGG.md` (in Norwegian, for players,

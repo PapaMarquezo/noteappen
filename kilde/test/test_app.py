@@ -612,8 +612,8 @@ async def charts(browser, url, songs, shots):
     check('det åpnes som akkordark', await page.evaluate("view.mode==='chords'&&view.song.rec.id") == first)
     foot = "noticeFor(view.song.rec.chart.noted)"
     check('bunnteksten sier hvem som har notert', await page.evaluate(foot) == 'Notert av Kari – kun til eget bruk', await page.evaluate(foot))
-    check('tomt felt gir bare «Kun til eget bruk», og eldre skjemaer og filer beholder sitt',
-          await page.evaluate("[noticeFor(''),noticeFor(undefined)]") == ['Kun til eget bruk', 'Notert av MAS-B – kun til eget bruk'])
+    check('uten et bibliotek står det ikke MAS-B på noe ark',
+          await page.evaluate("[noticeFor(''),noticeFor(undefined)]") == ['Kun til eget bruk'] * 2)
     await page.screenshot(path=str(shots / '83-ferdig.png'))
 
     async def edit():
@@ -649,6 +649,33 @@ async def charts(browser, url, songs, shots):
     await done()
     await shown()
     check('«Ferdig» uten å rette endrer ingenting', await charts_now() == made)
+
+    # (left with «Avbryt», so that the hold does not move where the next chord is written)
+    await edit()
+    # holding a bar opens its menu. An iPad gives no click when the finger is lifted (a cancelled touch is the
+    # same to the page), and one tap outside is still to close it
+    cdp = await context.new_cdp_session(page)
+    spot = await editor.locator('[aria-label="Takt 1"]').bounding_box()
+    async def touch(x, y, held, end):
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
+        await page.wait_for_timeout(held)
+        await cdp.send('Input.dispatchTouchEvent', {'type': end, 'touchPoints': []})
+        await page.wait_for_timeout(200)
+    up = "!!Skjema.state().menu"
+    for end in ('touchCancel', 'touchEnd'):
+        await touch(spot['x'] + spot['width'] * .6, spot['y'] + spot['height'] / 2, 900, end)
+        opened = await page.evaluate(up)
+        await touch(60, 700, 60, 'touchEnd')
+        check('en takt som holdes inne, gir menyen, og ett trykk utenfor lukker den (' + end + ')',
+              opened and not await page.evaluate(up), opened)
+    await touch(spot['x'] + spot['width'] * .6, spot['y'] + spot['height'] / 2, 900, 'touchCancel')
+    await page.keyboard.press('Escape')
+    await chart_press(page, 'Endre takt …')
+    await touch(60, 700, 60, 'touchEnd')
+    check('ett trykk lukker også når menyen åpnes med «Endre takt …» etterpå', not await page.evaluate(up))
+    await chart_press(page, 'Avbryt')
+    await page.wait_for_function('!Skjema.isOpen()', timeout=60000)
+    await shown()
 
     async def composer(name):
         await edit()
@@ -2115,7 +2142,7 @@ async def main(shots):
                 const r=await fitPages(song.m,null,null,await noteChange(song,0));
                 return[seen,r.mss.match(/<oddFooterC>([^<]*)</)?.[1],r.mss.match(/<showFooter>([^<]*)</)?.[1]];})()""")
             check('akkorder og noter har bunnlinjen din',
-                  footer == ['Notert av MAS-B – kun til eget bruk'] * 2 + ['1'], footer)
+                  footer == ['Kun til eget bruk'] * 2 + ['1'], footer)
             await to_list(page)
             had = await page.evaluate('songs.length')
             data = base64.b64encode((songs / 'valg.mscz').read_bytes()).decode()

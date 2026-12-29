@@ -166,6 +166,8 @@ async def main():
             await page.goto('about:blank')
             await page.goto(set_link)
             await page.locator('#set-view').wait_for(timeout=30000)
+            check('i biblioteket står MAS-B på arkene, også for en leser',
+                  await page.evaluate('noticeFor(undefined)') == 'Notert av MAS-B – kun til eget bruk')
             check('den som åpner den, kommer rett til setlisten',
                   await page.inner_text('#set-title') == 'Setliste 1' and await page.locator('#set-items li .open').count() == 1)
             check('adressen beholder koden, men ikke setlisten', page.url.endswith('#k=' + second), page.url)

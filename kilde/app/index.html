@@ -11,7 +11,7 @@
 @font-face{font-family:Jazzskrift;src:url(fonts/jazzskrift.woff) format('woff')}
 @font-face{font-family:Trekant;unicode-range:U+25B3;src:url(fonts/trekant.woff) format('woff')}
 @font-face{font-family:Fortegn;unicode-range:U+266D-266F;src:url(fonts/fortegn.ttf) format('truetype')}
-/* Serif is the music (chords, keys, time signatures, tempo), in the font of the notes. Sans is the app, with a plain zero. */
+/* Serif is the sheet, in the font of the notes. Sans is everything else, with a plain zero. */
 @font-face{font-family:Edwin;font-display:swap;src:url(fonts/edwin-400.woff2) format('woff2')}
 @font-face{font-family:Edwin;font-display:swap;font-weight:700;src:url(fonts/edwin-700.woff2) format('woff2')}
 @font-face{font-family:Edwin;font-display:swap;font-style:italic;src:url(fonts/edwin-400i.woff2) format('woff2')}
@@ -40,7 +40,7 @@ li.current{background:#eef2fa}
 li button{border-radius:0}
 li .open{flex:1;text-align:left;padding:10px 8px;background:transparent}
 li .open b{display:block;font-size:18px;font-weight:400}
-li .open .inkey{float:right;margin-left:12px;font:400 20px/26px Fortegn,Edwin,Georgia,serif;color:var(--soft)}
+li .open .inkey{float:right;margin-left:12px;font:400 20px/26px Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;color:var(--soft)}
 /* swiped to the left (or held, or right-clicked), a row gets the buttons that take it away or move it. They come in
    over the right end: the title stays, so one sees what one is about to take away. Up and down still scrolls. */
 li{position:relative}
@@ -98,8 +98,8 @@ button.icon svg{display:block}
 #pl-tempobox>.line{gap:14px;justify-content:center}
 /* the tempo is written as it is over the notes */
 #pl-slower,#pl-faster{flex:none;width:58px;min-height:52px;padding:0;font-size:26px;font-weight:700;border-radius:14px}
-#pl-bpmfield{display:flex;align-items:center;gap:8px;font:400 26px/1 Edwin,Georgia,serif}
-#pl-bpm{width:92px;height:52px;box-sizing:border-box;padding:0;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-align:center;font:400 26px/1 Edwin,Georgia,serif}
+#pl-bpmfield{display:flex;align-items:center;gap:8px;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+#pl-bpm{width:92px;height:52px;box-sizing:border-box;padding:0;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-align:center;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .tnote{width:13px;height:26px;fill:currentColor;flex:none}.tnote.dot{width:18px}
 #pl-tempo{display:none}
 #pl-tap{min-height:120px;background:var(--tint);color:var(--blue);font-weight:700;font-size:22px;border-radius:16px}
@@ -110,7 +110,7 @@ button.icon svg{display:block}
 .pop #pl-mix button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
 #pl-mix button[aria-pressed="true"]::before{content:'✓ '}
 .pop #pl-sub button{padding:0 2px}
-.pop #pl-meter button{font:400 20px/1 Edwin,Georgia,serif}
+.pop #pl-meter button{font:400 20px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 #pl-sub svg{display:block;margin:0 auto;height:24px;fill:currentColor;pointer-events:none}
 /* the beats of the bar, counted as they are played; the first has a ring */
 #pl-beats{display:flex;justify-content:center;align-items:center;gap:11px}
@@ -134,7 +134,7 @@ button.icon svg{display:block}
 #player.mini #pl-go{min-height:56px;padding:0 22px;border-radius:28px;font-size:19px}
 #player.mini button{border-radius:24px}
 #player.mini #pl-bpmfield{display:none}
-#player.mini #pl-tempo{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;min-width:104px;font:400 21px/1 Edwin,Georgia,serif}
+#player.mini #pl-tempo{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;min-width:104px;font:400 21px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 #player.mini .tnote{width:10px;height:20px}#player.mini .tnote.dot{width:14px}
 #player.mini #pl-slower,#player.mini #pl-faster{width:48px;min-height:48px;font-size:24px}
 #player.mini #pl-beats{order:1;flex-wrap:nowrap;padding:0 8px}
@@ -156,7 +156,7 @@ button.icon svg{display:block}
 .pitch .oct{width:56px;padding:0;font-size:20px;line-height:1.1}
 .pitch small{display:block;font-size:13px;color:var(--soft);line-height:1.1}
 .keybox{position:relative;width:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
-.keybox b{font:400 29px/1.1 Fortegn,Edwin,Georgia,serif}
+.keybox b{font:400 29px/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .keybox select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .keybox:focus-within{outline:3px solid var(--blue);outline-offset:-3px}
 #tools .edge{padding:0 16px;border-radius:24px;font-size:16px;box-shadow:0 2px 10px rgba(17,19,22,.14)}
@@ -241,7 +241,7 @@ button.icon svg{display:block}
 #set-items li{align-items:center;min-height:64px;gap:4px;padding-right:10px}
 #set-items li .open{flex:1;min-width:0}
 /* the key of a song in a setlist: only its name, and the list of keys under it (★ is the key of the song) */
-.keypill{position:relative;flex:none;min-width:64px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;background:#eceef2;border-radius:12px;font:400 19px/1.2 Fortegn,Edwin,Georgia,serif}
+.keypill{position:relative;flex:none;min-width:64px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;background:#eceef2;border-radius:12px;font:400 19px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .keypill small{font-size:12px;color:var(--soft)}
 .keypill select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;opacity:0}
 .keypill:focus-within{outline:3px solid var(--blue)}
@@ -666,7 +666,9 @@ function shiftOctave(mscx,octave){
 }
 // the stored MuseScore file, adapted and, if asked, transposed: {name: content}, plus the bars it ties to the next one
 // Every page says what it is for. Your own notes also say who wrote them out; a PDF keeps its own line.
-const NOTICE='Notert av MAS-B – kun til eget bruk',OWN_USE='Kun til eget bruk';
+// MAS-B stands on the songs of the owner's library only. Without a library the songs are whoever's they are.
+const MINE=window.NOTEAPP_FIREBASE?'MAS-B':'',OWN_USE='Kun til eget bruk';
+const NOTICE=MINE?`Notert av ${MINE} – ${OWN_USE[0].toLowerCase()+OWN_USE.slice(1)}`:OWN_USE;
 // A chart written here says who wrote it, or nothing: who is «undefined» for everything else, and for older charts.
 // (the name comes back escaped for XML, and without «$», which MuseScore reads as a code in a footer)
 const noticeFor=who=>{const name=who?.replace(/\$/g,'').trim();return who===undefined?NOTICE:name?`Notert av ${escXml(name)} – kun til eget bruk`:OWN_USE;};
@@ -4819,7 +4821,7 @@ const newChart=()=>editChart({id:null,orig:null,opened:null,set:view.set?{...vie
 // a chart that is there is opened in the key on the screen
 function openChart(){
   const{song}=view,opened=written();
-  const chart=Skjema.resume({composer:song.rec.composer??'',noted:'MAS-B',...song.rec.chart,key:opened});
+  const chart=Skjema.resume({composer:song.rec.composer??'',noted:MINE,...song.rec.chart,key:opened});
   editChart({id:song.rec.id,orig:song.orig,opened,set:view.set?{...view.set}:null,base:Skjema.signature(chart)},chart);
 }
 // the draft of a chart that was not finished comes up again
@@ -4874,7 +4876,7 @@ async function finishChart(chart,go){
   try{
     const rec=await chartRecord(Skjema.kept(state),info);
     // a name that is typed is remembered for the next chart
-    if(state.noted!==undefined&&(info.id==null||state.noted!==(songById(info.id)?.chart?.noted??'MAS-B')))
+    if(state.noted!==undefined&&(info.id==null||state.noted!==(songById(info.id)?.chart?.noted??MINE)))
       try{localStorage.setItem(NOTED,state.noted.trim());}catch(e){}
     if(db)await save(rec);
     const shown=view.song?.rec.id===rec.id?view.key:rec.orig;
