@@ -2,6 +2,18 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.11 – 29.12.2026
+Ny pianolyd, ny taktart og tydeligere knapper i akkordskjemaet.
+- Pianoet høres nå ut som et flygel.
+- Hodetelefonene stopper ikke lenger lyden. De henter fram og legger bort avspillingen. Bare «Stopp» stopper.
+- «Angre» etter sletting står i 6 sekunder.
+- Bindebuer under en akkord ser normale ut igjen.
+- Akkordskjema: ny høyttalerknapp. Slå den på for å høre akkordene når du skriver dem eller trykker på dem.
+- Akkordskjema: «Taktart» gir ny taktart, herfra eller bare i én takt.
+- Akkordskjema: fem knapper med bilder: «Ny del», «Flytt», «Takten», «Toneart» og «Taktart».
+- «Flytt»: dra en takt, eller dra i navnet for å flytte en hel del. Trykk på navnet for å gi nytt navn, gjenta eller
+  slette delen. «Ferdig» står nederst. «Rekkefølge» er borte.
+
 ## v.10.2 – 29.12.2026
 Det blir lettere å skrive og rydde i akkordskjema.
 - Rund «+» ved den valgte takten gir en ny takt rett etter den.

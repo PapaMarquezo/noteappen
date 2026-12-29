@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Lager lydfilene i lyd/ av FluidR3 (MIT, Frank Wen), som ligger i Debian/Ubuntu-pakken fluid-soundfont-gm.
+"""Lager bassen, melodien og trommene i lyd/ av FluidR3 (MIT, Frank Wen), som ligger i Debian/Ubuntu-pakken
+fluid-soundfont-gm. Pianoet lages av lag_piano.py.
 
     apt-get install fluidsynth fluid-soundfont-gm ffmpeg
     python3 -I kilde/lyd/lag_lyder.py
@@ -16,10 +17,10 @@ import wave
 SOUNDS = '/usr/share/sounds/sf2/FluidR3_GM.sf2'
 OUT = pathlib.Path(__file__).resolve().parent.parent.parent / 'lyd'
 # name: (program, lowest, highest, seconds held, seconds in all)
-TONES = {'piano': (0, 36, 84, 2.7, 3.0), 'bass': (33, 28, 61, 2.2, 2.5), 'melodi': (73, 55, 91, 3.6, 4.0)}
+TONES = {'bass': (33, 28, 61, 2.2, 2.5), 'melodi': (73, 55, 91, 3.6, 4.0)}
 # name: (key in the standard kit, seconds)
 # the tones are made equally strong (the drums keep the balance the kit has)
-LEVEL = {'piano': .045, 'bass': .09, 'melodi': .085}
+LEVEL = {'bass': .09, 'melodi': .085}
 DRUMS = {'bass': (36, .8), 'skarp': (38, .8), 'kant': (37, .4), 'hihat': (42, .4), 'fot': (44, .4), 'ride': (51, 2.0), 'crash': (49, 2.5)}
 
 
@@ -63,13 +64,13 @@ def make(tmp, name, channel, program, note, held, total, level=None):
 def main():
     OUT.mkdir(exist_ok=True)
     for old in OUT.glob('*.mp3'):
-        old.unlink()
+        if not old.name.startswith('piano-'):
+            old.unlink()
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         for name, (program, low, high, held, total) in TONES.items():
             for note in range(low, high + 1, 3):
-                make(tmp, f'{name}-{note}', 0, program, note, held, total,
-                     LEVEL[name] * (1 - max(0, note - 60) * .012 if name == 'piano' else 1))
+                make(tmp, f'{name}-{note}', 0, program, note, held, total, LEVEL[name])
         for name, (key, total) in DRUMS.items():
             make(tmp, f'tromme-{name}', 9, 0, key, total - .05, total)
     files = sorted(OUT.glob('*.mp3'))

@@ -12,6 +12,22 @@ const MINOR={'':'m','7':'m7','6':'m6','6/9':'m6/9','9':'m9','11':'m11','13':'m13
 const MAJOR=Object.fromEntries(Object.entries(MINOR).map(([a,b])=>[b,a]));
 // a screen to lay out for when there is none (the tests)
 const GEO={w:820,h:1180,wide:false,sheetX:40,sheetW:740,sheetH:1088,formX:60};
+// time signatures: the ones on offer, the short bar that «2/4-takt» once gave, and which of them are counted in threes
+const METERS=['4/4','3/4','2/4','2/2','6/8','9/8','12/8','5/4'];
+const SHORT={'4/4':'2/4','3/4':'2/4','2/4':'3/4','6/8':'3/8'};
+const compound=m=>{const[n,d]=m.split('/').map(Number);return d===8&&n>3&&n%3===0;};
+// «_m», the time signature in force in a bar, is worked out and never kept
+const unstamped=(k,v)=>(k==='_m'?undefined:v);
+// a chart from before had «2/4-takt» as a yes or no
+function modern(parts,meter){
+  let m=meter;
+  for(const part of parts)if(!part.ref)for(const bar of part.bars){
+    if(bar.meter)m=bar.meter;
+    if(bar.odd)bar.own=SHORT[m]||'2/4';
+    delete bar.odd;
+  }
+  return parts;
+}
 
 const CSS=`/* over the whole app, with nothing of the app's own button styles */
 #chart-editor{position:fixed;left:0;top:0;right:0;bottom:0;z-index:40;background:#e4e6ea;overflow:hidden;line-height:normal;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -33,15 +49,15 @@ const MAL=`<div style="{{ rootStyle }}">
     <div style="flex:1;background:#fff;border-radius:31px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;box-shadow:0 2px 10px rgba(17,19,22,.12);position:relative">{{ heading }}
       <sc-if value="{{ editing }}"><button onClick="{{ openSetup }}" style="position:absolute;right:9px;top:9px;height:44px;padding:0 16px;border-radius:22px;background:#e4e6ea;font-size:16px;font-weight:400">✎ Endre låt</button></sc-if>
     </div>
-    <div style="background:#fff;border-radius:31px;display:flex;align-items:center;gap:6px;padding:0 8px;box-shadow:0 2px 10px rgba(17,19,22,.12)">
-      <sc-if value="{{ editing }}">
+    <sc-if value="{{ topRight }}"><div style="background:#fff;border-radius:31px;display:flex;align-items:center;gap:6px;padding:0 8px;box-shadow:0 2px 10px rgba(17,19,22,.12)">
+      <sc-if value="{{ writingSheet }}">
         <button onClick="{{ leave }}" style="height:48px;padding:0 14px;border-radius:24px;background:transparent">Avbryt</button>
         <button onClick="{{ done }}" style="height:48px;padding:0 22px;border-radius:24px;background:#1f4b99;color:#fff;font-weight:700">Ferdig</button>
       </sc-if>
       <sc-if value="{{ isForm }}">
         <button onClick="{{ cancel }}" style="height:48px;padding:0 18px;border-radius:24px;background:transparent">Avbryt</button>
       </sc-if>
-    </div>
+    </div></sc-if>
   </div>
 
   <sc-if value="{{ isForm }}">
@@ -92,11 +108,14 @@ const MAL=`<div style="{{ rootStyle }}">
         <div style="position:absolute;right:0;top:61px;max-width:52%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-family:Fortegn,Edwin,Georgia,serif;font-size:15px">{{ composer }}</div>
         <sc-if value="{{ showTempo }}"><button onClick="{{ openTempo }}" style="{{ tempoStyle }}"><sc-if value="{{ hasNote }}"><svg aria-label="fjerdedel" width="11" height="21" viewBox="0 0 11 21" style="vertical-align:-3px"><ellipse cx="4.6" cy="17" rx="4.6" ry="3.5" transform="rotate(-20 4.6 17)" fill="currentColor"></ellipse><rect x="7.7" y="1" width="1.6" height="15.6" fill="currentColor"></rect></svg></sc-if><sc-if value="{{ hasDot }}">.</sc-if>{{ tempoShown }}</button></sc-if>
       </div>
-      <sc-for list="{{ lines }}" as="ln">
+      <div data-parts="1" style="position:relative">
+      <sc-for list="{{ groups }}" as="gr">
+      <div data-part="{{ gr.p }}" style="display:flow-root">
+      <sc-for list="{{ gr.lines }}" as="ln">
         <div style="{{ ln.style }}">
-          <sc-if value="{{ ln.hasMark }}"><span data-drag="{{ ln.markDrag }}" onClick="{{ ln.markTap }}" style="{{ ln.markStyle }}">{{ ln.mark }}</span></sc-if>
+          <sc-if value="{{ ln.hasMark }}"><span data-drag="{{ ln.markDrag }}" aria-label="{{ ln.markLabel }}" onClick="{{ ln.markTap }}" style="{{ ln.markStyle }}">{{ ln.mark }}</span></sc-if>
           <sc-if value="{{ ln.isRefs }}"><span style="font-family:Fortegn,Edwin,Georgia,serif;font-style:italic;font-size:19px">Gjenta:</span></sc-if>
-          <sc-for list="{{ ln.refs }}" as="rf"><button onClick="{{ rf.tap }}" style="{{ rf.style }}">{{ rf.label }}</button></sc-for>
+          <sc-for list="{{ ln.refs }}" as="rf"><button data-drag="{{ rf.drag }}" onClick="{{ rf.tap }}" style="{{ rf.style }}">{{ rf.label }}</button></sc-for>
           <sc-for list="{{ ln.bars }}" as="bar">
             <button data-work="{{ bar.work }}" data-drag="{{ bar.drag }}" aria-label="{{ bar.label }}" onClick="{{ bar.tap }}" onPointerDown="{{ bar.down }}" onPointerUp="{{ bar.up }}" onPointerLeave="{{ bar.up }}" onPointerCancel="{{ bar.up }}" onContextMenu="{{ bar.context }}" style="{{ bar.style }}">
               <sc-if value="{{ bar.text }}"><span style="{{ bar.textStyle }}">{{ bar.text }}</span></sc-if>
@@ -119,39 +138,18 @@ const MAL=`<div style="{{ rootStyle }}">
         </div>
       </sc-for>
       </div>
+      </sc-for>
+      </div>
+      </div>
     </div>
   </sc-if>
 
   <sc-if value="{{ ordering }}">
     <div style="{{ orderStyle }}">
-      <button onClick="{{ toWrite }}" style="height:52px;padding:0 16px;border-radius:12px;background:#e4e6ea;white-space:nowrap">‹ Tilbake</button>
+      <button onClick="{{ undo }}" style="height:52px;padding:0 14px;border-radius:12px;background:#e4e6ea;white-space:nowrap;color:{{ undoInk }}">↶ Angre</button>
       <span style="{{ hintStyle }}">{{ orderHint }}</span>
       <button onClick="{{ nameBars }}" style="{{ nameStyle }}">Gi navn …</button>
-      <button onClick="{{ openList }}" style="height:52px;padding:0 16px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;white-space:nowrap">Rekkefølge</button>
-      <button onClick="{{ undo }}" style="height:52px;padding:0 14px;border-radius:12px;background:#e4e6ea;white-space:nowrap;color:{{ undoInk }}">↶ Angre</button>
-    </div>
-  </sc-if>
-
-  <sc-if value="{{ listOpen }}">
-    <button aria-label="Lukk rekkefølgen" onClick="{{ closeList }}" style="{{ backdrop }}"></button>
-    <div role="dialog" aria-label="Rekkefølge" style="{{ listStyle }}">
-      <b style="padding:2px 6px">Rekkefølge</b>
-      <div data-rows="1" style="display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0">
-        <sc-for list="{{ orderRows }}" as="or">
-          <div data-row="{{ or.i }}" onContextMenu="{{ or.context }}" style="{{ or.style }}">
-            <button data-drag="{{ or.grip }}" aria-label="{{ or.gripLabel }}" style="width:52px;height:52px;flex:none;background:transparent;font-size:24px;color:#5a606b;touch-action:none;cursor:grab">≡</button>
-            <div data-drag="{{ or.swipe }}" style="flex:1;min-width:0;height:52px;display:flex;align-items:center;gap:10px;touch-action:pan-y"><span style="{{ or.nameStyle }}">{{ or.name }}</span><small style="color:#5a606b;font-size:14px">{{ or.info }}</small></div>
-            <sc-if value="{{ or.cross }}"><button aria-label="{{ or.dropLabel }}" onClick="{{ or.drop }}" style="width:52px;height:52px;flex:none;background:transparent;font-size:20px;color:#5a606b">✕</button></sc-if>
-            <sc-if value="{{ or.bin }}"><button onClick="{{ or.drop }}" style="height:52px;padding:0 18px;flex:none;border-radius:0 12px 12px 0;background:#c3261f;color:#fff;font-weight:700">Slett</button></sc-if>
-          </div>
-        </sc-for>
-      </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <button onClick="{{ undo }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;color:{{ undoInk }}">↶ Angre</button>
-        <span style="flex:1"></span>
-        <button onClick="{{ closeList }}" style="height:48px;padding:0 22px;border-radius:12px;background:#e3e9f6;color:#1f4b99;font-weight:700">Ferdig</button>
-        <button aria-label="Legg til del" onClick="{{ addPart }}" style="width:52px;height:52px;border-radius:26px;background:#1f4b99;color:#fff;font-size:28px;line-height:1">+</button>
-      </div>
+      <button onClick="{{ toWrite }}" style="height:52px;padding:0 26px;border-radius:12px;background:#1f4b99;color:#fff;font-weight:700;white-space:nowrap">Ferdig</button>
     </div>
   </sc-if>
 
@@ -179,6 +177,7 @@ const MAL=`<div style="{{ rootStyle }}">
             <button onClick="{{ toSameBar }}" style="{{ sameBarStyle }}">+ Samme takt</button>
           </div>
         </sc-if>
+        <button aria-label="Lyd på akkordene" aria-pressed="{{ soundPressed }}" onClick="{{ toggleSound }}" style="{{ soundStyle }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="{{ soundWaves }}"></path></svg></button>
         <span style="flex:1"></span>
         <sc-if value="{{ writing }}"><button onClick="{{ again }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;display:flex;align-items:center;gap:8px;color:{{ againInk }}"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 26 24"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg>Som forrige</button></sc-if>
         <button onClick="{{ undo }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;color:{{ undoInk }}">↶ Angre</button>
@@ -206,10 +205,11 @@ const MAL=`<div style="{{ rootStyle }}">
         <div style="{{ groupStyle }}"><sc-for list="{{ extras }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
       </div>
       <div style="{{ actsStyle }}">
-        <button onClick="{{ padPart }}" style="{{ actStyle }}">Ny del …</button>
-        <button onClick="{{ toOrder }}" style="{{ actStyle }}">Endre form</button>
-        <button onClick="{{ barMenu }}" style="{{ actStyle }}">Endre takt …</button>
-        <button onClick="{{ padShift }}" style="{{ actStyle }}">Ny toneart …</button>
+        <button aria-label="Ny del" onClick="{{ padPart }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><b style="color:#1f4b99;font-size:21px">+</b><span style="{{ boxed }}">B</span></span><span>Ny del</span></button>
+        <button aria-label="Flytt" onClick="{{ toOrder }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><span style="{{ boxed }}">A</span><span style="color:#1f4b99;font-size:17px">⇄</span><span style="{{ boxed }}">B</span></span><span>Flytt</span></button>
+        <button aria-label="Takten" onClick="{{ barMenu }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><svg width="46" height="24" viewBox="0 0 46 24"><path d="M2 2V22M44 2V22" stroke="#111316" stroke-width="2"></path><rect x="10" y="4" width="26" height="16" rx="5" fill="#e3e9f6" stroke="#1f4b99" stroke-width="1.8"></rect><circle cx="17" cy="12" r="1.9" fill="#1f4b99"></circle><circle cx="23" cy="12" r="1.9" fill="#1f4b99"></circle><circle cx="29" cy="12" r="1.9" fill="#1f4b99"></circle></svg></span><span>Takten</span></button>
+        <button aria-label="Toneart" onClick="{{ padShift }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><span style="font-family:Fortegn,Edwin,Georgia,serif;font-size:23px">♭♯</span></span><span>Toneart</span></button>
+        <button aria-label="Taktart" onClick="{{ padMeter }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><span style="font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:15px;line-height:13px;text-align:center">3<br>4</span></span><span>Taktart</span></button>
       </div>
     </div>
   </sc-if>
@@ -241,7 +241,7 @@ const MAL=`<div style="{{ rootStyle }}">
               <sc-for list="{{ timesChoices }}" as="tc"><button onClick="{{ tc.pick }}" style="{{ tc.style }}">{{ tc.label }}</button></sc-for>
             </div>
           </sc-if>
-          <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px">
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px">
             <sc-for list="{{ marks }}" as="mk"><button onClick="{{ mk.pick }}" style="{{ mk.style }}">{{ mk.label }}</button></sc-for>
           </div>
           <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px">
@@ -264,6 +264,28 @@ const MAL=`<div style="{{ rootStyle }}">
           </div>
           <button onClick="{{ unfold }}" style="height:48px;border-radius:12px;background:#e4e6ea">Skriv ut taktene</button>
           <button onClick="{{ removeRef }}" style="height:48px;border-radius:12px;background:#fbeaea;color:#a11;font-weight:700">Fjern</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ menuMeter }}">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;background:#e4e6ea;border-radius:26px;padding:4px;gap:4px">
+            <button onClick="{{ fromHere }}" style="{{ fromStyle }}">Herfra</button>
+            <button onClick="{{ onlyHere }}" style="{{ oneStyle }}">Bare denne takta</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+            <sc-for list="{{ meterKeys }}" as="mt"><button onClick="{{ mt.pick }}" style="{{ mt.style }}">{{ mt.label }}</button></sc-for>
+          </div>
+          <span style="color:#5a606b;font-size:14px;padding:2px 2px 0">Annen</span>
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <button aria-label="Færre slag" onClick="{{ lessTop }}" style="{{ stepStyle }}">−</button>
+            <b data-top="1" style="font-size:24px;min-width:30px;text-align:center">{{ topNow }}</b>
+            <button aria-label="Flere slag" onClick="{{ moreTop }}" style="{{ stepStyle }}">+</button>
+            <span style="font-size:22px;color:#5a606b">/</span>
+            <button aria-label="Lengre slag" onClick="{{ lessUnit }}" style="{{ stepStyle }}">−</button>
+            <b style="font-size:24px;min-width:22px;text-align:center">{{ unitNow }}</b>
+            <button aria-label="Kortere slag" onClick="{{ moreUnit }}" style="{{ stepStyle }}">+</button>
+          </div>
+          <button onClick="{{ useOwn }}" style="height:52px;border-radius:12px;background:#1f4b99;color:#fff;font-weight:700">Bruk {{ ownName }}</button>
         </div>
       </sc-if>
       <sc-if value="{{ menuName }}">
@@ -339,20 +361,46 @@ const MAL=`<div style="{{ rootStyle }}">
 
 class Arket {
   // state: the chart itself and what is being done with it. ctx: what the app gives (size, and where changes go).
-  constructor(state, ctx) { this.state = state; this.ctx = ctx || {}; }
+  constructor(state, ctx) {
+    this.ctx = ctx || {};
+    this.state = state;
+    if (state.parts && state.parts.length) {
+      this.state = Object.assign({}, state, { parts: modern(this.copy(state.parts), state.meter) });
+      this.stamp(this.state.parts);
+    }
+  }
+  // Each bar knows the time signature in force: the song's, until a bar says a new one («meter»). A bar can also have
+  // one of its own («own»).
+  stamp(parts, meter) {
+    let m = meter || this.d().meter;
+    for (const part of parts) if (!part.ref) for (const bar of part.bars) { if (bar.meter) m = bar.meter; bar._m = m; }
+    return parts;
+  }
+  // after bars have been moved, added or taken away, every bar keeps the time signature it had
+  remark(parts) {
+    let song = this.d().meter, here = null;
+    for (const part of parts) if (!part.ref) for (const bar of part.bars) {
+      const m = bar._m || here || song;
+      if (here === null) { song = m; delete bar.meter; } else if (m !== here) bar.meter = m; else delete bar.meter;
+      here = m;
+    }
+    return song;
+  }
   ch(i, q) { return { i: i, q: q || '', bass: null }; }
-  bar(c) { return { c: [c || null], hold: false, before: '', after: '', times: 2, stop: false, odd: false, ending: 0 }; }
+  bar(c) { return { c: [c || null], hold: false, before: '', after: '', times: 2, stop: false, ending: 0 }; }
   bars(n) { return Array.from({ length: n }, () => this.bar()); }
-  touched(x) { return x.c.some(Boolean) || x.hold || x.stop || x.odd || !!x.ending || !!x.before || !!x.after || !!x.key; }
+  touched(x) { return x.c.some(Boolean) || x.hold || x.stop || !!x.own || !!x.ending || !!x.before || !!x.after || !!x.key || !!x.meter; }
   blank(part) { return !part.ref && !part.name && !part.bars.some((x) => this.touched(x)); }
   blankPart() { return { name: '', bars: [this.bar()] }; }
-  onlyKey(x) { return !!x.key && !this.touched(Object.assign({}, x, { key: undefined })); }
+  // a bar that only says a new key or time signature
+  onlyKey(x) { return !!(x.key || x.meter) && !this.touched(Object.assign({}, x, { key: undefined, meter: undefined })); }
   ref(name, times) { return { ref: name, name: '', bars: [], times: times || 1 }; }
   d() { return this.state; }
   set(patch) {
     let next = Object.assign({}, this.state, patch);
     if (patch.cur || patch.parts) next = this.swept(next);
     this.state = next;
+    if (patch.parts || patch.meter) this.stamp(next.parts, next.meter);
     if (this.ctx.update) this.ctx.update();
   }
   // a place for one more chord that was left empty goes when you go on to another bar
@@ -370,13 +418,13 @@ class Arket {
   commit(patch) {
     const d = this.d();
     if (patch.parts) this.sync(patch.parts);
-    this.set(Object.assign({ hist: d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv }]).slice(-60), canUndo: false, toast: '', keep: null }, patch));
+    this.set(Object.assign({ hist: d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { meter: d.meter } }]).slice(-60), canUndo: false, toast: '', keep: null }, patch));
   }
   undo() {
     const d = this.d();
     if (!d.hist.length) { this.set({ toast: 'Ingenting å angre', canUndo: false }); return; }
     const last = d.hist[d.hist.length - 1];
-    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false, picked: null, bin: null }, last.setup || {}));
+    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false, picked: null }, last.setup || {}));
   }
   copy(x) { return JSON.parse(JSON.stringify(x)); }
   filled(bar) { return !!bar && (bar.hold || bar.c.some(Boolean)); }
@@ -493,19 +541,20 @@ class Arket {
     this.set({ key: pc === 6 && d.minor ? -6 : [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5][pc] });
   }
   // where in the bar the chords come, counted in eighths: how many the bar holds, and the one each chord starts on
-  sigOf(bar) {
-    const meter = this.d().meter;
-    return (bar.odd ? { '4/4': '2/4', '3/4': '2/4', '2/4': '3/4', '6/8': '3/8' }[meter] : meter).split('/').map(Number);
-  }
-  slotsIn(bar) { const [n, unit] = this.sigOf(bar); return unit === 8 ? n : n * 2; }
-  beatOf(bar) { return this.sigOf(bar)[1] === 8 ? 3 : 2; }
+  sigName(bar) { return bar.own || bar._m || this.d().meter; }
+  sigOf(bar) { return this.sigName(bar).split('/').map(Number); }
+  slotsIn(bar) { const [n, unit] = this.sigOf(bar); return n * 8 / unit; }
+  // eighths in a beat: a half note in 2/2, a dotted quarter in 6/8 and the like, else a quarter
+  beatOf(bar) { const [n, unit] = this.sigOf(bar); return unit === 2 ? 4 : unit === 8 && n % 3 === 0 ? 3 : 2; }
   places(bar) {
     const N = this.slotsIn(bar), n = bar.c.length;
     if (bar.at && bar.at.length === n && bar.at.every((x) => x < N)) return bar.at;
     const usual = this.beatOf(bar) === 3
       ? { 3: [[0], [0, 2], [0, 1, 2]], 6: [[0], [0, 3], [0, 2, 4], [0, 2, 3, 5]] }
       : { 4: [[0], [0, 2], [0, 2, 3], [0, 1, 2, 3]], 6: [[0], [0, 4], [0, 2, 4], [0, 2, 4, 5]], 8: [[0], [0, 4], [0, 4, 6], [0, 2, 4, 6]] };
-    return (usual[N] && usual[N][n - 1]) || bar.c.map((c, i) => Math.floor(i * N / n));
+    const beat = this.beatOf(bar), beats = Math.floor(N / beat);
+    // in other bars the chords go on beats, where there are enough of them
+    return (usual[N] && usual[N][n - 1]) || bar.c.map((c, i) => (n <= beats ? Math.ceil(i * beats / n) * beat : Math.floor(i * N / n)));
   }
   lengths(bar) { const at = this.places(bar), N = this.slotsIn(bar); return at.map((x, i) => (i + 1 < at.length ? at[i + 1] : N) - x); }
   offBeat(bar) { return this.places(bar).some((x) => x % this.beatOf(bar) !== 0); }
@@ -538,7 +587,7 @@ class Arket {
       while (pos < edges[i]) {
         const room = edges[i] - pos;
         // in 6/8 a value longer than the beat has to be a whole number of beats, so the second beat is seen
-        const [len, type, dot] = values.find(([v]) => v <= room && (pos % beat === 0 ? beat === 2 || v <= 3 || v % 3 === 0 : v <= beat - pos % beat));
+        const [len, type, dot] = values.find(([v]) => v <= room && (pos % beat === 0 ? beat !== 3 || v <= 3 || v % 3 === 0 : v <= beat - pos % beat));
         out.push({ at: pos, len: len, type: type, dot: dot, tie: pos + len < edges[i] });
         pos += len;
       }
@@ -606,7 +655,7 @@ class Arket {
     let at = this.nextBar({ p: d.cur.p, b: d.cur.b }, parts);
     // a repeat of another part comes next: the chord stays in this part
     if (at.p !== d.cur.p && parts.slice(d.cur.p + 1, at.p).some((x) => x.ref)) at = { p: d.cur.p, b: parts[d.cur.p].bars.length };
-    if (at.b >= parts[at.p].bars.length) parts[at.p].bars.push(this.bar());
+    if (at.b >= parts[at.p].bars.length) { parts[at.p].bars.push(this.bar()); this.stamp(parts); }
     const next = parts[at.p].bars[at.b], first = next.c[0];
     const there = this.keyAt(parts, at.p, at.b), m = this.moved(last, this.keyAt(parts, d.cur.p, d.cur.b), there);
     let message = '';
@@ -652,6 +701,7 @@ class Arket {
     bar.hold = false;
     const cur = { p: t.p, b: t.b, h: d.adv ? 0 : t.h };
     this.commit({ parts: parts, cur: cur, adv: !this.filledAfter(parts, cur), bass: false });
+    this.hear();
   }
   // is there a bar before this one to say «the same» about?
   canRepeat() {
@@ -700,11 +750,20 @@ class Arket {
     const d = this.d(), part = d.parts[d.cur.p], c = part && !part.ref && part.bars[d.cur.b] ? part.bars[d.cur.b].c[d.cur.h] : null;
     return c && !c.nc && !c.rest ? { c: c, K: this.keyAt(d.parts, d.cur.p, d.cur.b) } : null;
   }
+  // the chosen chord, as it sounds (when the speaker is on)
+  hear() {
+    if (!this.ctx.sound || !this.ctx.soundOn || !this.ctx.soundOn()) return;
+    const x = this.chosen();
+    if (!x) return;
+    const at = (i) => this.mod(this.pc(x.K.key) + i, 12);
+    this.ctx.sound({ root: at(x.c.i), name: fileName(x.c.q, false), bass: x.c.bass === null ? null : at(x.c.bass) });
+  }
   changeChosen(fn) {
     const d = this.d(), parts = this.copy(d.parts), c = parts[d.cur.p].bars[d.cur.b].c[d.cur.h];
     fn(c);
     delete c.carried;
     this.commit({ parts: parts, bass: false });
+    this.hear();
   }
   // the chosen chord a semitone down or up on the same letter, or null when it cannot be written
   shifted(by) {
@@ -778,6 +837,7 @@ class Arket {
     if (kind === 'sus4') c.q = { sus4: '', '7': '7sus4', '7sus4': '7' }[c.q] ?? 'sus4';
     delete c.carried;
     this.commit({ parts: parts });
+    this.hear();
   }
   newPart(parts, at, name) {
     const part = parts[at.p];
@@ -858,6 +918,7 @@ class Arket {
     // a bar that only said «the same» gets the chord written, moved to the new key
     if (shown) this.writeHold(parts, p, b, true);
     if (move) this.settle(parts, p + 1);
+    const meter = this.remark(parts);
     const by = this.mod(this.pc(K.key) - this.pc(old.key), 12);
     const has = this.range(parts, p, b).some((x) => x.c.some((c) => c && !c.nc && !c.rest));
     const letters = this.majorLetter(old) - this.majorLetter(K);
@@ -868,10 +929,10 @@ class Arket {
     const cur = { p: p, b: b, h: 0 };
     let hist = {};
     if (atStart) {
-      hist = { hist: d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { key: d.key, minor: d.minor } }]).slice(-60) };
+      hist = { hist: d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { key: d.key, minor: d.minor, meter: d.meter } }]).slice(-60) };
       this.set({ key: K.key, minor: K.minor });
     }
-    this.commit(Object.assign(hist, { parts: parts, cur: cur, adv: !bar.c.some(Boolean) && !bar.hold ? false : !this.filledAfter(parts, cur), menu: null, keys: false, keysFor: null, bass: false,
+    this.commit(Object.assign(hist, { meter: meter, parts: parts, cur: cur, adv: !bar.c.some(Boolean) && !bar.hold ? false : !this.filledAfter(parts, cur), menu: null, keys: false, keysFor: null, bass: false,
       toast: toast, canUndo: true, keep: stays ? { p: p, b: b, by: by, letters: -letters, name: name } : null }));
   }
   // the bars that follow one key: from here to the next change
@@ -897,14 +958,14 @@ class Arket {
     const d = this.d(), parts = this.copy(d.parts), k = d.keep;
     this.shift(this.range(parts, k.p, k.b), k.by, k.letters);
     this.settle(parts, k.p + 1);
-    this.commit({ parts: parts, toast: 'Akkordene er flyttet til ' + k.name, canUndo: true });
+    this.commit({ meter: this.remark(parts), parts: parts, toast: 'Akkordene er flyttet til ' + k.name, canUndo: true });
   }
   addRef(name) {
     const d = this.d(), parts = this.copy(d.parts);
     // a new key asked for on the empty bar in front of the repeat is the repeat's: no empty bar is left behind
     const own = parts[d.cur.p], last = own && !own.ref ? own.bars[own.bars.length - 1] : null;
     let key = null;
-    if (last && this.onlyKey(last) && (own.bars.length > 1 || !own.name)) {
+    if (last && last.key && this.onlyKey(last) && (own.bars.length > 1 || !own.name)) {
       key = this.resolve(last.key);
       if (own.bars.length > 1) own.bars.pop(); else delete last.key;
     }
@@ -928,7 +989,7 @@ class Arket {
     out = out.concat(this.settle(parts, at));
     let message = name + ' gjentas';
     if (out.length) message = name + ' skrevet ut i ' + this.nameOfKey(this.keyAt(parts, at, 0).key, this.keyAt(parts, at, 0).minor);
-    this.commit({ parts: parts, cur: cur, adv: adv, menu: null, bass: false, toast: message, canUndo: true });
+    this.commit({ meter: this.remark(parts), parts: parts, cur: cur, adv: adv, menu: null, bass: false, toast: message, canUndo: true });
   }
   source(parts, name) { return parts.find((x) => !x.ref && x.name === name); }
   written(parts, p) {
@@ -937,14 +998,46 @@ class Arket {
     parts.push(this.blankPart());
     return parts.length - 1;
   }
+  // the bars from here to the next new time signature
+  meterRange(parts, p, b) {
+    const out = [];
+    for (let q = p; q < parts.length; q += 1) {
+      if (parts[q].ref) continue;
+      for (let a = q === p ? b : 0; a < parts[q].bars.length; a += 1) {
+        if (parts[q].bars[a].meter && !(q === p && a === b)) return out;
+        out.push(parts[q].bars[a]);
+      }
+    }
+    return out;
+  }
+  // «Ny taktart»: from a bar and on, or in that bar alone
+  setMeter(at, name, one) {
+    const d = this.d(), parts = this.copy(d.parts), p = at.p, b = at.b;
+    if (b >= parts[p].bars.length) { parts[p].bars.push(this.bar()); this.stamp(parts); }
+    const bar = parts[p].bars[b], all = parts.filter((x) => !x.ref).flatMap((x) => x.bars), i = all.indexOf(bar);
+    const [n, unit] = name.split('/').map(Number);
+    const reach = one ? [bar] : this.meterRange(parts, p, b).filter((x) => x === bar || !x.own);
+    if (reach.some((x) => x.c.length > n * 8 / unit)) { this.set({ menu: null, toast: 'Ikke plass til akkordene i ' + name, canUndo: false }); return; }
+    let meter = d.meter;
+    if (one) { if (name === bar._m) delete bar.own; else bar.own = name; } else {
+      delete bar.own;
+      if (!i) { meter = name; delete bar.meter; } else if (name === all[i - 1]._m) delete bar.meter; else bar.meter = name;
+    }
+    reach.forEach((x) => { delete x.at; });
+    const cur = { p: p, b: b, h: 0 };
+    this.stamp(parts, meter);
+    this.commit({ parts: parts, meter: meter, cur: cur, adv: this.filled(bar) && !this.filledAfter(parts, cur), menu: null, bass: false,
+      toast: one ? name + ' i denne takta' : name + ' herfra', canUndo: true });
+  }
   change(fn, message) {
     const d = this.d(), parts = this.copy(d.parts);
     const to = fn(parts, d.menu) || {};
+    const meter = this.remark(parts);
     let cur = to.cur || d.cur;
     const p = this.written(parts, Math.min(cur.p, parts.length - 1));
     const b = Math.min(cur.b, parts[p].bars.length - 1);
     cur = { p: p, b: b, h: 0 };
-    this.commit({ parts: parts, menu: null, cur: cur, adv: !!to.adv && !this.filledAfter(parts, cur), toast: message || '', canUndo: !!message, picked: null });
+    this.commit({ meter: meter, parts: parts, menu: null, cur: cur, adv: !!to.adv && !this.filledAfter(parts, cur), toast: message || '', canUndo: !!message, picked: null });
   }
   // the round «+»: one more bar right after the chosen one, ready to be written in (a free one there is used)
   addBar() {
@@ -1018,15 +1111,16 @@ class Arket {
         here = K;
       }
     });
+    const meter = this.remark(next);
     const want = focus || at;
     let p = next.findIndex((x) => !x.ref && x.bars.includes(want));
     if (p < 0) p = this.written(next, next.length - 1);
     const on = this.onward(next, p);
     const message = lost.length ? '«Gjenta ' + lost[0] + '» er fjernet' : written ? '«' + written + '» skrives ut der den kommer først' : '';
-    const hist = d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { key: d.key, minor: d.minor } }]).slice(-60);
-    this.state = Object.assign({}, d, { key: base.key, minor: !!base.minor });
+    const hist = d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { key: d.key, minor: d.minor, meter: d.meter } }]).slice(-60);
+    this.state = Object.assign({}, d, { key: base.key, minor: !!base.minor, meter: meter });
     this.sync(next);
-    this.set({ parts: next, cur: on.cur, adv: on.adv, hist: hist, menu: null, bass: false, bin: null, picked: null, toast: message, canUndo: !!message, keep: null });
+    this.set({ parts: next, cur: on.cur, adv: on.adv, hist: hist, menu: null, bass: false, picked: null, toast: message, canUndo: !!message, keep: null });
     return true;
   }
   // the bars from a to z, counted through the whole chart, go before or after another bar, into the part of that bar
@@ -1041,23 +1135,6 @@ class Arket {
       return this.unrow(rest);
     });
     if (done && kept) { const i = to < a ? to + (behind ? 1 : 0) : to - (z - a + 1) + (behind ? 1 : 0); this.set({ picked: [i, i + z - a] }); }
-    return done;
-  }
-  // the part p begins at another bar
-  moveMark(p, to) {
-    let taken = '';
-    const done = this.reorder((parts) => {
-      const row = this.row(parts), mark = row.find((x) => x.p === p), target = row.filter((x) => x.bar)[to];
-      if (!mark || !target) return null;
-      const before = row[row.indexOf(target) - 1];
-      if (before === mark) return null;
-      if (before && before.name) { taken = before.name; return null; }
-      row.splice(row.indexOf(mark), 1);
-      const i = row.indexOf(target);
-      if (row[i - 1] && row[i - 1].name === '') row[i - 1] = mark; else row.splice(i, 0, mark);
-      return this.unrow(row);
-    });
-    if (taken) this.set({ toast: 'Der starter «' + taken + '»', canUndo: false });
     return done;
   }
   // the bars from a to z become a part of their own; what comes after goes on as the part it was
@@ -1097,7 +1174,7 @@ class Arket {
       return this.unrow(row);
     });
   }
-  // «Rekkefølge»: the parts as they are to come
+  // the parts as they are to come (a part is dragged by its name)
   orderParts(order) {
     if (order.every((v, i) => v === i)) return false;
     return this.reorder((parts) => order.map((i) => parts[i]));
@@ -1113,15 +1190,10 @@ class Arket {
     });
     if (done) this.set({ toast: '«' + name + '» er slettet', canUndo: true });
   }
-  addPartLast(name) {
-    const bar = this.bar();
-    return this.reorder((parts) => parts.concat([{ name: name, bars: [bar] }]), bar);
-  }
   repeatLast(name) { return this.reorder((parts) => parts.concat([this.ref(name)])); }
   nameChosen(menu, name) {
     const picked = this.d().picked;
     if (menu.order === 'mark') this.renameMark(menu.mp, name);
-    else if (menu.order === 'add') this.addPartLast(name);
     else if (picked) this.nameRange(picked[0], picked[1], name);
   }
   // the chords of the bars from a to z, to show what is being dragged
@@ -1154,6 +1226,13 @@ class Arket {
     if (taps.length > 1) this.set({ typing: null, tempo: Math.max(30, Math.min(260, Math.round(60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0])))) });
   }
   finish(go) { this.stopPress(); this.ctx.finish(go); }
+  // «Ny taktart» starts from the time signature that is there
+  openMeter() {
+    const t = this.target(), bar = this.d().parts[t.p].bars[t.b], before = this.d().parts[t.p].bars[t.b - 1];
+    const now = bar ? this.sigName(bar) : before ? before._m : this.d().meter;
+    const [n, unit] = now.split('/').map(Number);
+    this.set({ menu: { p: t.p, b: t.b, sub: 'meter', pad: true }, top: n, unit: unit, one: false, meterNow: now, toast: '', bass: false });
+  }
   openMenu(p, b, sub, pad) { this.set({ menu: { p: p, b: b, sub: sub, pad: pad }, toast: '', bass: false }); }
   press(p, b) {
     this.stopPress();
@@ -1187,20 +1266,21 @@ class Arket {
     const lines = [], lineTops = {};
     let y = 92, barNo = 0, curNo = 1, menuNo = 1, aimY = 0;
     const refTops = {};
-    const alt = { '4/4': '2/4', '3/4': '2/4', '2/4': '3/4', '6/8': '3/8' }[d.meter];
-    let odd = false, carried = '';
+    let carried = '', meterShown = '';
     d.parts.forEach((part, p) => {
       if (part.ref) {
         let row = lines[lines.length - 1];
-        if (!row || !row.isRefs) {
-          row = { isRefs: true, refs: [], bars: [], hasMark: false, style: 'position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:20px;min-height:44px' };
+        // (each on its own line while the parts can be moved)
+        if (!row || !row.isRefs || ordering) {
+          row = { p: p, isRefs: true, refs: [], bars: [], hasMark: false, style: 'position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:20px;min-height:44px' };
           lines.push(row);
           y += 64;
         }
         refTops[p] = y - 44;
         row.refs.push({
           label: part.ref + (part.times > 1 ? ' ×' + part.times : ''),
-          style: this.mark(part.ref.length === 1 && part.times === 1 ? part.ref : 'lang') + ';height:40px;font-size:19px;cursor:pointer',
+          drag: ordering ? 'part:' + p : '',
+          style: this.mark(part.ref.length === 1 && part.times === 1 ? part.ref : 'lang') + ';height:40px;font-size:19px;cursor:pointer' + (ordering ? ';cursor:grab;touch-action:none' : ''),
           tap: () => { if (this.d().screen === 'edit') this.set({ menu: { p: p, b: 0, ref: true, sub: null, pad: false }, toast: '', bass: false }); }
         });
         return;
@@ -1234,11 +1314,11 @@ class Arket {
         if (has) seen = true;
         const many = ghost ? 1 : bar.c.length;
         let sig = '';
-        if (!ghost) { sig = bar.odd ? alt : odd || no === 1 ? d.meter : ''; odd = bar.odd; }
+        if (!ghost) { const m = this.sigName(bar); if (m !== meterShown) sig = m; meterShown = m; }
         const names = ghost ? [''] : bar.c.map((c, h) => (c ? this.chordName(c, K) : h === 0 && tiedIn ? tiedIn : ''));
         const after = ghost ? '' : bar.after;
         const isLast = p === d.parts.length - 1 && b === part.bars.length - 1;
-        const left = (!ghost && bar.before === 'rep' ? 22 : keyBox ? 14 : 12) + (sig ? 22 : 0), edge = after ? 22 : isLast ? 16 : 12;
+        const left = (!ghost && bar.before === 'rep' ? 22 : keyBox ? 14 : 12) + (sig ? (sig.length > 3 ? 34 : 22) : 0), edge = after ? 22 : isLast ? 16 : 12;
         const notes = !ghost && (received || this.needsRhythm(bar)) ? this.rhythm(bar) : null;
         const at = ghost ? [0] : this.places(bar);
         // the room of each chord: its name and the air after it, or the notes written under it
@@ -1269,7 +1349,10 @@ class Arket {
       };
       for (let from = 0; from < infos.length; from += 4) pack(infos.slice(from, from + 4), false);
       rows.forEach((row, r) => {
-        const gap = r === 0 && part.name ? 40 : 20;
+        // in «Flytt» a part with no name has a handle where the name would stand
+        const handle = ordering && !part.name && d.parts.length > 1;
+        const marked = r === 0 && (!!part.name || handle);
+        const gap = marked ? 40 : 20;
         const stacked = row.items.some((it) => it.keyBox && it.bar.ending);
         const lane = stacked ? 48 : row.items.some((it) => it.keyBox) ? 30 : row.items.some((it) => it.bar && (it.bar.ending || it.bar.stop || (it.bar.after === 'rep' && it.bar.times > 2) || it.bar.c.some((c) => !!c && c.fermata))) ? 20 : 0;
         const under = row.items.some((it) => it.notes) ? 36 : 0;
@@ -1346,6 +1429,7 @@ class Arket {
                 if (e && e.stopPropagation) e.stopPropagation();
                 this.stopPress();
                 this.set({ cur: { p: p, b: b, h: h }, adv: false, bass: false });
+                this.hear();
               },
               style: (many > 1 ? 'position:absolute;top:6px;left:' + (left + xs[h] - 3).toFixed(1) + 'px;min-width:' + (c ? 0 : 24) + 'px;padding:0 3px;' : 'flex:1;min-width:0;') + 'height:36px;display:flex;align-items:center;border-radius:7px;white-space:nowrap;font-family:' + chordFont + ';font-size:' + px + 'px;' + (here ? (c ? 'background:#c9d6f0' : 'outline:2px dashed #1f4b99;outline-offset:-2px') : '')
             };
@@ -1381,7 +1465,7 @@ class Arket {
               if (this._long) { this._long = false; return; }
               if (this.d().screen !== 'edit') return;
               if (isNext) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false });
-              else if (!ghost) this.set({ cur: { p: p, b: b, h: 0 }, adv: false, bass: false, toast: '' });
+              else if (!ghost) { this.set({ cur: { p: p, b: b, h: 0 }, adv: false, bass: false, toast: '' }); this.hear(); }
             },
             down: () => { if (!ghost && !ordering) this.press(p, b); },
             up: () => this.stopPress(),
@@ -1397,6 +1481,7 @@ class Arket {
           && !(cb === end && target && target.p === p && target.b > end);
         const right = row.widths.slice(0, k + 1).reduce((a, w) => a + Math.floor(w * 10) / 10, 0);
         lines.push({
+          p: p,
           isRefs: false,
           refs: [],
           plus: plus,
@@ -1405,11 +1490,12 @@ class Arket {
           plusStyle: 'position:absolute;z-index:2;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;' + (cb === end
             ? 'left:' + (right + 1).toFixed(1) + 'px;top:0;width:31px;height:48px'
             : 'left:' + (right - 18).toFixed(1) + 'px;top:30px;width:36px;height:36px'),
-          hasMark: r === 0 && !!part.name,
-          mark: part.name,
-          markDrag: ordering ? 'mark:' + p : '',
-          markTap: () => { if (this.d().order && this.d().screen === 'edit') this.set({ menu: { order: 'mark', mp: p, p: p, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false }); },
-          markStyle: this.mark(part.name) + ';position:absolute;left:0;top:-' + (32 + lane) + 'px' + (ordering ? ';cursor:grab;touch-action:none;background:#e3e9f6;box-shadow:0 0 0 3px #1f4b99' : ''),
+          hasMark: marked,
+          mark: part.name || '≡',
+          markLabel: part.name ? 'Del ' + part.name : 'Del uten navn',
+          markDrag: ordering && d.parts.length > 1 ? 'part:' + p : '',
+          markTap: () => { if (this.d().order && this.d().screen === 'edit') this.set({ menu: { order: 'mark', mp: p, p: p, b: 0, sub: 'markmenu', pad: false }, partName: '', toast: '' }); },
+          markStyle: this.mark(part.name || '≡') + ';position:absolute;left:0;top:-' + (32 + lane) + 'px' + (ordering ? ';cursor:grab;touch-action:none;background:#e3e9f6;box-shadow:0 0 0 3px #1f4b99' : ''),
           // (padding, not margin: a margin under would melt into the one above the next line, and the notes be written over)
           style: 'position:relative;display:flex;margin-top:' + (gap + lane) + 'px;height:48px;padding-bottom:' + under + 'px',
           bars: bars
@@ -1419,7 +1505,7 @@ class Arket {
     });
     const atWork = editing && d.parts.length ? d.parts[d.cur.p].bars[d.cur.b] : null;
     const tallPad = !!atWork && atWork.c.length > 1;
-    const padH = ordering ? 84 : tallPad ? 476 : 372;
+    const padH = ordering ? 84 : tallPad ? 488 : 384;
     const lineAim = editing && !ordering && d.parts.length ? (tallPad ? lineTops[d.cur.p + ':' + d.cur.b] : aimY) || 0 : 0;
     const toBar = d.adv && d.parts.length ? this.target() : d.cur;
     const padKey = d.parts.length ? this.keyAt(d.parts, toBar.p, toBar.b) : { key: d.key, minor: d.minor };
@@ -1452,7 +1538,8 @@ class Arket {
     if (menu) {
       const card = 'position:absolute;width:320px;box-sizing:border-box;background:#fff;border-radius:18px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:10px;display:flex;flex-direction:column;gap:8px;';
       const scroll = this.ctx.scroll ? this.ctx.scroll() : 0, mid = g.sheetX + g.sheetW / 2 - 160;
-      if (menu.sub === 'name' || menu.order) menuStyle = card + 'left:' + mid + 'px;top:' + (g.wide ? 90 : 200) + 'px';
+      if (menu.sub === 'markmenu') { menuTop = 82 + lineTops[menu.mp + ':0'] - scroll + 2; menuStyle = card + 'width:240px;left:' + (g.sheetX + 32) + 'px'; }
+      else if (menu.sub === 'name' || menu.order) menuStyle = card + 'left:' + mid + 'px;top:' + (g.wide ? 90 : 200) + 'px';
       else if (menu.pad) menuStyle = card + (menu.sub === 'other' ? 'width:360px;left:' + (g.w - 380) : 'left:' + (g.w - 340)) + 'px;bottom:90px';
       else if (menu.ref) { menuTop = 82 + refTops[menu.p] - scroll + 50; menuStyle = card + 'left:' + (g.sheetX + 80) + 'px'; }
       else {
@@ -1469,9 +1556,15 @@ class Arket {
       choices = names.map((name) => ({ label: name, pick: () => (menu.order ? this.nameChosen(menu, name) : this.change((parts) => this.newPart(parts, at, name), '')) }));
       choices.push({ label: 'Eget navn …', wide: true, pick: () => this.set({ menu: Object.assign({}, menu, { sub: 'name' }), partName: '' }) });
       // and the parts that are written, to be played again
-      if (!menu.order || menu.order === 'add') [...new Set(d.parts.filter((x) => !x.ref && x.name && x.bars.some((y) => y.c.some(Boolean))).map((x) => x.name))]
-        .forEach((name) => choices.push({ label: 'Gjenta ' + name, wide: true, pick: () => (menu.order ? this.repeatLast(name) : this.addRef(name)) }));
-      if (menu.order === 'mark') choices.push({ label: 'Fjern navnet', wide: true, pick: () => this.dropMark(menu.mp) });
+      if (!menu.order) [...new Set(d.parts.filter((x) => !x.ref && x.name && x.bars.some((y) => y.c.some(Boolean))).map((x) => x.name))]
+        .forEach((name) => choices.push({ label: 'Gjenta ' + name, wide: true, pick: () => this.addRef(name) }));
+      if (menu.order === 'mark' && d.parts[menu.mp].name) choices.push({ label: 'Fjern navnet', wide: true, pick: () => this.dropMark(menu.mp) });
+    }
+    if (menu && menu.sub === 'markmenu') {
+      const part = d.parts[menu.mp];
+      choices = [{ label: part.name ? 'Nytt navn …' : 'Gi navn …', pick: () => this.set({ menu: Object.assign({}, menu, { sub: 'part', root: 'markmenu' }), partName: '' }) }];
+      if (part.name && part.bars.some((x) => x.c.some(Boolean))) choices.push({ label: 'Gjenta nederst', pick: () => this.repeatLast(part.name) });
+      if (d.parts.length > 1) choices.push({ label: 'Slett del', style: 'height:48px;border-radius:12px;background:#fbeaea;color:#a11;font-weight:700', pick: () => this.dropPart(menu.mp) });
     }
     const goSub = (sub) => () => this.set({ menu: Object.assign({}, menu, { sub: sub }) });
     if (menu && menu.sub === 'other') {
@@ -1488,6 +1581,7 @@ class Arket {
             const parts = this.copy(d.parts), c = parts[menu.p].bars[menu.b].c[d.cur.h];
             if (c && !c.nc && !c.rest) { c.q = q; delete c.carried; }
             this.commit({ parts: parts, menu: null });
+            this.hear();
           }
         }));
       });
@@ -1514,7 +1608,6 @@ class Arket {
     const small = (on) => 'height:48px;min-width:0;padding:0;white-space:nowrap;border-radius:12px;font-size:14px;' + (on ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:#111316');
     const marks = mbar ? [
       { label: 'Stopp', pick: onBar((bar) => { bar.stop = !bar.stop; }), style: small(mbar.stop) },
-      { label: alt + '-takt', pick: onBar((bar) => { bar.odd = !bar.odd; }), style: small(mbar.odd) },
       { label: '1. hus', pick: ending(1), style: small(mbar.ending === 1) },
       { label: '2. hus', pick: ending(2), style: small(mbar.ending === 2) },
       { label: 'Fermate', style: small(mbar.c.some((c) => !!c && c.fermata)), pick: () => {
@@ -1562,8 +1655,10 @@ class Arket {
 
     if (menu && menu.sub === 'key') choices = keyChoices({ p: menu.p, b: menu.b }, this.keyAt(d.parts, menu.p, menu.b), false);
 
-    const felt = d.meter !== '6/8' && d.feel !== 'Straight' ? d.feel + ' ' + d.sub + 'ths' : '';
-    const written = [d.tempo ? (d.meter === '6/8' ? '♩. = ' : '♩ = ') + d.tempo : '', felt].filter(Boolean).join('   ');
+    const firstBar = d.parts.length ? d.parts.find((x) => !x.ref)?.bars[0] : null;
+    const six = compound(firstBar ? this.sigName(firstBar) : d.meter);
+    const felt = !six && d.feel !== 'Straight' ? d.feel + ' ' + d.sub + 'ths' : '';
+    const written = [d.tempo ? (six ? '♩. = ' : '♩ = ') + d.tempo : '', felt].filter(Boolean).join('   ');
     const tempoText = written || '+ Tempo og feel';
     const here = d.parts.length ? d.parts[d.cur.p].bars[d.cur.b] : null;
     const armed = !!here && here.c.length > 1 && !here.c[d.cur.h] && !d.adv;
@@ -1572,6 +1667,7 @@ class Arket {
     let beats = [], beatHint = '', beatName = '', canBind = false, tied = false, columns = '';
     if (multi) {
       const at = this.places(here), N = this.slotsIn(here), beat = this.beatOf(here), n = at.length, h = Math.min(d.cur.h, n - 1);
+      const eighths = this.sigOf(here)[1] === 8; // counted one by one
       const sel = here.c[h];
       const hereKey = this.keyAt(d.parts, d.cur.p, d.cur.b);
       beatName = !sel ? '' : sel.rest ? 'pausen' : this.chordName(sel, hereKey);
@@ -1586,24 +1682,24 @@ class Arket {
         const starts = at.indexOf(i);
         let holds = 0;
         at.forEach((a, j) => { if (a <= i) holds = j; });
-        const chosen = holds === h, and = beat === 2 && i % 2 === 1;
-        const num = beat === 3 ? String(i + 1) : and ? 'og' : String(i / 2 + 1);
+        const chosen = holds === h, and = !eighths && i % 2 === 1;
+        const num = eighths ? String(i + 1) : and ? 'og' : String(i / 2 + 1);
         return {
           i: i,
           drag: starts > 0 && here.c[starts] ? 'beat:' + starts : '',
           num: num,
-          label: beat === 3 ? 'Åttedel ' + num : and ? 'Slag ' + ((i + 1) / 2) + '-og' : 'Slag ' + num,
+          label: eighths ? 'Åttedel ' + num : and ? 'Slag ' + ((i + 1) / 2) + '-og' : 'Slag ' + num,
           text: starts < 0 ? (and ? '' : '–') : !here.c[starts] ? '?' : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
           style: 'height:54px;min-width:0;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (chosen ? '#e3e9f6' : and ? '#fff' : '#eef0f3') + (chosen && starts === h ? ';box-shadow:inset 0 0 0 2px #1f4b99' : and && !chosen ? ';box-shadow:inset 0 0 0 1px #d9dce2' : ''),
           textStyle: 'font-family:' + keyFont + ';font-size:21px;line-height:24px;min-height:24px;pointer-events:none;color:' + (starts < 0 ? '#8b919c' : '#111316'),
           tap: () => {
-            if (starts >= 0) this.set({ cur: { p: d.cur.p, b: d.cur.b, h: starts }, adv: d.adv && starts === h, bass: false });
+            if (starts >= 0) { this.set({ cur: { p: d.cur.p, b: d.cur.b, h: starts }, adv: d.adv && starts === h, bass: false }); this.hear(); }
             else if (h > 0) this.moveChord(h, i);
           }
         };
       });
       // a cell grows to hold its chord, and the others give way
-      columns = beat === 2 ? 'repeat(' + N / 2 + ',minmax(max-content,1.35fr) minmax(max-content,1fr))' : 'repeat(' + N + ',minmax(max-content,1fr))';
+      columns = !eighths ? 'repeat(' + N / 2 + ',minmax(max-content,1.35fr) minmax(max-content,1fr))' : 'repeat(' + N + ',minmax(max-content,1fr))';
     }
 
     const listMinor = d.keysFor ? d.keysFor.minor : d.minor;
@@ -1622,7 +1718,25 @@ class Arket {
       };
     };
 
+    const metering = !!menu && menu.sub === 'meter';
+    const at = metering ? { p: menu.p, b: menu.b } : null;
+    const own = metering ? d.top + '/' + d.unit : '';
+    const steps = [2, 4, 8];
     const vals = {
+      menuMeter: metering,
+      meterKeys: metering ? METERS.map((m) => ({ label: m, pick: () => this.setMeter(at, m, d.one),
+        style: 'height:48px;min-width:0;padding:0;border-radius:12px;' + (m === d.meterNow ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:#111316') })) : [],
+      fromHere: () => this.set({ one: false }),
+      onlyHere: () => this.set({ one: true }),
+      fromStyle: this.pill(!d.one) + ';flex:1;min-width:0;padding:0 8px;font-size:15px',
+      oneStyle: this.pill(!!d.one) + ';flex:1.4;min-width:0;padding:0 8px;font-size:15px',
+      stepStyle: 'width:44px;height:44px;border-radius:22px;background:#e4e6ea;font-size:24px;padding:0',
+      topNow: d.top, unitNow: d.unit, ownName: own,
+      lessTop: () => this.set({ top: Math.max(1, d.top - 1) }),
+      moreTop: () => this.set({ top: Math.min(15, d.top + 1) }),
+      lessUnit: () => this.set({ unit: steps[Math.max(0, steps.indexOf(d.unit) - 1)] }),
+      moreUnit: () => this.set({ unit: steps[Math.min(2, steps.indexOf(d.unit) + 1)] }),
+      useOwn: () => this.setMeter(at, own, d.one),
       hasBeats: multi,
       beats: beats,
       beatHint: beatHint,
@@ -1651,8 +1765,20 @@ class Arket {
       // beside the sheet each group has its own line (signs, endings, the rest); below it they share one
       modsStyle: g.wide ? 'display:flex;flex-direction:column;gap:8px' : 'display:flex;flex-wrap:wrap;gap:8px',
       groupStyle: g.wide ? 'display:flex;gap:8px' : 'display:contents',
-      actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 2 : 4) + ',minmax(0,1fr));gap:10px;border-top:1px solid #e4e6ea;padding-top:10px',
-      actStyle: 'height:54px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0',
+      actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 3 : 5) + ',minmax(0,1fr));gap:8px;border-top:1px solid #e4e6ea;padding-top:10px',
+      actStyle: 'height:66px;min-width:0;padding:0;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:15px;white-space:nowrap',
+      iconRow: 'height:28px;display:flex;align-items:center;justify-content:center;gap:4px',
+      boxed: 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:25px;height:22px;border:2px solid #111316;border-radius:7px;font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:14px',
+      padMeter: () => this.openMeter(),
+      soundPressed: this.ctx.soundOn && this.ctx.soundOn() ? 'true' : 'false',
+      soundWaves: this.ctx.soundOn && this.ctx.soundOn() ? 'M15 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12' : 'M16 9l5 6M21 9l-5 6',
+      soundStyle: 'width:48px;height:48px;flex:none;padding:0;border-radius:12px;display:flex;align-items:center;justify-content:center;' + (this.ctx.soundOn && this.ctx.soundOn() ? 'background:#e3e9f6;color:#1f4b99;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:#5a606b'),
+      toggleSound: () => {
+        const on = !(this.ctx.soundOn && this.ctx.soundOn());
+        if (this.ctx.setSound) this.ctx.setSound(on);
+        this.set({});
+        if (on) this.hear();
+      },
       rootStyle: 'position:relative;width:' + g.w + 'px;height:' + g.h + 'px;overflow:hidden;background:#e4e6ea;font-family:Fortegn,\'Atkinson Hyperlegible\',system-ui,sans-serif;font-size:17px;color:#111316',
       backdrop: 'position:absolute;left:0;top:0;width:' + g.w + 'px;height:' + g.h + 'px;background:rgba(17,19,22,.12)',
       formStyle: 'position:absolute;left:' + g.formX + 'px;width:700px;top:96px;background:#fff;border-radius:22px;box-shadow:0 8px 30px rgba(17,19,22,.16);padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px',
@@ -1661,39 +1787,24 @@ class Arket {
       isSheet: !isForm,
       editing: editing,
       viewing: viewing,
+      topRight: isForm || (editing && !ordering),
+      writingSheet: editing && !ordering,
       ordering: ordering,
       padOpen: editing && !ordering,
       toOrder: () => this.set({ order: true, picked: null, menu: null, bass: false, keys: false, tempoOpen: false, toast: '' }),
-      toWrite: () => this.set({ order: false, picked: null, list: false, menu: null, toast: '' }),
+      toWrite: () => this.set({ order: false, picked: null, menu: null, toast: '' }),
       orderStyle: 'position:absolute;background:#fff;border-radius:22px;box-shadow:0 -2px 16px rgba(17,19,22,.14);padding:12px 14px;display:flex;gap:10px;box-sizing:border-box;' + (g.wide ? 'left:' + (g.sheetX + g.sheetW + 10) + 'px;right:' + g.sheetX + 'px;top:82px;flex-direction:column;' : 'left:10px;right:10px;bottom:10px;height:' + padH + 'px;align-items:center;'),
       hintStyle: (g.wide ? '' : 'flex:1;') + 'min-width:0;color:#5a606b;font-size:16px;line-height:20px;text-align:center',
-      orderHint: d.picked ? (d.picked[0] === d.picked[1] ? '1 takt' : d.picked[1] - d.picked[0] + 1 + ' takter') : 'Dra takter og delnavn',
+      orderHint: d.picked ? (d.picked[0] === d.picked[1] ? '1 takt' : d.picked[1] - d.picked[0] + 1 + ' takter') : 'Dra takter og deler',
       nameStyle: 'height:52px;padding:0 16px;border-radius:12px;white-space:nowrap;' + (d.picked ? 'background:#1f4b99;color:#fff;font-weight:700' : 'background:#f4f5f7;color:#8b919c'),
       nameBars: () => {
         if (!this.d().picked) { this.set({ toast: 'Trykk på takter først', canUndo: false }); return; }
-        this.set({ menu: { order: 'name', p: 0, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false });
+        this.set({ menu: { order: 'name', p: 0, b: 0, sub: 'part', pad: false }, partName: '', toast: '' });
       },
-      openList: () => this.set({ list: true, picked: null, menu: null, bin: null, toast: '' }),
-      closeList: () => this.set({ list: false, bin: null }),
-      listOpen: ordering && d.list,
-      // on a wide screen it takes the whole column beside the sheet, so that nothing of the buttons there shows behind it
-      listStyle: 'position:absolute;box-sizing:border-box;background:#fff;border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:12px;display:flex;flex-direction:column;gap:10px;' + (g.wide ? 'left:' + (g.sheetX + g.sheetW + 10) + 'px;right:' + g.sheetX + 'px;top:82px;bottom:10px' : 'width:420px;max-height:' + (g.h - 110) + 'px;left:' + (g.w - 420) / 2 + 'px;bottom:' + (padH + 20) + 'px'),
-      orderRows: ordering && d.list ? d.parts.map((part, i) => {
-        const name = part.ref || part.name || 'Uten navn', n = part.ref ? 0 : part.bars.filter((x) => this.filled(x)).length;
-        return {
-          i: i, name: name, grip: 'row:' + i, swipe: 'swipe:' + i, gripLabel: 'Flytt ' + name, bin: d.bin === i, cross: d.bin !== i, dropLabel: 'Slett ' + name,
-          info: part.ref ? 'Gjenta' + (part.times > 1 ? ' ×' + part.times : '') : n ? n + (n === 1 ? ' takt' : ' takter') : 'tom',
-          nameStyle: 'font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (part.ref ? 'font-style:italic' : part.name ? 'font-weight:700' : 'color:#5a606b'),
-          style: 'display:flex;align-items:center;flex:none;background:#f4f5f7;border-radius:12px;position:relative',
-          context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.set({ bin: i }); },
-          drop: () => this.dropPart(i)
-        };
-      }) : [],
-      addPart: () => this.set({ menu: { order: 'add', p: 0, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false }),
       asking: !!d.asking,
       leave: () => {
         if (!this.changed()) { if (this.ctx.cancel) this.ctx.cancel(); return; }
-        this.set({ asking: true, menu: null, keys: false, tempoOpen: false, list: false, toast: '', bass: false });
+        this.set({ asking: true, menu: null, keys: false, tempoOpen: false, toast: '', bass: false });
       },
       keepOn: () => this.set({ asking: false }),
       dropAll: () => { if (this.ctx.cancel) this.ctx.cancel(); },
@@ -1745,6 +1856,11 @@ class Arket {
       lineAim: lineAim,
       seen: g.wide ? g.sheetH : g.h - 82 - padH - 10,
       lines: lines,
+      groups: lines.reduce((out, ln) => {
+        const last = out[out.length - 1];
+        if (last && last.p === ln.p) last.lines.push(ln); else out.push({ p: ln.p, lines: [ln] });
+        return out;
+      }, []),
       done: () => this.finish(),
       toSongs: () => this.finish('songs'),
       toSets: () => this.finish('sets'),
@@ -1776,7 +1892,7 @@ class Arket {
       tempoText: tempoText,
       tempoShown: tempoText.replace(/^♩\.?/, ''),
       hasNote: !!d.tempo,
-      hasDot: !!d.tempo && d.meter === '6/8',
+      hasDot: !!d.tempo && six,
       tempoStyle: 'position:absolute;left:0;top:56px;height:30px;padding:0 8px 0 0;border-radius:8px;white-space:pre;font-family:Fortegn,Edwin,Georgia,serif;font-size:19px;font-weight:700;background:transparent;color:' + (written ? '#111316' : '#1f4b99') + ';cursor:' + (editing ? 'pointer' : 'default'),
       tap: () => this.tap(),
       bpmValue: d.typing !== null ? d.typing : d.tempo ? String(d.tempo) : '',
@@ -1787,7 +1903,7 @@ class Arket {
       endBpm: () => this.set({ typing: null }),
       slower: () => this.set({ tempo: Math.max(30, (d.tempo || 101) - 1), typing: null }),
       faster: () => this.set({ tempo: Math.min(260, (d.tempo || 99) + 1), typing: null }),
-      hasFeel: d.meter !== '6/8',
+      hasFeel: !six,
       feels: ['Straight', 'Swing', 'Shuffle'].map((f) => ({ label: f, style: this.pill(d.feel === f), pick: () => this.set({ feel: f, tempo: d.tempo || 100 }) })),
       subs: [8, 16].map((n) => ({ label: n + 'ths', style: this.pill(d.sub === n), pick: () => this.set({ sub: n, tempo: d.tempo || 100 }) })),
       marks: marks,
@@ -1812,14 +1928,14 @@ class Arket {
       }, 'Gjentakelse fjernet'),
       menuOpen: !!menu,
       menuStyle: menuStyle,
-      menuTitle: !menu ? '' : menu.order ? (menu.order === 'add' ? 'Ny del' : menu.order === 'mark' ? (d.parts[menu.mp] || {}).name || '' : 'Gi navn') : isRef ? mpart.ref : menu.sub === 'other' ? 'Flere' : menu.sub === 'key' ? 'Ny toneart herfra' : menu.sub === 'next' ? 'Neste takt' : menu.sub === 'part' || menu.sub === 'name' || menu.pad ? 'Ny del' : 'Takt',
+      menuTitle: !menu ? '' : menu.order ? (menu.order === 'mark' ? (d.parts[menu.mp] || {}).name || 'Del uten navn' : 'Gi navn') : isRef ? mpart.ref : menu.sub === 'other' ? 'Flere' : menu.sub === 'key' ? 'Ny toneart herfra' : menu.sub === 'meter' ? 'Ny taktart' : menu.sub === 'next' ? 'Neste takt' : menu.sub === 'part' || menu.sub === 'name' || menu.pad ? 'Ny del' : 'Takt',
       menuPart: mpart && !menu.pad && !menu.order ? mpart.name : '',
       menuMain: !!menu && !menu.sub && !menu.ref,
-      menuSub: !!menu && (menu.sub === 'part' || menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'other'),
+      menuSub: !!menu && (menu.sub === 'part' || menu.sub === 'markmenu' || menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'other'),
       menuTop: menuTop,
-      canBack: !!menu && (menu.order ? menu.sub === 'name' : !menu.pad && menu.sub !== 'next' && menu.sub !== 'other'),
+      canBack: !!menu && (menu.order ? menu.sub === 'name' || (menu.order === 'mark' && menu.sub === 'part') : !menu.pad && menu.sub !== 'next' && menu.sub !== 'other'),
       choices: choices.map((c) => Object.assign({ style: 'height:48px;border-radius:12px;background:#e4e6ea' + (c.wide ? ';grid-column:1/-1' : '') }, c)),
-      choicesStyle: 'display:grid;gap:6px;grid-template-columns:' + (menu && (menu.sub === 'next' || menu.sub === 'key') ? 'minmax(0,1fr)' : menu && menu.sub === 'other' ? 'repeat(12,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'),
+      choicesStyle: 'display:grid;gap:6px;grid-template-columns:' + (menu && (menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'markmenu') ? 'minmax(0,1fr)' : menu && menu.sub === 'other' ? 'repeat(12,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'),
       closeMenu: () => { if (this._long) { this._long = false; return; } this.set({ menu: null }); },
       back: () => this.set({ menu: Object.assign({}, menu, { sub: menu.sub === 'name' ? 'part' : menu.root || null }) }),
       menuName: !!menu && menu.sub === 'name',
@@ -1829,7 +1945,7 @@ class Arket {
       nameIt: nameIt,
       insBefore: () => this.change((parts) => { parts[menu.p].bars.splice(menu.b, 0, this.bar()); return { cur: { p: menu.p, b: menu.b } }; }, 'Takt satt inn'),
       insAfter: () => this.change((parts) => { parts[menu.p].bars.splice(menu.b + 1, 0, this.bar()); return { cur: { p: menu.p, b: menu.b + 1 } }; }, 'Takt satt inn'),
-      clearBar: () => this.change((parts) => { const key = parts[menu.p].bars[menu.b].key; parts[menu.p].bars[menu.b] = this.bar(); if (key) parts[menu.p].bars[menu.b].key = key; return { cur: { p: menu.p, b: menu.b } }; }, 'Takt tømt'),
+      clearBar: () => this.change((parts) => { const was = parts[menu.p].bars[menu.b], bar = this.bar(); if (was.key) bar.key = was.key; bar._m = was._m; parts[menu.p].bars[menu.b] = bar; return { cur: { p: menu.p, b: menu.b } }; }, 'Takt tømt'),
       deleteBar: () => this.change((parts) => {
         if (parts.length === 1 && parts[0].bars.length === 1) { parts[0].bars[0] = this.bar(); return; }
         const gone = parts[menu.p].bars.splice(menu.b, 1)[0];
@@ -1843,7 +1959,7 @@ class Arket {
       toast: d.toast,
       canUndo: d.canUndo,
       hush: () => this.set({ toast: '', canUndo: false }),
-      toastStyle: 'position:absolute;left:' + (g.sheetX + g.sheetW / 2) + 'px;transform:translateX(-50%);' + (ordering && d.list ? 'top:92px' : 'bottom:' + (g.wide ? '24px' : padH + 22 + 'px')) + ';display:flex;align-items:center;gap:12px;white-space:nowrap;background:#111316;color:#fff;border-radius:14px;padding:6px 8px 6px 18px;box-shadow:0 6px 24px rgba(17,19,22,.3)'
+      toastStyle: 'position:absolute;left:' + (g.sheetX + g.sheetW / 2) + 'px;transform:translateX(-50%);' + 'bottom:' + (g.wide ? '24px' : padH + 22 + 'px') + ';display:flex;align-items:center;gap:12px;white-space:nowrap;background:#111316;color:#fff;border-radius:14px;padding:6px 8px 6px 18px;box-shadow:0 6px 24px rgba(17,19,22,.3)'
     };
     ['', 'double', 'rep'].forEach((kind, i) => {
       vals['bf' + i] = mbar && !menu.sub ? barline('before', kind) : () => {};
@@ -1886,7 +2002,7 @@ function fileName(q,jazz){
    the rhythm under the bars, where the key changes, the pauses, and which bars are repeats written out in full
    (they stand as «Gjenta: Vers» on the sheet). Everything is found by the number of the bar in the file. */
 function build(state,hb){
-  const a=new Arket(state,{hb}),parts=state.parts,jazz=state.look==='jazz';
+  const a=new Arket(state,{hb}),parts=a.d().parts,jazz=state.look==='jazz';
   const list=[],copies=[];
   parts.forEach((part,p)=>{
     if(part.ref){
@@ -1908,7 +2024,8 @@ function build(state,hb){
   const tpc=(i,K,s)=>a.lineOf(i,K,s)+14;
   const shape={rhythm:{},keys:{},silent:[],pauses:{},copies};
   let carried=false,key=null,written=0;
-  const felt=state.meter!=='6/8'&&state.feel!=='Straight'?state.feel+' '+state.sub+'ths':'';
+  const six=compound(list.length?a.sigName(list[0].bar):state.meter);
+  const felt=!six&&state.feel!=='Straight'?state.feel+' '+state.sub+'ths':'';
   const bars=list.map((it,i)=>{
     const{bar,K}=it,sig=a.sigOf(bar),N=a.slotsIn(bar),at=a.places(bar),prev=list[i-1],next=list[i+1];
     const chords=[];
@@ -1932,7 +2049,6 @@ function build(state,hb){
     const texts=[];
     if(bar.stop)texts.push({kind:'text',words:'Stopp',raw:'<b>Stopp</b>'});
     if(!i&&(state.tempo||felt)){
-      const six=state.meter==='6/8';
       const raw=[state.tempo?'<sym>metNoteQuarterUp</sym>'+(six?'<sym>metAugmentationDot</sym>':'')+' = '+state.tempo:'',felt].filter(Boolean).join('   ');
       texts.push(state.tempo?{kind:'tempo',words:raw,raw,bpm:state.tempo*(six?1.5:1)}:{kind:'text',words:raw,raw});
     }
@@ -2028,7 +2144,7 @@ function make(n){
 }
 
 /* ---------- dragging ---------- */
-// Bars and part names («Endre form»), the rows of «Rekkefølge» and the chords between the beats. A mouse drags at once.
+// Bars and whole parts («Flytt») and the chords between the beats. A mouse drags at once.
 // A finger drags a bar when it has rested on it a moment, or goes sideways: going up or down, it scrolls the sheet.
 function dragging(box){
   let drag=null,spoilt=null,until=0;
@@ -2049,11 +2165,19 @@ function dragging(box){
   function begin(){
     const{kind,n,el}=drag,a=now.arket;
     drag.live=true;clearTimeout(drag.hold);drag.hold=null;
-    if(kind==='row'){
-      drag.rad=el.closest('[data-row]');
-      const r=drag.rad.getBoundingClientRect();
-      drag.grab=drag.y0-r.top;drag.scale=r.height/drag.rad.offsetHeight||1;
-      drag.rad.style.zIndex='1';drag.rad.style.boxShadow='0 6px 18px rgba(17,19,22,.3)';
+    if(kind==='part'){
+      // the parts draw together into blocks, and the one that is held is lifted
+      const rad=drag.rad=el.closest('[data-part]'),list=rad.parentElement,blocks=[...list.children];
+      const was=new Map(blocks.map(b=>[b,b.getBoundingClientRect().top])),held=drag.y0-rad.getBoundingClientRect().top;
+      for(const b of blocks)b.style.cssText='display:flow-root;background:#f4f5f7;border-radius:14px;margin:0 -12px 10px;padding:0 12px 10px';
+      rad.style.cssText+=';position:relative;z-index:2;background:#fff;box-shadow:inset 0 0 0 2px #1f4b99,0 10px 26px rgba(17,19,22,.28)';
+      const r=rad.getBoundingClientRect();
+      drag.scale=r.height/rad.offsetHeight||1;drag.grab=Math.min(held,r.height-20*drag.scale);
+      drag.gap=document.createElement('div');
+      drag.gap.style.cssText='position:absolute;left:-12px;right:-12px;box-sizing:border-box;border:2px dashed #1f4b99;border-radius:14px;background:#eef2fb;pointer-events:none';
+      list.parentElement.style.position='relative';list.parentElement.insertBefore(drag.gap,list);
+      list.style.zIndex='1';
+      if(!still.matches)for(const b of blocks)if(b!==rad)b.animate([{transform:'translateY('+(was.get(b)-b.getBoundingClientRect().top)/drag.scale+'px)'},{transform:'none'}],{duration:180,easing:'ease-out'});
       drag.frame=requestAnimationFrame(creep);
       return;
     }
@@ -2072,9 +2196,9 @@ function dragging(box){
   // near the top or the foot of the sheet it scrolls along
   function creep(){
     if(!drag?.live||!now)return;
-    const row=drag.kind==='row',sheet=row?drag.rad.parentElement:box.querySelector('[data-sheet]');
+    const sheet=box.querySelector('[data-sheet]');
     if(sheet&&drag.moved){
-      const r=sheet.getBoundingClientRect(),over=r.top+(row?40:70)-drag.y,under=drag.y-(r.bottom-(row?40:150));
+      const r=sheet.getBoundingClientRect(),over=r.top+70-drag.y,under=drag.y-(r.bottom-150);
       const by=over>0?-Math.min(14,over/5):under>0?Math.min(14,under/5):0;
       if(by){const was=sheet.scrollTop;sheet.scrollTop+=by;if(sheet.scrollTop!==was)follow();}
     }
@@ -2083,18 +2207,18 @@ function dragging(box){
   function follow(){
     const{kind,x,y}=drag;
     if(drag.chip){const w=drag.chip.offsetWidth;drag.chip.style.left=Math.max(4,Math.min(x-w/2,innerWidth-w-4))+'px';drag.chip.style.top=Math.max(4,y-66)+'px';}
-    if(kind==='bar'||kind==='mark'){
+    if(kind==='bar'){
       const el=barAt(x,y);if(!el)return;
-      const r=el.getBoundingClientRect(),behind=kind==='bar'&&x>r.left+r.width/2;
+      const r=el.getBoundingClientRect(),behind=x>r.left+r.width/2;
       drag.to=numberOf(el);drag.behind=behind;
       Object.assign(drag.line.style,{left:(behind?r.right:r.left)-2+'px',top:r.top+'px',height:r.height+'px'});
     }else if(kind==='beat'){
       let best=null,least=Infinity;
       for(const el of all('[data-beat]')){const r=el.getBoundingClientRect(),far=Math.abs(x-r.left-r.width/2);if(far<least){least=far;best=el;}}
       if(drag.over!==best){if(drag.over)drag.over.style.outline='';drag.over=best;if(best)best.style.outline='3px solid #1f4b99';}
-    }else if(kind==='row'){
+    }else if(kind==='part'){
       const{rad,scale,grab}=drag,list=rad.parentElement;
-      // where a row stands, not where it is seen while it is still on its way there: else two rows keep changing places
+      // where a part stands, not where it is seen while it is still on its way there: else two rows keep changing places
       const middle=r=>{const b=r.getBoundingClientRect(),t=getComputedStyle(r).transform;return b.top-(t==='none'?0:new DOMMatrix(t).m42*scale)+b.height/2;};
       rad.style.transform='';
       const top=y-grab,height=rad.getBoundingClientRect().height;
@@ -2102,10 +2226,11 @@ function dragging(box){
       let other;
       while((other=rad.previousElementSibling)&&top<middle(other))step(other,()=>list.insertBefore(other,rad.nextSibling));
       while((other=rad.nextElementSibling)&&top+height>middle(other))step(other,()=>list.insertBefore(other,rad));
-      rad.style.transform='translateY('+(top-rad.getBoundingClientRect().top)/scale+'px)';
+      Object.assign(drag.gap.style,{top:list.offsetTop+rad.offsetTop+'px',height:rad.offsetHeight+'px'});
+      rad.style.transform='translateY('+(top-rad.getBoundingClientRect().top)/scale+'px) rotate(-.4deg)';
     }
   }
-  // a row that makes way is seen to do it
+  // a part that makes way is seen to do it
   function step(row,move){
     const was=row.getBoundingClientRect().top;
     move();
@@ -2115,16 +2240,17 @@ function dragging(box){
     const d=drag;if(!d)return;
     drag=null;clearTimeout(d.hold);cancelAnimationFrame(d.frame);
     removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',cancel);
-    d.chip?.remove();d.line?.remove();d.dim?.forEach(x=>{x.style.opacity='';});
+    d.chip?.remove();d.line?.remove();d.gap?.remove();d.dim?.forEach(x=>{x.style.opacity='';});
     if(d.over)d.over.style.outline='';
-    let order=null;
-    if(d.rad){order=[...d.rad.parentElement.children].map(r=>Number(r.getAttribute('data-row')));d.rad.style.transform=d.rad.style.zIndex=d.rad.style.boxShadow='';}
-    if(!d.live||!d.moved||!now)return;
-    spoil(d.el);
-    if(!drop){if(order){order.sort((a,b)=>a-b);const list=d.rad.parentElement;order.forEach(i=>list.append(list.querySelector('[data-row="'+i+'"]')));}return;}
+    const order=d.rad?[...d.rad.parentElement.children].map(r=>Number(r.getAttribute('data-part'))):null;
+    if(!d.live||!now)return;
+    // the sheet is drawn again, so that the blocks open up (and go back where they were, if the drag was given up)
     const a=now.arket;
+    if(order)a.set({});
+    if(!d.moved)return;
+    spoil(d.el);
+    if(!drop)return;
     if(d.kind==='bar'&&d.to!==undefined)a.moveBars(d.from[0],d.from[1],d.to,d.behind);
-    else if(d.kind==='mark'&&d.to!==undefined)a.moveMark(d.n,d.to);
     else if(d.kind==='beat'&&d.over)a.dragChord(d.n,Number(d.over.getAttribute('data-beat')));
     else if(order)a.orderParts(order);
   }
@@ -2133,11 +2259,6 @@ function dragging(box){
     drag.x=e.clientX;drag.y=e.clientY;
     const dx=drag.x-drag.x0,dy=drag.y-drag.y0;
     if(!drag.moved&&Math.hypot(dx,dy)<8)return;
-    if(drag.kind==='swipe'){
-      if(Math.abs(dy)>Math.abs(dx)){end(false);return;}
-      if(Math.abs(dx)>30){spoil(drag.el);now.arket.set({bin:dx<0?drag.n:null});end(false);}
-      return;
-    }
     if(drag.hold&&Math.abs(dy)>Math.abs(dx)){end(false);return;} // the finger is scrolling
     drag.moved=true;
     if(!drag.live)begin();
@@ -2164,14 +2285,15 @@ function dragging(box){
 let now=null; // {box, root, arket, opts, geo, scale, sig}
 // an empty chart, at the form
 const fresh=()=>({screen:'form',title:'',composer:'',key:0,minor:false,meter:'4/4',parts:[],cur:{p:0,b:0,h:0},adv:false,hist:[],menu:null,bass:false,toast:'',
-  canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:'',
-  order:false,picked:null,list:false,bin:null,asking:false});
+  canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,top:4,unit:4,one:false,meterNow:'4/4',keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:'',
+  order:false,picked:null,asking:false});
 // what of the state is the chart itself, and worth keeping
 const KEPT=['title','composer','noted','key','minor','meter','look','tempo','feel','sub','parts','cur','adv'];
-const kept=state=>JSON.parse(JSON.stringify(Object.fromEntries(KEPT.map(k=>[k,state[k]]))));
+const kept=state=>JSON.parse(JSON.stringify(Object.fromEntries(KEPT.map(k=>[k,state[k]])),unstamped));
 // a chart that was kept, ready to go on with: the cursor on the last bar written
 function resume(saved){
   const state=Object.assign(fresh(),JSON.parse(JSON.stringify(saved)),{screen:'edit'});
+  modern(state.parts,state.meter);
   if(!state.parts.length)state.parts=[{name:'',bars:[new Arket(state).bar()]}];
   if(!saved.cur){
     state.cur={p:0,b:0,h:0};
@@ -2215,7 +2337,7 @@ function keys(e){
   if(e.key==='Escape'){
     e.preventDefault();
     if(d.menu||d.keys||d.tempoOpen||d.asking)now.arket.set({menu:null,keys:false,keysFor:null,tempoOpen:false,asking:false});
-    else if(d.list||d.picked)now.arket.set({list:false,picked:null,bin:null});
+    else if(d.picked)now.arket.set({picked:null});
     else if(d.order)now.arket.set({order:false});
   }
   else if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();now.arket.undo();}
@@ -2237,7 +2359,7 @@ function open(opts){
   // Holding a bar opens its menu, and the click that may follow the hold is not to close it. An iPad gives none:
   // whatever is touched next is a tap of its own.
   box.addEventListener('pointerdown',()=>{if(now)now.arket._long=false;},true);
-  const ctx={hb:opts.hb,base:opts.base,untitled:opts.untitled,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
+  const ctx={sound:opts.sound,soundOn:opts.soundOn,setSound:opts.setSound,hb:opts.hb,base:opts.base,untitled:opts.untitled,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
     update:()=>{if(!now)return;paint();const d=now.arket.d();if(d.screen==='edit'||d.setup)opts.onDraft?.(kept(d));},
     cancel:()=>opts.onCancel?.(),
     finish:go=>{const d=now.arket.d();opts.onFinish?.(kept(d),go);}};

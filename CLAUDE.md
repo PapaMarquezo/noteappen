@@ -32,7 +32,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - A line of a chord sheet or of the notes does not leave one bar alone: the bars are shared between the lines.
 - Chord names are the same on the chord sheet as in the notes. «Enkel» only changes a chord where that makes it
   easier to read. A chord in brackets above another is an alternative, and is on the chord sheet too.
-- The chords of a line stand level, and ties and slurs stay at their notes.
+- The chords of a line stand level, and ties and slurs stay at their notes. A chord over a slur of low notes is not
+  moved out of the slur's way (`calmSlurs`), or the engine lifts the slur high; only where the chord names have room.
 - Notes that can fit one page, by drawing the lines closer and then shrinking a little, are not split over two.
 - After a change to the service worker or `local.js`, check that a refresh still brings the new version.
 - On a first visit the songs come first, then the engine, and the app's files are stored after that (`noteapp-warm`).
@@ -72,8 +73,10 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   behind it. Deleting the song that is open leaves the panel, with the first screen behind, and «Angre» puts the song
   back on the screen too.
 - While it plays, a small bar (Stopp, tempo, bar and feel) stands where the transposing is. A tap on the page folds
-  the playback box to that bar, so that every bar can be tapped. «Stopp» keeps the bar; only the headphones take it
-  away. A bar tapped as the start stands in it as «Fra takt N ✕», and a second tap on the same bar clears it too.
+  the playback box to that bar, so that every bar can be tapped. A bar tapped as the start stands in it as
+  «Fra takt N ✕», and a second tap on the same bar clears it too.
+- Only «Stopp» stops what sounds. The headphones bring the box up (also from the small bar); an open box folds to the
+  bar while it plays or counts, and closes when it is silent. The metronome is the same.
 - «Enkel»/«Vanlig» is kept for each song on the device.
 - A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt», and replacing can be
   undone, like removing a song or a setlist.
@@ -85,14 +88,15 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   to tap, a name under each button at the top, instrument, the newest setlist), with no button to get past it. Later
   the song that was open last comes back (`noteapp-last`). «⋯» → «Slik bruker du appen» lays the first screen over
   the song again. No sheet is ever needed to reach the buttons.
-- The headphones open the panel and close it (there is no ✕), and nothing sounds before «Start». It has two tabs,
+- The headphones open the panel and close it (there is no ✕; see above), and nothing sounds before «Start». It has two tabs,
   «Avspilling» and «Metronom»; the last one used comes back. In «Avspilling»: Start (which says the bar it begins at),
   tempo with 25–100 %, then the instruments as chips («Klikk» is one of them), then feel as one line that opens, then
   count-in.
   A tap on a bar marks where it starts (and jumps there when it is playing). The chords give piano, bass and drums, the
   notes give the melody (text sheets are not played). It plays what the sheet says (repeats, endings, D.S., coda) in the
   sounding key shown. The logic is in `kilde/src/spill.js` (`node kilde/test/test_spill.js`); the sounds in `lyd/` are
-  made by `kilde/lyd/lag_lyder.py`.
+  made by `kilde/lyd/lag_lyder.py`, except the piano: a sampled grand (Salamander, CC BY 3.0) in `kilde/lyd/`, made by
+  `lag_piano.py` and laid into `lyd/` by `bygg.py`.
 - Feel: «Straight», «Swing» (ride cymbal) or «Shuffle», in 8ths or 16ths. It is read from the words of the notes (or swing
   set in the file), can be changed, and is kept for each song on the device. The engine plays straight: the feel is made
   in `spill.js`, also for the melody and the MIDI file. 6/8 and the like has no choice.
@@ -151,10 +155,19 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   `kilde/`, `test/`, the docs and nothing built in the root (`git checkout HEAD -- index.html local.js skjema.js sw.js LISENSER.txt`, and remove new files in `fonts/`).
 - «Egne akkordskjemaer» is a setlist the app keeps for the owner: it is made from the charts there are, new ones go to
   the bottom, and deleted by the owner it stays away until a new chart is made.
-- «Endre form» in the chart editor moves bars and part names by dragging; «Rekkefølge» lists the parts, ✕ takes one
-  away and «Ferdig» closes it. Every bar keeps its key when it moves. «Ny del» and «+» never write over a bar that is
-  written.
-- «Fermate» is under «Endre takt …»: it is rarely used and has no key of its own. It stands on the chosen chord and
+- The five buttons under the chord keys have a small picture and a short name: «Ny del», «Flytt», «Takten»,
+  «Toneart», «Taktart».
+- «Flytt» moves bars by dragging, and a whole part by dragging its name (a part with no name has a «≡» handle); the
+  parts draw together into blocks and make way while one is held. A tap on the name gives «Nytt navn …», «Gjenta
+  nederst» and «Slett del». «Avbryt» and «Ferdig» at the top are gone meanwhile; «Ferdig» stands at the foot. Every
+  bar keeps its key and time signature when it moves. «Ny del» and «+» never write over a bar that is written.
+- «Taktart» changes the time signature «Herfra» (until the next change; from the first bar it is the song's) or «Bare
+  denne takta», with the usual ones as buttons and any other with − and +. A change that leaves no room for the chords
+  of a bar is refused. Playback, MIDI and MusicXML follow. In the model `bar.meter` is a change from that bar,
+  `bar.own` the one bar's, and `bar._m` what is in force (derived, never saved).
+- The speaker button by «Ny takt | + Samme takt» sounds the chosen chord on the piano, at concert pitch: off until
+  asked for, kept on the device (`noteapp-akkordlyd`).
+- «Fermate» is under «Takten»: it is rarely used and has no key of its own. It stands on the chosen chord and
   does not go along with a tie.
 - «Som forrige» and «Angre» are grey when there is nothing to do, and a tap says why.
 - The round «+» stands at the chosen bar, on the foot of its bar line, and adds a bar right after it; it never covers a

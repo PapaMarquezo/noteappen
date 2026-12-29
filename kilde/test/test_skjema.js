@@ -332,16 +332,10 @@ a = song();
 a.moveBars(5, 5, 2, false);
 same('først i en del: etter navnet', bars(a), ['–: C | F', 'Vers: Em | G | Am', 'Refreng: Dm']);
 
-// part names move to other bars
+// a part that loses its name gives its bars to the one before
 a = song();
-a.moveMark(1, 3);
-same('merket flyttes fram', bars(a), ['–: C | F | G', 'Vers: Am', 'Refreng: Dm | Em']);
-a.moveMark(1, 1);
-same('merket flyttes tilbake', bars(a), ['–: C', 'Vers: F | G | Am', 'Refreng: Dm | Em']);
-a.moveMark(1, 4);
-same('to navn på samme takt går ikke', [bars(a)[1], a.d().toast], ['Vers: F | G | Am', 'Der starter «Refreng»']);
 a.dropMark(2);
-same('uten navn går taktene til delen før', bars(a), ['–: C', 'Vers: F | G | Am | Dm | Em']);
+same('uten navn går taktene til delen før', bars(a), ['–: C | F', 'Vers: G | Am | Dm | Em']);
 
 // bars that are picked get a name: the two first turn out to be the intro
 a = song();
@@ -371,10 +365,6 @@ a.dropPart(1);
 same('en del slettes', bars(a), ['–: C | F', 'Vers: G | Am']);
 a.undo();
 same('og hentes tilbake', bars(a), ['–: C | F', 'Refreng: Dm | Em', 'Vers: G | Am']);
-a.addPartLast('Outro');
-a.set({ order: false });
-write(a, 'C');
-same('en ny del til slutt skrives i', bars(a).pop(), 'Outro: C');
 
 // every bar keeps its key when it is moved
 a = start();
@@ -421,5 +411,23 @@ same('bare markøren er flyttet', b.changed(), false);
 b.set({ cur: { p: 0, b: 0, h: 0 }, adv: true });
 write(b, 'F');
 same('endret skjema: spør', b.changed(), true);
+
+// the time signature: from a bar on, or for that bar alone
+const sigs = x => made(x).data.bars.map(y => y.sig.n + '/' + y.sig.d);
+a = start();
+write(a, 'C', 'F', 'G', 'Am');
+a.setMeter({ p: 0, b: 2 }, '3/4', false);
+same('3/4 herfra', sigs(a), ['4/4', '4/4', '3/4', '3/4']);
+a.setMeter({ p: 0, b: 1 }, '7/8', true);
+same('7/8 bare i denne takta', sigs(a), ['4/4', '7/8', '3/4', '3/4']);
+a.undo();
+same('og angres', sigs(a), ['4/4', '4/4', '3/4', '3/4']);
+a.moveBars(2, 2, 0, false);
+same('taktarten følger takta', sigs(a), ['3/4', '4/4', '4/4', '3/4']);
+a.undo();
+a.setMeter({ p: 0, b: 0 }, '2/2', false);
+same('fra første takt: låtas taktart', [a.d().meter, sigs(a)], ['2/2', ['2/2', '2/2', '3/4', '3/4']]);
+const old = S.resume({ ...S.kept(start().d()), parts: [{ name: '', bars: [{ c: [{ i: 0, q: '', s: 0, bs: null, bass: null }] }, { c: [{ i: 5, q: '', s: 3, bs: null, bass: null }], odd: true }] }] });
+same('en «2/4-takt» fra før er fortsatt 2/4', sigs(new S.Arket(old, {})), ['4/4', '2/4']);
 
 console.log(`Alt gikk bra (${n} prøver).`);

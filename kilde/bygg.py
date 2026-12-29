@@ -70,7 +70,16 @@ shutil.copyfile(APP / 'styles.js', OUT / 'styles.js')
 # fonts added after the large parts were laid out: the notes' own text font, and a plain zero for the app's
 for font in sorted((KILDE / 'fonter').glob('*.woff2')):
     shutil.copyfile(font, OUT / 'fonts' / font.name)
+# the piano is a sampled grand, kept with the sources and laid over the one the other sounds came with
+for sound in sorted((KILDE / 'lyd').glob('*.mp3')):
+    shutil.copyfile(sound, OUT / 'lyd' / sound.name)
 licences = (OUT / 'LISENSER.txt').read_text()
+FLUID = 'Lydene i avspillingen (mappen lyd/) er laget av FluidR3 GM SoundFont, MIT:'
+if FLUID in licences:
+    licences = licences.replace(FLUID, 'Pianoet i avspillingen er Salamander Grand Piano av Alexander Holm, CC BY 3.0\n'
+                                '(https://creativecommons.org/licenses/by/3.0/), klippet og gjort mono.\n'
+                                'De andre lydene i mappen lyd/ er laget av FluidR3 GM SoundFont, MIT:')
+    (OUT / 'LISENSER.txt').write_text(licences)
 if 'Edwin (skrifttype' not in licences:
     (OUT / 'LISENSER.txt').write_text(licences.replace('Atkinson Hyperlegible (skrifttype), SIL Open Font License 1.1.\n',
         'Atkinson Hyperlegible (skrifttype), SIL Open Font License 1.1. Null uten strek er laget av den.\n'

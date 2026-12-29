@@ -438,6 +438,24 @@ function voice(ctx,buffers,mix,e,when,until){
   if(!e.drum)src.stop(Math.max(when+.02,until)+.9);
   return src;
 }
+// One chord, struck once and left to ring out: what the chart editor lets you hear. A new one takes the place of the
+// last. chord: root and bass as pitch classes (bass null for the root), name as in the file («m7b5»).
+let struck=null;
+async function strike(ctx,chord){
+  const mine={stop:struck?.stop};struck=mine;
+  const buffers=await load(ctx);
+  if(struck!==mine)return;
+  mine.stop?.();
+  const mix=mixer(ctx,{}),now=ctx.currentTime+.02;
+  const notes=[...voicing(chord.root,chord.name).map(p=>({part:'piano',p,v:.5})),{part:'piano',p:36+mod(chord.bass??chord.root,12),v:.55}];
+  const sources=notes.map(e=>voice(ctx,buffers,mix,e,now,now+1.4));
+  mine.stop=()=>{
+    mine.stop=null;
+    mix.out.gain.setTargetAtTime(0,ctx.currentTime,.015);
+    setTimeout(()=>{for(const s of sources)try{s.stop();}catch(e){}mix.end();},150);
+  };
+}
+
 // the events from bar nr. `from` of the playing order, in seconds of the song at its own tempo
 function timeline(arr,tempo,from,count){
   const time=clock(tempo),bar=arr.bars[from],start=time.sec(bar.t),beat=60/(480*time.bpm(bar.t));
@@ -564,6 +582,6 @@ function render(ctx,buffers,arr,{tempo,from=0,mute={},count=true}){
   return list.length;
 }
 
-const Spill={intervals,voicing,marksOf,playOrder,feelOf,arrange,countIn,clock,midiOf,midiFile,beatAfter,spliced,files,load,start,render,clickSounds,meterOf,metronome};
+const Spill={intervals,voicing,marksOf,playOrder,feelOf,arrange,countIn,clock,midiOf,midiFile,beatAfter,spliced,files,load,start,render,strike,clickSounds,meterOf,metronome};
 if(typeof module!=='undefined')module.exports=Spill;else window.Spill=Spill;
 })();

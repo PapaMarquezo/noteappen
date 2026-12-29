@@ -428,7 +428,7 @@ button.icon svg{display:block}
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
-      <p class="note" id="version">Noteappen v.10.2 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
+      <p class="note" id="version">Noteappen v.11 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
       <p class="note">Notemotor: <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
     </div>
   </div>
@@ -628,6 +628,61 @@ function adaptStyle(s){
   return s.includes('<chordStyle>jazz</chordStyle>')?chordLook(s,'MuseJazz Text'):s;
 }
 const NARROW=.75;
+// A chord symbol over a slur bends the slur out of shape in this engine, high over its notes. Where the notes are low
+// enough for the chord to stand clear of them anyway, the chord is not moved out of the slur's way (and the slur is
+// left as it is). By high notes the chords must move, and so they do. A chord that is left in place gets no room of
+// its own either, so this is only done where its name, and the one before it, have room enough between the notes.
+const LOW=78,NEAR=79; // F♯ on the top line is the highest note of the slur, G of the bars near it
+const EIGHTHS={longa:32,breve:16,whole:8,half:4,quarter:2,eighth:1,'16th':.5,'32nd':.25,'64th':.125};
+const GRACE='acciaccatura,appoggiatura,grace4,grace16,grace32,grace8after,grace16after,grace32after';
+const eighthsOf=e=>{const d=EIGHTHS[kid(e,'durationType')?.textContent]??8,dots=Number(kid(e,'dots')?.textContent??0);return d*(2-.5**dots);};
+// how long a chord name is, in letters: tpc 13–19 are the seven without a sign
+const signs=tpc=>tpc==null||(tpc>=13&&tpc<=19)?1:2;
+function letters(h){
+  const n=tag=>{const e=h.querySelector(tag);return e?Number(e.textContent):null;};
+  return(n('root')==null?0:signs(n('root')))+(h.querySelector('name')?.textContent.length??0)+(n('bass')==null?0:1+signs(n('bass')));
+}
+function calmSlurs(xml){
+  if(!xml.includes('type="Slur"')||!xml.includes('<Harmony>'))return xml;
+  const doc=new DOMParser().parseFromString(xml,'application/xml'),score=kid(doc.documentElement,'Score');
+  if([...doc.querySelectorAll('concertClefType,transposingClefType,defaultClef')].some(c=>c.textContent!=='G'))return xml;
+  const shifted=shiftedStaves(score);let calmed=false;
+  const pitches=e=>[...e.querySelectorAll('Note > pitch')].map(p=>Number(p.textContent));
+  for(const staff of kids(score,'Staff')){
+    if(shifted.has(staff.getAttribute('id')))continue;
+    const measures=kids(staff,'Measure'),top=measures.map(m=>Math.max(0,...pitches(m)));
+    const voices=Math.max(0,...measures.map(m=>kids(m,'voice').length));
+    for(let v=0;v<voices;v++){
+      const notes=[],open=[],spans=[],names=[];let chords=[],start=0;
+      measures.forEach((m,bar)=>{
+        let at=start;
+        for(const e of kids(m,'voice')[v]?.children??[]){
+          if(e.tagName==='Harmony'){const name={h:e,at,length:letters(e)};names.push(name);chords.push(name);}
+          if(e.tagName!=='Chord'&&e.tagName!=='Rest')continue;
+          notes.push({e,bar,chords});chords=[];
+          if(!e.querySelector(GRACE))at+=eighthsOf(e);
+          const ends=kids(e,'Spanner').filter(s=>s.getAttribute('type')==='Slur');
+          for(const s of ends)if(kid(s,'prev')&&open.length)spans.push([open.shift(),notes.length-1]);
+          for(const s of ends)if(kid(s,'next'))open.push(notes.length-1);
+        }
+        // (a bar line takes about as much room as an eighth)
+        if(at>start)start=at+1;
+      });
+      // room for two letters on each eighth
+      const fits=(a,b)=>!a||!b||a.length<=2*(b.at-a.at);
+      for(const[a,b]of spans){
+        const under=notes.slice(a,b+1);
+        if(under.some(n=>pitches(n.e).some(p=>p>LOW))||top.slice(Math.max(0,notes[a].bar-4),notes[b].bar+5).some(p=>p>NEAR))continue;
+        for(const name of under.flatMap(n=>n.chords)){
+          const{h}=name,i=names.indexOf(name);
+          if(kid(h,'offset')||kid(h,'autoplace')||kid(h,'placement')?.textContent==='below'||!fits(names[i-1],name)||!fits(name,names[i+1]))continue;
+          const off=doc.createElement('autoplace');off.textContent='0';h.prepend(off);calmed=true;
+        }
+      }
+    }
+  }
+  return calmed?new XMLSerializer().serializeToString(doc):xml;
+}
 // The triangle and the ring of a diminished chord, large and raised as in your PDFs. Only for the drawing: the names
 // in the file stay as they are, for the chord sheet and the key changes.
 const jazzSigns=x=>x.replace(/<Harmony>[\s\S]*?<\/Harmony>/g,h=>h.replace(/<name>(\^|o(?=\d*<))/,(all,sign)=>'<name>'+(sign==='^'?'\u25b3':'\u00b0')));
@@ -725,7 +780,7 @@ async function prepare(stored,key,change){
     if(name.endsWith('.mscx')){
       const raw=await z.file(name).async('string');
       (raw.match(/<Measure[ >][\s\S]*?<\/Measure>/g)??[]).forEach((m,i)=>{if(m.includes('<subtype>nobreak</subtype>'))tied.push(i);});
-      let s=adaptScore(raw);if(change)s=change(s);files[name]=key==null?s:transposeMscx(s,key);
+      let s=adaptScore(raw);if(change)s=change(s);files[name]=calmSlurs(key==null?s:transposeMscx(s,key));
     }else if(name.endsWith('.mss')){
       const raw=await z.file(name).async('string');
       jazz||=raw.includes('<chordStyle>jazz</chordStyle>');files[name]=adaptStyle(raw);
@@ -4220,10 +4275,13 @@ function closePlayer(){
   stopPlaying();Object.assign(play,{open:false,shown:null,from:null,tune:null,arr:null});
   $('player').hidden=true;popped();playUi();drawPlace();layout();
 }
-// the headphones bring the playing up and put it away; the box comes back from the bar with its own button
+// The headphones only bring the playing up and put it away: nothing that sounds is stopped but with «Stopp».
+// From the small bar they open the box; an open box folds to the bar while it plays, and closes when it is silent.
 $('play-open').onclick=()=>{
   if(!view.song)hint('Velg en låt først');
   else if(!play.open)openPlayer();
+  else if(!play.full){play.full=true;closeMenu();playUi();layout();}
+  else if(sounding()){play.full=false;playUi();layout();}
   else closePlayer();
 };
 $('pl-set').onclick=()=>{play.full=true;closeMenu();playUi();};
@@ -4731,7 +4789,7 @@ function offerUndo(text,back){
   const bar=$('undo');hideUndo();
   bar.firstElementChild.textContent=text;
   bar.lastElementChild.onclick=()=>{hideUndo();back();};
-  bar.hidden=false;undoTimer=setTimeout(hideUndo,15000);
+  bar.hidden=false;undoTimer=setTimeout(hideUndo,6000);
 }
 async function remove(rec,li){
   if(!rec)return;
@@ -4831,10 +4889,20 @@ $('midi').onclick=async()=>{
 // The chart is saved as a draft after every tap, and becomes a song when you press «Ferdig».
 const DRAFT='noteapp-skjema';
 let writing=null; // {id, orig, opened, set}
+// The editor may sound a chord as it is tapped: off until asked for, and kept on the device. What is heard is what
+// sounds, not what is written for the instrument.
+const CHORDSOUND='noteapp-akkordlyd';
+let chordSound=false;try{chordSound=localStorage.getItem(CHORDSOUND)==='1';}catch(e){}
+const setChordSound=on=>{chordSound=on;try{localStorage.setItem(CHORDSOUND,on?'1':'0');}catch(e){}if(on)wake();};
+const soundChord=chord=>{
+  wake();
+  const down=pc=>pc===null?null:mod(pc-7*INSTRUMENTS[instrument],12);
+  Spill.strike(play.ctx,{root:down(chord.root),bass:down(chord.bass),name:chord.name}).catch(e=>console.error(e));
+};
 function editChart(info,chart){
   closeLib();closePlayer();closePanels();closeMenu();unguide();
   writing=info;
-  Skjema.open({state:chart,hb,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
+  Skjema.open({state:chart,hb,sound:soundChord,soundOn:()=>chordSound,setSound:setChordSound,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
 }
 const keepDraft=chart=>{try{localStorage.setItem(DRAFT,JSON.stringify({info:{id:writing.id,orig:writing.orig,opened:writing.opened,set:writing.set,base:writing.base},chart}));}catch(e){}};
 const dropDraft=()=>{try{localStorage.removeItem(DRAFT);}catch(e){}};
