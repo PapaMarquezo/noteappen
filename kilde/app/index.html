@@ -4764,10 +4764,17 @@ let writing=null; // {id, orig, opened, set}
 function editChart(info,chart){
   closeLib();closePlayer();closePanels();closeMenu();unguide();
   writing=info;
-  Skjema.open({state:chart,hb,base:info.base,onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
+  Skjema.open({state:chart,hb,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
 }
 const keepDraft=chart=>{try{localStorage.setItem(DRAFT,JSON.stringify({info:{id:writing.id,orig:writing.orig,opened:writing.opened,set:writing.set,base:writing.base},chart}));}catch(e){}};
 const dropDraft=()=>{try{localStorage.removeItem(DRAFT);}catch(e){}};
+// a chart without a title is «Ny låt», «Ny låt 2» …: the first that no other song has, and the one it has already stays
+const untitled=own=>{
+  const old=own&&songById(own);
+  if(old&&/^Ny l\u00e5t( \d+)?$/.test(old.title))return old.title;
+  const taken=new Set(songs.filter(x=>x.id!==own).map(x=>x.title));
+  for(let n=1;;n++){const t=n>1?`Ny l\u00e5t ${n}`:'Ny l\u00e5t';if(!taken.has(t))return t;}
+};
 const endChart=()=>{Skjema.close();writing=null;};
 const newChart=()=>editChart({id:null,orig:null,opened:null,set:view.set?{...view.set}:null},Skjema.fresh());
 // a chart that is there is opened in the key on the screen
@@ -4823,6 +4830,7 @@ async function finishChart(chart,go){
   state.key=same?info.orig:Skjema.shiftKey(state.key,-INSTRUMENTS[instrument]);
   const leaveFor=()=>{if(go)openLib(go);else if(!view.song)guide();};
   if(info.id==null&&Skjema.isEmpty(state)){dropDraft();endChart();leaveFor();return;}
+  if(!state.title.trim())state.title=untitled(info.id);
   info.saving=true;Skjema.tell('Lagrer …');
   try{
     const rec=await chartRecord(Skjema.kept(state),info);

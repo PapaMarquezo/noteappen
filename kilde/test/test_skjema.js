@@ -114,7 +114,7 @@ same('takta er seks åttedeler', made(a).data.bars[0].len, 1440);
 // jazz writes the signs, standard the words
 a = start({ look: 'jazz' });
 write(a, 'C');
-a.renderVals().mods.find(m => /^(maj7|△7)$/.test(m.label)).pick();
+a.renderVals().endings.find(m => /^(maj7|△7)$/.test(m.label)).pick();
 same('△7 i jazz', chords(made(a).data.bars[0]), ['0:14^7']);
 
 // H or B is as the settings say
@@ -235,6 +235,17 @@ same('plusset lager en takt i delen', bars(a), ['–: C | G', 'Refreng: F']);
 a.addBar();
 a.addBar();
 same('to trykk gir ikke to tomme takter', a.d().parts[0].bars.length, 3);
+
+// inside a part it puts the new bar right after the chosen one, and stands there only
+a = start();
+write(a, 'C', 'F', 'G', 'Am', 'Dm', 'Em');
+a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false });
+same('plusset står på linja med den valgte takten', a.renderVals().lines.map(l => !!l.plus), [true, false]);
+a.addBar();
+write(a, 'G');
+same('den nye takten kommer rett etter', bars(a), ['–: C | F | G | G | Am | Dm | Em']);
+a.addBar();
+same('en tom takt har ikke plusset', (a.addBar(), a.d().parts[0].bars.length, a.renderVals().lines.some(l => l.plus)), false);
 
 // «Ordne»: bars move, and nothing is lost on the way
 const song = () => {

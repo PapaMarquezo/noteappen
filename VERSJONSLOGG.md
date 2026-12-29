@@ -4,12 +4,15 @@ Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger�
 
 ## v.10.2 (prøves på testadressen)
 Det blir lettere å skrive og rydde i akkordskjema.
-- Rund «+» etter siste takt gir en ny takt med en gang.
-- «Ordne»: dra takter og delnavn dit de skal være. Velg flere takter og gi dem et navn.
-- «Rekkefølge» under «Ordne»: dra delene i rekkefølge, legg til og slett.
+- Rund «+» ved den valgte takten gir en ny takt rett etter den.
+- «Flytt takter»: dra takter og delnavn dit de skal være. Velg flere takter og gi dem et navn.
+- «Rekkefølge» under «Flytt takter»: dra delene i rekkefølge, legg til, og slett med ✕.
 - Dra akkorder mellom slagene under «Velg slag».
 - «Avbryt» ved siden av «Ferdig» går ut uten å lagre.
 - Ny setliste, «Egne akkordskjemaer», lages av seg selv og får med skjemaene dine.
+- I liggende format står fortegn, endelser og «/ bass» på hver sin linje.
+- Knappene for akkorden er grå til det er en akkord å endre.
+- Skjemaer uten tittel får hvert sitt nummer: «Ny låt», «Ny låt 2».
 - «Eksporter MusicXML» i stedet for MuseScore-fil. Fila kan åpnes i de fleste noteprogrammer.
 - «Tap tempo her» i metronomen.
 - Mellomromstasten starter og stopper avspilling og metronom når de vises. Det gjelder også en fotpedal som sender mellomrom.

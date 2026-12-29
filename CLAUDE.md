@@ -143,8 +143,13 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   `kilde/`, `test/`, the docs and nothing built in the root (`git checkout HEAD -- index.html local.js skjema.js sw.js`).
 - «Egne akkordskjemaer» is a setlist the app keeps for the owner: it is made from the charts there are, new ones go to
   the bottom, and deleted by the owner it stays away until a new chart is made.
-- «Ordne» in the chart editor moves bars and part names by dragging; «Rekkefølge» lists the parts. Every bar keeps its
-  key when it moves. «Ny del» and «+» never write over a bar that is written.
+- «Flytt takter» in the chart editor moves bars and part names by dragging; «Rekkefølge» lists the parts, and ✕ takes
+  one away. Every bar keeps its key when it moves. «Ny del» and «+» never write over a bar that is written.
+- The round «+» stands at the chosen bar, on the foot of its bar line, and adds a bar right after it; it never covers a
+  chord. Nothing to add before an empty bar, so it is not shown there.
+- On a wide screen the chord keys stand in three lines: signs (♭ ♯ Dur Moll), endings (7 maj7 sus4), and «/ bass»
+  with «Flere …». A key with no chord to work on is grey.
+- A chart with no title is «Ny låt», «Ny låt 2» …; the composer is marked «(valgfritt)».
 - «Avbryt» leaves at once when nothing is changed, and asks first otherwise.
 - «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or
   the engine drops them.

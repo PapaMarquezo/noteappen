@@ -45,9 +45,9 @@ const MAL=`<div style="{{ rootStyle }}">
     <div style="{{ formStyle }}">
       <h1 style="margin:0;font-size:28px">{{ formTitle }}</h1>
       <label style="display:flex;flex-direction:column;gap:6px;color:#5a606b">Tittel
-        <input value="{{ title }}" onChange="{{ setTitle }}" placeholder="Ny låt" style="height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;font-size:21px">
+        <input value="{{ title }}" onChange="{{ setTitle }}" placeholder="{{ untitled }}" style="height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;font-size:21px">
       </label>
-      <label style="display:flex;flex-direction:column;gap:6px;color:#5a606b">Komponist
+      <label style="display:flex;flex-direction:column;gap:6px;color:#5a606b">Komponist (valgfritt)
         <input value="{{ composer }}" onChange="{{ setComposer }}" autocapitalize="words" style="height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;font-size:21px">
       </label>
       <div style="display:flex;align-items:center;gap:12px">
@@ -109,7 +109,7 @@ const MAL=`<div style="{{ rootStyle }}">
               <sc-if value="{{ bar.same }}"><svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24" style="{{ bar.sameStyle }}"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg></sc-if>
             </button>
           </sc-for>
-          <sc-if value="{{ ln.plus }}"><button aria-label="Ny takt etter siste" onClick="{{ ln.add }}" style="{{ ln.plusStyle }}"><span aria-hidden="true" style="width:28px;height:28px;box-sizing:border-box;border:2px solid #1f4b99;border-radius:14px;background:#fff;color:#1f4b99;display:flex;align-items:center;justify-content:center;font:700 22px/1 'Atkinson Hyperlegible',system-ui,sans-serif">+</span></button></sc-if>
+          <sc-if value="{{ ln.plus }}"><button aria-label="Ny takt etter valgt" onClick="{{ ln.add }}" style="{{ ln.plusStyle }}"><span aria-hidden="true" style="width:{{ ln.dot }}px;height:{{ ln.dot }}px;box-sizing:border-box;border:2px solid #1f4b99;border-radius:{{ ln.dot }}px;background:#fff;color:#1f4b99;display:flex;align-items:center;justify-content:center;font:700 22px/1 'Atkinson Hyperlegible',system-ui,sans-serif">+</span></button></sc-if>
         </div>
       </sc-for>
       </div>
@@ -135,6 +135,7 @@ const MAL=`<div style="{{ rootStyle }}">
           <div data-row="{{ or.i }}" onContextMenu="{{ or.context }}" style="{{ or.style }}">
             <button data-drag="{{ or.grip }}" aria-label="{{ or.gripLabel }}" style="width:52px;height:52px;flex:none;background:transparent;font-size:24px;color:#5a606b;touch-action:none;cursor:grab">≡</button>
             <div data-drag="{{ or.swipe }}" style="flex:1;min-width:0;height:52px;display:flex;align-items:center;gap:10px;touch-action:pan-y"><span style="{{ or.nameStyle }}">{{ or.name }}</span><small style="color:#5a606b;font-size:14px">{{ or.info }}</small></div>
+            <sc-if value="{{ or.cross }}"><button aria-label="{{ or.dropLabel }}" onClick="{{ or.drop }}" style="width:52px;height:52px;flex:none;background:transparent;font-size:20px;color:#5a606b">✕</button></sc-if>
             <sc-if value="{{ or.bin }}"><button onClick="{{ or.drop }}" style="height:52px;padding:0 18px;flex:none;border-radius:0 12px 12px 0;background:#c3261f;color:#fff;font-weight:700">Slett</button></sc-if>
           </div>
         </sc-for>
@@ -185,17 +186,20 @@ const MAL=`<div style="{{ rootStyle }}">
         <button onClick="{{ pause }}" style="grid-column:5;grid-row:2;height:66px;border-radius:14px;background:#e4e6ea;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:14px"><svg aria-hidden="true" width="14" height="30" viewBox="0 0 14 30"><path d="M3 3l7 8.5c-3 2.5 -3 5.5 .5 9.5c-4.5 -1.5 -7 1 -4 6c-5.5 -4 -5 -9 0 -9l-3 -4c3 -2.5 3 -5 -.5 -11z" fill="currentColor"></path></svg><span>Pause</span></button>
       </div>
       <div style="{{ modsStyle }}">
+        <div style="{{ groupStyle }}">
         <button aria-label="Senk et halvt trinn" onClick="{{ flat }}" style="{{ flatStyle }}">♭</button>
         <button aria-label="Hev et halvt trinn" onClick="{{ sharp }}" style="{{ sharpStyle }}">♯</button>
         <div style="flex:2 0 150px;display:flex;gap:3px;background:#e4e6ea;border-radius:14px;padding:3px">
           <button onClick="{{ toMajor }}" style="{{ majorStyle }}">Dur</button>
           <button onClick="{{ toMinor }}" style="{{ minorStyle }}">Moll</button>
         </div>
-        <sc-for list="{{ mods }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for>
+        </div>
+        <div style="{{ groupStyle }}"><sc-for list="{{ endings }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
+        <div style="{{ groupStyle }}"><sc-for list="{{ extras }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
       </div>
       <div style="{{ actsStyle }}">
         <button onClick="{{ padPart }}" style="{{ actStyle }}">Ny del …</button>
-        <button onClick="{{ toOrder }}" style="{{ actStyle }}">Ordne</button>
+        <button onClick="{{ toOrder }}" style="{{ actStyle }}">Flytt takter</button>
         <button onClick="{{ barMenu }}" style="{{ actStyle }}">Endre takt …</button>
         <button onClick="{{ padShift }}" style="{{ actStyle }}">Ny toneart …</button>
       </div>
@@ -924,11 +928,13 @@ class Arket {
     cur = { p: p, b: b, h: 0 };
     this.commit({ parts: parts, menu: null, cur: cur, adv: !!to.adv && !this.filledAfter(parts, cur), toast: message || '', canUndo: !!message, picked: null });
   }
-  // the round «+» after the last bar: one more bar in this part, ready to be written in
+  // the round «+»: one more bar right after the chosen one, ready to be written in (a free one there is used)
   addBar() {
     const d = this.d(), parts = this.copy(d.parts), p = d.cur.p, bars = parts[p].bars;
-    if (!bars.length || this.touched(bars[bars.length - 1])) bars.push(this.bar());
-    this.commit({ parts: parts, cur: { p: p, b: bars.length - 1, h: 0 }, adv: false, bass: false });
+    let b = Math.min(d.cur.b, bars.length - 1);
+    // an empty bar is ready as it is, so two taps never give two of them
+    if (b < 0 || this.touched(bars[b])) { b += 1; if (!bars[b] || this.touched(bars[b])) bars.splice(b, 0, this.bar()); }
+    this.commit({ parts: parts, cur: { p: p, b: b, h: 0 }, adv: false, bass: false });
   }
   // a chord dragged to another beat goes as far that way as there is room (the first one stands on beat 1)
   dragChord(h, slot) {
@@ -939,7 +945,7 @@ class Arket {
     this.moveChord(h, to);
     this.set({ cur: { p: d.cur.p, b: d.cur.b, h: h } });
   }
-  /* ---------- «Ordne»: bars, part names and the order of the parts ---------- */
+  /* ---------- «Flytt takter»: bars, part names and the order of the parts ---------- */
   // bars and part names in one row. A part begins at its name; a repeat stands by itself
   row(parts) {
     const out = [];
@@ -1361,16 +1367,23 @@ class Arket {
             context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.stopPress(); if (ordering) return; if (this.d().screen === 'edit' && ghost) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false }); else if (this.d().screen === 'edit') this.set({ menu: { p: p, b: b, sub: null, pad: false }, cur: { p: p, b: b, h: 0 }, adv: false, toast: '', bass: false }); }
           };
         });
-        // the round «+» after the last bar of the part being written, unless a free bar is there already
+        // the round «+» puts a new bar right after the chosen one, unless a free bar is there already. After the last
+        // bar of the part it stands beside the line; inside the part, on the foot of the bar line, clear of the chords
         const end = part.bars.length - 1;
-        const plus = editing && !ordering && d.cur.p === p && r === rows.length - 1 && !(target && target.p === p && target.b > end)
-          && !(d.cur.b === end && !this.touched(part.bars[end]));
+        const cb = editing && !ordering && d.cur.p === p ? d.cur.b : -1;
+        const k = row.items.findIndex((it) => it.b === cb);
+        const plus = k >= 0 && this.touched(part.bars[cb]) && !(cb < end && !this.touched(part.bars[cb + 1]))
+          && !(cb === end && target && target.p === p && target.b > end);
+        const right = row.widths.slice(0, k + 1).reduce((a, w) => a + Math.floor(w * 10) / 10, 0);
         lines.push({
           isRefs: false,
           refs: [],
           plus: plus,
           add: () => this.addBar(),
-          plusStyle: 'position:absolute;left:' + bars.reduce((a, _, k) => a + Math.floor(row.widths[k] * 10) / 10, 1).toFixed(1) + 'px;top:0;width:31px;height:48px;padding:0;background:transparent;display:flex;align-items:center;justify-content:center',
+          dot: cb === end ? 28 : 24,
+          plusStyle: 'position:absolute;z-index:2;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;' + (cb === end
+            ? 'left:' + (right + 1).toFixed(1) + 'px;top:0;width:31px;height:48px'
+            : 'left:' + (right - 18).toFixed(1) + 'px;top:30px;width:36px;height:36px'),
           hasMark: r === 0 && !!part.name,
           mark: part.name,
           markDrag: ordering ? 'mark:' + p : '',
@@ -1398,7 +1411,7 @@ class Arket {
       style: 'min-width:0;white-space:nowrap;height:66px;border-radius:14px;font-family:' + chordFont + ';font-size:' + (g.wide ? 21 : 27) + 'px;background:#eef0f3;color:#111316'
     }));
     const sel = editing && d.parts.length ? this.chosen() : null;
-    const half = (on) => 'flex:1;min-width:0;height:42px;border-radius:11px;font-weight:700;' + (on ? 'background:#fff;color:#111316;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:#4a505a');
+    const half = (on) => 'flex:1;min-width:0;height:42px;border-radius:11px;font-weight:700;' + (on ? 'background:#fff;color:#111316;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:' + (sel ? '#4a505a' : '#a9afb9'));
     const sign = (on) => 'flex:0 0 ' + (g.wide ? 42 : 56) + 'px;height:48px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px #aab0ba;padding:0;font-family:Fortegn,Gelasio,Georgia,serif;font-size:26px;color:' + (on ? '#111316' : '#c3c8d0');
     const bassKeys = editing && d.bass ? this.bassKeys().map((t) => ({
       label: t ? this.spell([0, 2, 4, -1, 1, 3, 5][t.l] + 7 * t.acc) : '', ord: t && t.ord ? t.ord : '',
@@ -1408,7 +1421,7 @@ class Arket {
     const mods = [['7', '7'], ['maj7', d.look === 'jazz' ? '△7' : 'maj7'], ['sus4', 'sus4'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
       label: x[1],
       pick: () => this.modify(x[0]),
-      style: 'flex:1 0 ' + (x[0] === '/' || x[0] === 'other' ? (g.wide ? 70 : 84) : (g.wide ? 52 : 60)) + 'px;height:48px;border-radius:12px;padding:0 4px;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (x[0] === '/' && d.bass ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:#111316')
+      style: 'flex:1 0 ' + (x[0] === '/' || x[0] === 'other' ? (g.wide ? 70 : 84) : (g.wide ? 52 : 60)) + 'px;height:48px;border-radius:12px;padding:0 4px;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (x[0] === '/' && d.bass ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel ? '#111316' : '#a9afb9'))
     }));
 
     const menu = d.menu;
@@ -1593,7 +1606,9 @@ class Arket {
       majorStyle: half(!!sel && this.modeOf(sel.c.q) === 'dur'),
       minorStyle: half(!!sel && this.modeOf(sel.c.q) === 'moll'),
       nextRow: 'display:flex;align-items:center;gap:10px;' + (g.wide ? 'flex-wrap:wrap' : 'height:52px'),
-      modsStyle: 'display:flex;flex-wrap:wrap;gap:8px',
+      // beside the sheet each group has its own line (signs, endings, the rest); below it they share one
+      modsStyle: g.wide ? 'display:flex;flex-direction:column;gap:8px' : 'display:flex;flex-wrap:wrap;gap:8px',
+      groupStyle: g.wide ? 'display:flex;gap:8px' : 'display:contents',
       actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 2 : 4) + ',minmax(0,1fr));gap:10px;border-top:1px solid #e4e6ea;padding-top:10px',
       actStyle: 'height:54px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0',
       rootStyle: 'position:relative;width:' + g.w + 'px;height:' + g.h + 'px;overflow:hidden;background:#e4e6ea;font-family:Fortegn,\'Atkinson Hyperlegible\',system-ui,sans-serif;font-size:17px;color:#111316',
@@ -1624,7 +1639,7 @@ class Arket {
       orderRows: ordering && d.list ? d.parts.map((part, i) => {
         const name = part.ref || part.name || 'Uten navn', n = part.ref ? 0 : part.bars.filter((x) => this.filled(x)).length;
         return {
-          i: i, name: name, grip: 'row:' + i, swipe: 'swipe:' + i, gripLabel: 'Flytt ' + name, bin: d.bin === i,
+          i: i, name: name, grip: 'row:' + i, swipe: 'swipe:' + i, gripLabel: 'Flytt ' + name, bin: d.bin === i, cross: d.bin !== i, dropLabel: 'Slett ' + name,
           info: part.ref ? 'Gjenta' + (part.times > 1 ? ' ×' + part.times : '') : n ? n + (n === 1 ? ' takt' : ' takter') : 'tom',
           nameStyle: 'font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (part.ref ? 'font-style:italic' : part.name ? 'font-weight:700' : 'color:#5a606b'),
           style: 'display:flex;align-items:center;flex:none;background:#f4f5f7;border-radius:12px;position:relative',
@@ -1643,8 +1658,9 @@ class Arket {
       askTitle: this.ctx.base !== undefined && this.ctx.base !== null ? 'Forkaste endringene?' : 'Slette skjemaet?',
       dropLabel: this.ctx.base !== undefined && this.ctx.base !== null ? 'Forkast' : 'Slett',
       askStyle: 'position:absolute;left:' + (g.w - 360) / 2 + 'px;top:' + Math.max(90, g.h / 2 - 160) + 'px;width:360px;box-sizing:border-box;background:#fff;border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:20px;display:flex;flex-direction:column;gap:18px',
-      heading: d.title || 'Ny låt',
-      sheetTitle: d.title || 'Ny låt',
+      heading: d.title || this.ctx.untitled || 'Ny låt',
+      sheetTitle: d.title || this.ctx.untitled || 'Ny låt',
+      untitled: this.ctx.untitled || 'Ny låt',
       title: d.title,
       setTitle: (e) => this.set({ title: e.target.value }),
       composer: d.composer || '',
@@ -1689,7 +1705,8 @@ class Arket {
       toSongs: () => this.finish('songs'),
       toSets: () => this.finish('sets'),
       pads: pads,
-      mods: mods,
+      endings: mods.slice(0, 3),
+      extras: mods.slice(3),
       noChord: () => this.noChord(),
       pause: () => this.pause(),
       plus: () => this.plus(),
@@ -1697,7 +1714,7 @@ class Arket {
       picking: d.bass,
       writing: !d.bass,
       newBarLabel: correcting ? 'Bytt ut' : 'Ny takt',
-      nextLabel: correcting && here.c[d.cur.h] ? (here.c[d.cur.h].rest ? 'Pausen' : this.chordName(here.c[d.cur.h], this.keyAt(d.parts, d.cur.p, d.cur.b))) + ' er valgt:' : 'Neste akkord:',
+      nextLabel: correcting && here.c[d.cur.h] ? (here.c[d.cur.h].rest ? 'Pausen' : this.chordName(here.c[d.cur.h], this.keyAt(d.parts, d.cur.p, d.cur.b))) + ' er valgt:' : 'Neste akkord i:',
       newBarStyle: this.pill(!armed) + ';min-width:130px;font-size:17px',
       sameBarStyle: this.pill(armed) + ';min-width:150px;font-size:17px',
       toNewBar: () => { if (armed) this.plus(); },
@@ -1964,7 +1981,7 @@ function make(n){
 }
 
 /* ---------- dragging ---------- */
-// Bars and part names («Ordne»), the rows of «Rekkefølge» and the chords between the beats. A mouse drags at once.
+// Bars and part names («Flytt takter»), the rows of «Rekkefølge» and the chords between the beats. A mouse drags at once.
 // A finger drags a bar when it has rested on it a moment, or goes sideways: going up or down, it scrolls the sheet.
 function dragging(box){
   let drag=null,spoilt=null,until=0;
@@ -2170,7 +2187,7 @@ function open(opts){
   document.documentElement.classList.add('charting');
   now={box,root,opts,sig:''};
   now.drop=dragging(box);
-  const ctx={hb:opts.hb,base:opts.base,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
+  const ctx={hb:opts.hb,base:opts.base,untitled:opts.untitled,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
     update:()=>{if(!now)return;paint();const d=now.arket.d();if(d.screen==='edit'||d.setup)opts.onDraft?.(kept(d));},
     cancel:()=>opts.onCancel?.(),
     finish:go=>{const d=now.arket.d();opts.onFinish?.(kept(d),go);}};
