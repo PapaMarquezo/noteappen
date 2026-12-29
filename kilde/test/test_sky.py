@@ -117,6 +117,10 @@ async def main():
             print('Ny lenke')
             await new_link()
             link = await shared_link()
+            room = await page.evaluate("""(()=>{const w=document.querySelector('.cloudsheet>div').getBoundingClientRect(),
+              f=document.getElementById('cloud-link').getBoundingClientRect();return[w.width,f.width,innerWidth,w.x+w.width/2]})()""")
+            check('lenkevinduet er stort nok til å lese og midt på skjermen',
+                  room[0] >= min(440, room[2] - 40) and room[1] > 280 and abs(room[3] - room[2] / 2) < 3, room)
             all_ = await server()
             second = all_['eier/bibliotek']['kode']
             check('biblioteket har fått ny kode, og lenken viser den', second != first and link.endswith('#k=' + second),

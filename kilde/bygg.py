@@ -39,7 +39,12 @@ page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;z-index:100
 .filesheet>div{position:fixed;display:flex;flex-direction:column;gap:6px;padding:8px;width:160px;background:#fff;border-radius:18px;box-shadow:0 0 0 1px #0000001a,0 12px 38px #11131659}
 .filesheet button{background:var(--desk)}
 .filesheet button.main{background:var(--blue);color:#fff;font-weight:700}
-.cloudsheet{align-items:center}
+.cloudsheet{display:flex;align-items:center;justify-content:center;background:#0006;padding:16px}
+.cloudsheet>div{position:static;width:min(460px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:20px;gap:14px}
+.cloudsheet>div>b{font-size:21px}
+.cloudsheet>div>div:last-child,.cloudsheet form>div{display:flex;gap:10px;flex-wrap:wrap}
+.cloudsheet button{min-height:48px;padding:0 16px;border-radius:12px}
+.cloudsheet button.main{flex:1}
 .cloudsheet form{display:flex;flex-direction:column;gap:14px}
 .cloudsheet label{display:flex;flex-direction:column;gap:6px}
 .cloudsheet input{font:inherit;font-size:18px;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 10px;width:100%;box-sizing:border-box}
@@ -62,6 +67,14 @@ if TEST:
 (OUT / 'index.html').write_text(page)
 
 shutil.copyfile(APP / 'styles.js', OUT / 'styles.js')
+# fonts added after the large parts were laid out: the notes' own text font, and a plain zero for the app's
+for font in sorted((KILDE / 'fonter').glob('*.woff2')):
+    shutil.copyfile(font, OUT / 'fonts' / font.name)
+licences = (OUT / 'LISENSER.txt').read_text()
+if 'Edwin (skrifttype' not in licences:
+    (OUT / 'LISENSER.txt').write_text(licences.replace('Atkinson Hyperlegible (skrifttype), SIL Open Font License 1.1.\n',
+        'Atkinson Hyperlegible (skrifttype), SIL Open Font License 1.1. Null uten strek er laget av den.\n'
+        'Edwin (skrifttype, fra MuseScore), Copyright © 2022 MuseScore BVBA, SIL Open Font License 1.1.\n'))
 for name in ['local.js', 'cloud.js', 'config.js', 'spill.js', 'skjema.js']:
     shutil.copyfile(SRC / name, OUT / name)
 # what is stored under the live app's names stays its own: the test version has names of its own

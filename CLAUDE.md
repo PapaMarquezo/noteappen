@@ -13,7 +13,11 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Chord sheet: takes about as much of the page as the notes of the same song do. A bar with many chords may be
   wider than the others. Header (circled verse figures included), key box, tempo and time signature match the notes.
 - A− and A+ make the signs of the chord sheet smaller or larger. The bars per line follow, and it may take more
-  pages. The size is kept for each song on the device; «Auto» is the size that puts the song best on one page.
+  pages. The size is kept for each song on the device; «Auto» is the size that puts the song best on one page. On a
+  phone (narrower than 600 px) «Auto» takes larger signs, and A− and A+ count from there; a PDF is not made for the phone.
+- Fonts: what belongs to the music (chords, chord keys, key, time signature, tempo) is in the notes' own text font,
+  Edwin. What belongs to the app (buttons, menus, names, percentages) is sans, with a zero without a slash. Both fonts
+  are added by `bygg.py` from `kilde/fonter/`.
 - Rehearsal marks and section names look alike everywhere: bold, with room round them, in a circle (a letter or a
   number) or in a box with rounded corners (a longer name). The key box has square corners.
 - Keys are written short: `B♭`, `Gm` (no "dur" or "moll"). The key is shown on the chord sheet, not on the notes.
@@ -39,7 +43,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - A song from a newer MuseScore breaks its lines in the notes where it does in MuseScore, at the same size, and jazz
   chords are written as in the PDF: 7 and 9 in full size on the line, a large triangle.
 - Every page says what it is for: the owner's own notes «Notert av MAS-B – kun til eget bruk», a PDF keeps its own
-  line and adds «Kun til eget bruk». PDF export and printing are only for the signed-in owner.
+  line and adds «Kun til eget bruk». A chart made in the app says what stands in «Notert av (valgfritt)», and with
+  that empty only «Kun til eget bruk»; older charts keep MAS-B. PDF export and printing are only for the signed-in owner.
 - «Ny lenke» copies the library to a new code, compares, switches, and only then deletes the old one. It must never
   delete the only copy (`kilde/test/test_sky.py` tries it with a stand-in for Firebase).
 - Every publish gets a number. Before the push: add it at the top of `VERSJONSLOGG.md` (in Norwegian, for players,
@@ -103,8 +108,10 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   be undone. Readers cannot do it. No other buttons stand in the rows but the handle and the key (★ in its list is
   the song's own key). What moves in a list is seen to move (not with reduced motion), nothing is coloured
   afterwards, and dragging in a setlist scrolls the list near its top and bottom.
-- The «Metronom» tab is the metronome by itself: it goes until it is stopped and counts the beats of the bar (1 2 3 4,
-  the first ringed, the one that sounds filled; 6/8 counts two). The time signature is the one of the bar you start at.
+- The «Metronom» tab is the metronome by itself: it goes until it is stopped. The small bar shows the beats of the bar
+  as dots, never numbers (the first ringed, the one that sounds filled; 6/8 has two); the box itself shows none. The
+  time signature is the one of the bar you start at. «Tap tempo her» is a large field, and the tempo can be typed. The
+  tempo controls look like «Tempo og feel» in the chart editor.
   «Klikk» among the instruments is the click along with the playing (it swings with the feel). The subdivisions are
   drawn as notes, never written as «8-deler», which is the word for the feel: the notes that fill one beat (1, 2 and 4;
   in 6/8 a dotted quarter, 3 and 6). The click is made in `spill.js` and goes past the limiter, so that the first beat
@@ -140,15 +147,20 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - The feel is written «Swing 8ths», «Shuffle 16ths»; «Straight» is not written on the sheet.
 - Test address: `python3 -I kilde/bygg.py --test` builds only `test/`, a copy of the app with its own storage on the
   device and no connection to any library (`kilde/src/test-config.js`). To publish the test address alone, commit
-  `kilde/`, `test/`, the docs and nothing built in the root (`git checkout HEAD -- index.html local.js skjema.js sw.js`).
+  `kilde/`, `test/`, the docs and nothing built in the root (`git checkout HEAD -- index.html local.js skjema.js sw.js LISENSER.txt`, and remove new files in `fonts/`).
 - «Egne akkordskjemaer» is a setlist the app keeps for the owner: it is made from the charts there are, new ones go to
   the bottom, and deleted by the owner it stays away until a new chart is made.
-- «Flytt takter» in the chart editor moves bars and part names by dragging; «Rekkefølge» lists the parts, and ✕ takes
-  one away. Every bar keeps its key when it moves. «Ny del» and «+» never write over a bar that is written.
+- «Endre form» in the chart editor moves bars and part names by dragging; «Rekkefølge» lists the parts, ✕ takes one
+  away and «Ferdig» closes it. Every bar keeps its key when it moves. «Ny del» and «+» never write over a bar that is
+  written.
+- «Fermate» is under «Endre takt …»: it is rarely used and has no key of its own. It stands on the chosen chord and
+  does not go along with a tie.
+- «Som forrige» and «Angre» are grey when there is nothing to do, and a tap says why.
 - The round «+» stands at the chosen bar, on the foot of its bar line, and adds a bar right after it; it never covers a
   chord. Nothing to add before an empty bar, so it is not shown there.
 - On a wide screen the chord keys stand in three lines: signs (♭ ♯ Dur Moll), endings (7 maj7 sus4), and «/ bass»
-  with «Flere …». A key with no chord to work on is grey.
+  with «Flere …». A key with no chord to work on is grey. A minor chord stays minor when 7, maj7, 9 and the like are
+  chosen, and «Flere …» shows whole chord names.
 - A chart with no title is «Ny låt», «Ny låt 2» …; the composer is marked «(valgfritt)».
 - «Avbryt» leaves at once when nothing is changed, and asks first otherwise.
 - «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or

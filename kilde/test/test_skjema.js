@@ -170,6 +170,70 @@ write(a, 'C');
 a.modify('/');
 same('akkordens egne toner er merket', a.renderVals().bassKeys.filter(k => k.ord).map(k => k.label + ' ' + k.ord).sort(), ['E ters', 'G kvint']);
 
+// a chord that is minor stays minor, whatever ending it is given
+const more = (x, name) => { x.modify('other'); const c = x.renderVals().choices.find(k => k.label === name); assert(c, `ingen ${name}: ${x.renderVals().choices.map(k => k.label)}`); c.pick(); };
+const offered = x => { x.modify('other'); const out = x.renderVals().choices.map(k => k.label); x.set({ menu: null }); return out; };
+a = start();
+write(a, 'Dm');
+same('«Flere …» viser hele akkorden, i moll', offered(a), ['Dm6', 'Dm6/9', 'Dm9', 'Dm(maj9)', 'Dm11', 'Dm13', 'Dmadd9', 'Dsus2', 'D7sus4', 'Dm7♭5', 'Ddim', 'Ddim7', 'Daug', 'D7♭9', 'D7♯9', 'D7♯5', 'D7♯11']);
+more(a, 'Dmadd9');
+same('Dmadd9', names(a)[0], 'Dmadd9');
+mods(a).toMajor();
+same('Dur beholder endelsen', names(a)[0], 'Dadd9');
+mods(a).toMinor();
+same('og Moll gjør det samme', names(a)[0], 'Dmadd9');
+a.modify('7');
+same('7 på moll gir m7', names(a)[0], 'Dm7');
+a.modify('maj7');
+same('maj7 på moll gir m(maj7)', names(a)[0], 'Dm(maj7)');
+a.modify('maj7');
+same('og av igjen gir moll', names(a)[0], 'Dm');
+for (const [from, to] of [['Cm6', 'C6'], ['Cm9', 'C9'], ['Cm11', 'C11'], ['Cm13', 'C13'], ['Cm(maj9)', 'Cmaj9'], ['Cm6/9', 'C6/9']]) {
+  a = start();
+  write(a, 'C'); mods(a).toMinor(); more(a, from); mods(a).toMajor();
+  same(`${from} i dur`, names(a)[0], to);
+  mods(a).toMinor();
+  same(`og tilbake til ${from}`, names(a)[0], from);
+}
+a = start();
+write(a, 'C');
+same('«Flere …» i dur har moll-sekst og moll-niere også', offered(a).slice(0, 8), ['C6', 'Cm6', 'C6/9', 'C9', 'Cm9', 'Cmaj9', 'C11', 'Cm11']);
+more(a, 'C6/9');
+a.modify('/');
+same('6/9 har sekst, ikke septim', a.renderVals().bassKeys.filter(k => k.ord).map(k => k.ord).sort(), ['kvint', 'sekst', 'ters']);
+a.modify('/');
+more(a, 'C7♯11');
+out = made(a);
+same('navnet i fila', out.data.bars[0].chords[0].parts.n, '7#11');
+a = start({ look: 'jazz' });
+write(a, 'C'); mods(a).toMinor(); more(a, 'Cm△9');
+same('jazz: m(maj9) i fila', made(a).data.bars[0].chords[0].parts.n, 'm^9');
+
+// a fermata is put on a chord, goes into the file at its beat, and is taken away the same way
+a = start();
+write(a, 'C');
+a.plus();
+write(a, 'F');
+const held = () => { a.set({ menu: { p: 0, b: a.d().cur.b, sub: null, root: null, pad: false } }); a.renderVals().marks.find(x => x.label === 'Fermate').pick(); };
+held();
+same('fermaten står ved akkorden', made(a).data.bars[0].fermatas, [960]);
+held();
+same('og kan tas bort igjen', made(a).data.bars[0].fermatas, undefined);
+a = start();
+write(a, 'C');
+held();
+a.renderVals().bindOver();
+same('en bundet akkord tar ikke fermaten med seg', made(a).data.bars.map(b => b.fermatas), [[0], undefined]);
+
+// who wrote it: a new chart says what is typed, an older chart says nothing about it
+same('uten feltet er det ikke nevnt', made(start()).data.noted, undefined);
+same('navnet går med', made(start({ noted: ' Kari ' })).data.noted, 'Kari');
+same('tomt felt går også med', made(start({ noted: '' })).data.noted, '');
+same('og beholdes med skjemaet', S.kept(start({ noted: 'Kari' }).d()).noted, 'Kari');
+
+// one chord is enough to show the style
+same('stilprøven er én akkord', start().renderVals().lookSample, 'Cmaj7');
+
 // a new key keeps the sound and the spelling
 a = start();
 write(a, 'Dm'); mods(a).toMajor(); bass(a, 'F♯');

@@ -595,6 +595,8 @@ async def charts(browser, url, songs, shots):
     await new('Skjema en')
     check('komponist kan fylles inn, og står tom til man gjør det',
           await editor.locator('input').nth(1).input_value() == '')
+    check('«Notert av» står tom når ingen eier er logget inn', await editor.locator('input').nth(2).input_value() == '')
+    await editor.locator('input').nth(2).fill('Kari')
     await page.screenshot(path=str(shots / '81-skjema.png'))
     await chart_press(page, 'Opprett')
     await write('C', 'F')
@@ -608,6 +610,10 @@ async def charts(browser, url, songs, shots):
     items = await page.evaluate("setById('proveliste').items.map(x=>x.song)")
     check('og lagt i setlisten etter den som var framme', items == [before[0], first, before[1]], (before, items))
     check('det åpnes som akkordark', await page.evaluate("view.mode==='chords'&&view.song.rec.id") == first)
+    foot = "noticeFor(view.song.rec.chart.noted)"
+    check('bunnteksten sier hvem som har notert', await page.evaluate(foot) == 'Notert av Kari – kun til eget bruk', await page.evaluate(foot))
+    check('tomt felt gir bare «Kun til eget bruk», og eldre skjemaer og filer beholder sitt',
+          await page.evaluate("[noticeFor(''),noticeFor(undefined)]") == ['Kun til eget bruk', 'Notert av MAS-B – kun til eget bruk'])
     await page.screenshot(path=str(shots / '83-ferdig.png'))
 
     async def edit():
@@ -618,14 +624,20 @@ async def charts(browser, url, songs, shots):
 
     await edit()
     await write('G')
+    await chart_press(page, 'Endre takt …')
+    await chart_press(page, 'Fermate')
+    await page.keyboard.press('Escape')
     await done()
     await shown()
     made = await charts_now()
     check('retting gir ingen ny låt', made == [['Skjema en', first, 3]] and await page.evaluate(kept) == made, made)
+    xml = await page.evaluate("async()=>(await(await JSZip.loadAsync(view.song.rec.z,{base64:true})).file('score.xml').async('string'))")
+    check('fermaten er med i fila som lagres', '<fermata' in xml)
     check('og setlisten er som før', await page.evaluate("setById('proveliste').items.map(x=>x.song)") == items)
 
     await edit()
     await chart_press(page, '✎ Endre låt')
+    check('navnet står i skjemaet når man retter det', await editor.locator('input').nth(2).input_value() == 'Kari')
     await editor.locator('input').first.fill('Nytt navn')
     await chart_press(page, 'Lagre')
     await done()
@@ -796,7 +808,7 @@ async def arranging(browser, url, songs, shots):
     parts = lambda: page.evaluate("Skjema.state().parts.map(p=>(p.ref?'>'+p.ref:p.name)+':'"
                                   "+p.bars.filter(Skjema.touched??(b=>b.c.some(Boolean))).map(b=>b.c.map(c=>c?c.i:'-').join('+')).join(' '))")
 
-    print('«Flytt takter» og «+»')
+    print('«Endre form» og «+»')
     await new('Ryddig', 'C', 'F', 'G')
     await editor.locator('[aria-label="Takt 3"]').click()
     await editor.locator('[aria-label="Ny takt etter valgt"]').click()
@@ -807,7 +819,7 @@ async def arranging(browser, url, songs, shots):
     await chart_press(page, 'Vers')
     await chart_press(page, 'Em')
     check('«Ny del» skriver aldri over en takt', await parts() == [':0', 'Vers:5 7 9 4'], await parts())
-    await chart_press(page, 'Flytt takter')
+    await chart_press(page, 'Endre form')
     await carry(await middle('[data-drag="bar:4"]'), await middle('[data-drag="bar:0"]'))
     check('en takt kan dras til en annen del', await parts() == [':4 0', 'Vers:5 7 9'], await parts())
     await chart_press(page, '↶ Angre')
@@ -823,7 +835,9 @@ async def arranging(browser, url, songs, shots):
     await editor.locator('[role=dialog] button', has_text='Angre').click()
     await page.wait_for_timeout(300)
     check('og «Angre» henter den tilbake', await parts() == both, await parts())
-    await page.keyboard.press('Escape')
+    await editor.locator('[role=dialog] button', has_text='Ferdig').click()
+    await page.wait_for_timeout(300)
+    check('«Ferdig» lukker «Rekkefølge»', await editor.locator('[role=dialog][aria-label="Rekkefølge"]').count() == 0)
     await chart_press(page, '‹ Tilbake')
     await done()
 
@@ -832,6 +846,10 @@ async def arranging(browser, url, songs, shots):
     grey = "()=>['7','maj7','sus4','/ bass','Flere …','Dur','Moll'].map(t=>getComputedStyle([...document.querySelectorAll('#chart-editor button')].find(b=>b.textContent.trim()===t)).color)"
     await new('Midt')
     off = await page.evaluate(grey)
+    idle = "()=>['Som forrige','Angre'].map(t=>getComputedStyle([...document.querySelectorAll('#chart-editor button')].find(b=>b.offsetParent&&b.textContent.includes(t))).color)"
+    check('«Som forrige» og «Angre» er grå når det ikke er noe å gjøre', await page.evaluate(idle) == ['rgb(169, 175, 185)'] * 2, await page.evaluate(idle))
+    await chart_press(page, '↶ Angre')
+    check('og sier hvorfor når man trykker', await editor.get_by_text('Ingenting å angre').count() == 1)
     await chart_press(page, 'C')
     on = await page.evaluate(grey)
     check('akkordknappene er grå til det er en akkord å endre', set(off) == {'rgb(169, 175, 185)'} and 'rgb(169, 175, 185)' not in on, (off, on))
@@ -1465,9 +1483,9 @@ async def practice(browser, url, songs, shots):
     check('slått av: delingen går bort igjen', await page.locator('#pl-sub').is_hidden())
 
     await page.click('#pl-tabs [data-tab=click]')
-    ids = ['pl-go', 'pl-beats', 'pl-tempo', 'pl-share', 'pl-sub', 'pl-parts', 'pl-feel', 'pl-countline', 'pl-meter']
-    check('metronomfanen har bare det den trenger', await visible(*ids) == [True] * 5 + [False] * 4, await visible(*ids))
-    check('slagene telles som i takta', await page.locator('#pl-beats b').all_inner_texts() == ['1', '2', '3', '4'])
+    ids = ['pl-go', 'pl-tap', 'pl-bpm', 'pl-share', 'pl-sub', 'pl-beats', 'pl-parts', 'pl-feel', 'pl-countline', 'pl-meter']
+    check('metronomfanen har bare det den trenger', await visible(*ids) == [True] * 5 + [False] * 5, await visible(*ids))
+    check('en prikk for hvert slag i takta, ingen tall', await page.locator('#pl-beats b').all_inner_texts() == ['', '', '', ''])
     check('tempoet er låtas', await pressed('pl-share') == ['100 %'] and '120' in await page.inner_text('#pl-tempo'))
     seen = []
     for share in ['25 %', '50 %', '75 %', '100 %']:
@@ -1490,7 +1508,7 @@ async def practice(browser, url, songs, shots):
     check('Start gir en liten linje med slagene i', await page.locator('#tools').is_hidden()
           and await visible('pl-beats', 'pl-tempo', 'pl-where', 'pl-share') == [True, True, False, False])
     await page.wait_for_function('play.beat===3', timeout=10000)
-    await page.wait_for_function("play.beat===0&&document.querySelector('#pl-beats b.on').textContent==='1'", timeout=10000)
+    await page.wait_for_function("play.beat===0&&document.querySelector('#pl-beats b.on')===document.querySelector('#pl-beats b')", timeout=10000)
     await page.wait_for_timeout(9000)
     await page.wait_for_function('play.beat===2', timeout=10000)
     check('den går til man stopper, også etter at låta ville vært slutt', await page.evaluate('play.run===window.was&&play.open'))
@@ -1516,13 +1534,17 @@ async def practice(browser, url, songs, shots):
     await open_song(page, 'Prøvetekst')
     check('tekstarket har også hodetelefonene', await page.is_visible('#play-open'))
     await page.click('#play-open')
-    ids = ['pl-tabs', 'pl-share', 'pl-feel', 'pl-parts', 'pl-countline', 'pl-first', 'pl-go', 'pl-beats', 'pl-tempo', 'pl-sub', 'pl-meter']
+    ids = ['pl-tabs', 'pl-share', 'pl-feel', 'pl-parts', 'pl-countline', 'pl-first', 'pl-go', 'pl-tap', 'pl-bpm', 'pl-sub', 'pl-meter']
     check('der er det bare metronom', await visible(*ids) == [False] * 6 + [True] * 5 and '100' in await page.inner_text('#pl-tempo'),
           (await visible(*ids), await page.inner_text('#pl-tempo')))
     await page.click('#pl-faster')
     check('tempoet stilles selv', '104' in await page.inner_text('#pl-tempo'))
+    await page.fill('#pl-bpm', '96')
+    await page.press('#pl-bpm', 'Enter')
+    check('og kan skrives inn', '96' in await page.inner_text('#pl-tempo') and await page.input_value('#pl-bpm') == '96',
+          (await page.inner_text('#pl-tempo'), await page.input_value('#pl-bpm')))
     await page.click('#pl-meter [data-meter="3/4"]')
-    check('og taktarten', await page.locator('#pl-beats b').all_inner_texts() == ['1', '2', '3']
+    check('og taktarten', await page.locator('#pl-beats b').count() == 3
           and await pressed('pl-meter') == ['3/4'])
     await page.screenshot(path=str(shots / '75-metronom-tekstark.png'))
     await page.click('#pl-go')
@@ -1910,6 +1932,15 @@ async def main(shots):
             check('A− stopper på det minste', await page.is_disabled('#smaller'))
             await tool(page, '#size-auto')
             await layout()
+            await page.set_viewport_size({'width': 390, 'height': 780})
+            await page.wait_for_timeout(900)
+            phone = await layout()
+            check('på telefon velger «Auto» større akkorder', phone['size'] > normal['size'] * 1.4 and phone['perLine'] < normal['perLine']
+                  and not phone['zoom'], (normal, phone))
+            await page.set_viewport_size({'width': 834, 'height': 1110})
+            await page.wait_for_timeout(900)
+            back = await layout()
+            check('og vanlig størrelse igjen på nettbrett', back == normal, (normal, back))
             await page.click('#back')
 
             print('Lista kommer fram der låta er, og noter til alt')
