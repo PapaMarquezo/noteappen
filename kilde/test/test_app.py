@@ -163,11 +163,23 @@ async def playing(browser, url, songs, shots):
     await page.mouse.click(sheet['x'] + sheet['width'] * .5, sheet['y'] + sheet['height'] * .85)
     check('et trykk på arket legger boksen sammen til en linje, så alle takter kan nås',
           await page.locator('#pl-mix').is_hidden() and await page.inner_text('#pl-go') == '▶ Start'
-          and await page.inner_text('#pl-where') == 'Fra start' and await page.evaluate('play.open&&!play.run'))
+          and await page.locator('#pl-from').is_hidden() and await page.evaluate('play.open&&!play.run'))
     await tap(2)
     await page.wait_for_timeout(300)
     check('et trykk på en takt før start merker den, uten å spille', await page.evaluate('play.from===2&&play.shown===2&&!play.run')
           and await page.locator('.now rect').count() == 1)
+    chip = await page.inner_text('#pl-from')
+    check('og linja sier «Fra takt 3», med ✕', ' '.join(chip.split()) == 'Fra takt 3 ✕' and await page.inner_text('#pl-go') == '▶ Start', chip)
+    await page.screenshot(path=str(shots / '39-fra-takt.png'))
+    await page.click('#pl-from')
+    check('✕ tar valget tilbake', await page.evaluate('play.from===null&&!play.run') and await page.locator('#pl-from').is_hidden()
+          and await page.locator('.now').count() == 0 and await page.locator('#pl-go').is_visible())
+    await tap(2)
+    await tap(2)
+    await page.wait_for_timeout(200)
+    check('det samme gjør et nytt trykk på takta', await page.evaluate('play.from===null&&!play.run'))
+    await tap(2)
+    await page.wait_for_timeout(200)
     await page.click('#pl-set')
     check('startknappen sier hvor den begynner', await page.inner_text('#pl-go') == '▶ Start fra takt 3', await page.inner_text('#pl-go'))
     await page.click('#pl-first')
@@ -229,8 +241,8 @@ async def playing(browser, url, songs, shots):
     await page.click('#pl-go')
     await started()
     low = await page.evaluate("Math.min(...play.arr.events.filter(e=>e.part==='melody').map(e=>e.p))")
-    await page.click('#play-open')
-    check('hodetelefonene henter også fram valgene', await page.locator('#pl-mix').is_visible())
+    await page.click('#pl-set')
+    check('valgene kommer fram igjen fra linja', await page.locator('#pl-mix').is_visible())
     await page.evaluate('window.later=play.run')
     await page.click('#up')
     await page.wait_for_function(f"play.run&&Math.min(...play.arr.events.filter(e=>e.part==='melody').map(e=>e.p))==={low}+1", timeout=60000)
@@ -264,8 +276,12 @@ async def playing(browser, url, songs, shots):
     await page.click('#pl-go')
     await started()
     await page.click('#pl-go')
-    check('«Stopp» i den lille linja gir siden tilbake slik den var', await page.locator('#player').is_hidden()
-          and await page.locator('#tools').is_visible() and await page.evaluate('!play.run&&!play.open'))
+    check('«Stopp» lar linja stå, klar til å starte igjen', await page.locator('#pl-go').is_visible()
+          and await page.locator('#pl-mix').is_hidden() and await page.locator('#tools').is_hidden()
+          and await page.evaluate('!play.run&&play.open'))
+    await page.click('#play-open')
+    check('hodetelefonene tar bort linja, og transponeringen er tilbake', await page.locator('#player').is_hidden()
+          and await page.locator('#tools').is_visible() and await page.evaluate('!play.open'))
     # the MIDI file for Logic: the chords, the melody and the key that is shown
     async with page.expect_download() as wait:
         await tool(page, '#midi')
@@ -577,6 +593,8 @@ async def charts(browser, url, songs, shots):
     before = await page.evaluate("setById('proveliste').items.map(x=>x.song)")
 
     await new('Skjema en')
+    check('komponist kan fylles inn, og står tom til man gjør det',
+          await editor.locator('input').nth(1).input_value() == '')
     await page.screenshot(path=str(shots / '81-skjema.png'))
     await chart_press(page, 'Opprett')
     await write('C', 'F')
@@ -607,7 +625,7 @@ async def charts(browser, url, songs, shots):
     check('og setlisten er som før', await page.evaluate("setById('proveliste').items.map(x=>x.song)") == items)
 
     await edit()
-    await chart_press(page, '✎ Endre')
+    await chart_press(page, '✎ Endre låt')
     await editor.locator('input').first.fill('Nytt navn')
     await chart_press(page, 'Lagre')
     await done()
@@ -620,13 +638,31 @@ async def charts(browser, url, songs, shots):
     await shown()
     check('«Ferdig» uten å rette endrer ingenting', await charts_now() == made)
 
+    async def composer(name):
+        await edit()
+        await chart_press(page, '✎ Endre låt')
+        await editor.locator('input').nth(1).fill(name)
+        await chart_press(page, 'Lagre')
+        await done()
+        await shown()
+        return await page.evaluate("[view.song.rec.composer,view.song.rec.chart.composer,$('setpos').textContent]")
+
+    got = await composer('Ola Nordmann')
+    check('komponisten lagres, og står over arket', got[:2] == ['Ola Nordmann'] * 2 and ('Ola Nordmann' in got[2] or 'Prøveliste' in got[2]), got)
+    check('og står i fila arket tegnes av', await page.evaluate("unzip(view.song.rec.z).then(x=>x.includes('Ola Nordmann'))"))
+    await page.screenshot(path=str(shots / '83b-komponist.png'))
+    got = await composer('')
+    check('tom komponist blir stående tom', got[:2] == ['', ''], got)
+
     # it is there again after the page is loaded anew
     await page.reload()
     await page.wait_for_function('songs.length==3', timeout=60000)
     check('skjemaet er der etter omlasting', await charts_now() == made and await page.evaluate(kept) == made)
     await to_list(page)
     row = page.locator('#list li', has_text='Nytt navn')
-    check('lista sier at det er et akkordskjema', 'akkordskjema' in await row.inner_text(), await row.inner_text())
+    await page.wait_for_function("[...document.querySelectorAll('#list li')].every(li=>li.querySelector('.inkey'))")
+    said = await row.locator('.open').inner_text()
+    check('raden viser tittel og toneart, og ingenting under', sorted(said.split()) == sorted(['C', 'Nytt', 'navn']), said)
 
     # a draft that was not finished comes up again, and goes into the same song
     await open_song(page, 'Nytt navn')
@@ -1149,8 +1185,12 @@ async def practice(browser, url, songs, shots):
           and await page.locator('.filesheet').count() == 0, shared)
     await page.evaluate('delete navigator.canShare;delete navigator.share')
     await settings(page)
-    card, menu = await beside(lambda: page.click('#backup'))
-    check('sikkerhetskopien har de samme valgene', card['x'] + card['width'] <= menu['x'], (card, menu))
+    async with page.expect_download() as wait:
+        await page.click('#backup')
+    download = await wait.value
+    check('sikkerhetskopien lastes rett ned, uten «Del …»', download.suggested_filename.endswith('.json')
+          and await page.locator('.filesheet').count() == 0, download.suggested_filename)
+    await beside(lambda: page.evaluate("$('more').hidden&&$('more-open').click();$('pdf').click()"))
     await page.keyboard.press('Escape')
     check('Esc tar bort valgene, og lar menyen stå', await page.locator('.filesheet').count() == 0 and await page.is_visible('#more'))
     await page.keyboard.press('Escape')
@@ -1261,7 +1301,10 @@ async def practice(browser, url, songs, shots):
     await page.wait_for_function('!!play.run&&play.beat===2', timeout=60000)
     check('den går og teller', await page.inner_text('#pl-go') == '■ Stopp' and await page.locator('#pl-where').is_hidden())
     await page.click('#pl-go')
-    check('og stopper', await page.evaluate('!play.run&&!play.open') and await page.locator('#player').is_hidden())
+    check('og stopper, med linja klar', await page.evaluate('!play.run&&play.open') and await page.locator('#pl-go').is_visible()
+          and await page.locator('#pl-meter').is_hidden())
+    await page.click('#play-open')
+    check('hodetelefonene tar den bort', await page.locator('#player').is_hidden())
     await page.click('#play-open')
     check('taktarten huskes for arket', await pressed('pl-meter') == ['3/4'])
     await page.click('#play-open')
@@ -1294,6 +1337,10 @@ async def main(shots):
             await page.click('#back')
             check('fem låter lagt inn', len(await titles(page, '#list')) == 5, await titles(page, '#list'))
             check('ingen slett-knapper før man sveiper', await page.locator('#list .swipe button').first.is_hidden())
+            await page.wait_for_function("document.querySelectorAll('#list .inkey').length==5", timeout=60000)
+            rows = dict(zip(await titles(page, '#list'), await page.locator('#list .inkey').all_inner_texts()))
+            check('tonearten står til høyre, i dur og moll', rows['Mollvise'] == 'Dm' and rows['Testvise i F'] == 'F', rows)
+            check('komponisten står ikke i lista', 'Testesen' not in await page.inner_text('#list'))
             log = (pathlib.Path(__file__).resolve().parents[2] / 'VERSJONSLOGG.md').read_text()
             newest = log.split('\n## ', 1)[1].split()[0]
             foot = (await page.text_content('#version')).strip()
@@ -1608,9 +1655,18 @@ async def main(shots):
 
             await drawn('Tett med akkorder', 'chords')
             normal = await layout()
+            if not await page.is_visible('#bigger'):
+                await page.click('#more-open')
+            before = [await page.locator(x).bounding_box() for x in ['#smaller', '#bigger']]
             for _ in range(3):
                 await tool(page, '#bigger')
                 bigger = await layout()
+            if not await page.is_visible('#bigger'):
+                await page.click('#more-open')
+            after = [await page.locator(x).bounding_box() for x in ['#smaller', '#bigger']]
+            auto = await page.locator('#size-auto').bounding_box()
+            check('A− og A+ står stille når «Auto» kommer, til venstre for dem',
+                  before == after and auto['x'] + auto['width'] <= after[0]['x'], (before, after, auto))
             check('større akkorder gir færre takter per linje',
                   bigger['size'] > normal['size'] * 1.4 and bigger['perLine'] < normal['perLine'], (normal, bigger))
             await shot('16-storre')
@@ -1627,6 +1683,38 @@ async def main(shots):
             await tool(page, '#size-auto')
             await layout()
             await page.click('#back')
+
+            print('Lista kommer fram der låta er, og noter til alt')
+            await page.set_viewport_size({'width': 834, 'height': 560})
+            last = sorted(await page.evaluate('songs.map(s=>s.title)'))[-1]
+            await open_song(page, last)
+            await page.click('#back')
+            await page.wait_for_timeout(500)
+            seen = await page.evaluate("(()=>{const b=$('lib-scroll').getBoundingClientRect(),r=document.querySelector('#list li.current').getBoundingClientRect();"
+                                       "return[r.top>=b.top,r.bottom<=b.bottom,$('lib-scroll').scrollTop]})()")
+            check('lista er rullet til låta som står framme', seen[0] and seen[1] and seen[2] > 0, seen)
+            await page.click('#back')
+            await page.set_viewport_size({'width': 834, 'height': 1110})
+
+            bar = lambda i, first: (f'<measure number="{i}">' + ('<attributes><divisions>1</divisions><key><fifths>0</fifths></key>'
+                                    '<time><beats>4</beats><beat-type>4</beat-type></time></attributes>' if first else '')
+                                    + '<harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>'
+                                    '<note><rest/><duration>4</duration><type>whole</type></note></measure>')
+            rests = ('<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>Bare pauser</work-title></work>'
+                     '<part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">'
+                     + ''.join(bar(i, i == 1) for i in range(1, 5)) + '</part></score-partwise>')
+            await to_list(page)
+            had = await page.evaluate('songs.length')
+            await page.set_input_files('#file', files=[{'name': 'pauser.musicxml', 'mimeType': 'application/xml', 'buffer': rests.encode()}])
+            await page.wait_for_function(f'songs.length>{had}', timeout=120000)
+            await open_song(page, 'Bare pauser')
+            got = await page.evaluate('[view.song.views,view.mode]')
+            check('en fil med bare pauser har både noter og akkorder', got == [['notes', 'chords'], 'notes'], got)
+            await page.click('#back')
+            await page.set_input_files('#file', files=[{'name': 'vise.sib', 'mimeType': 'application/octet-stream', 'buffer': b'SIBELIUS'}])
+            await page.wait_for_function("!$('msg').hidden")
+            said = await page.inner_text('#msg')
+            check('en annen filtype får beskjed om hva som kan legges inn', 'Legg inn MXL, MuseScore eller PDF' in said, said)
 
             print('Takter med mange akkorder')
             await add('blandet')

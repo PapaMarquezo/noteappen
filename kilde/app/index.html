@@ -34,6 +34,7 @@ li.current{background:#eef2fa}
 li button{border-radius:0}
 li .open{flex:1;text-align:left;padding:10px 8px;background:transparent}
 li .open b{display:block;font-size:18px;font-weight:400}
+li .open .inkey{float:right;margin-left:12px;line-height:26px;font-weight:700;color:var(--soft)}
 /* swiped to the left (or held, or right-clicked), a row gets the buttons that take it away or move it. They come in
    over the right end: the title stays, so one sees what one is about to take away. Up and down still scrolls. */
 li{position:relative}
@@ -127,6 +128,8 @@ button.icon svg{display:block}
 #player.mini #pl-beats b{width:30px;height:30px;border-radius:15px;font-size:16px}
 #player.mini #pl-where{display:block;min-width:7.5em;text-align:center;font-size:15px;color:var(--soft)}
 #player.mini[data-tab=click] #pl-where{display:none}
+#player.mini #pl-from{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--blue);color:var(--blue);font-weight:700;font-size:16px;white-space:nowrap}
+#player.mini #pl-from span{font-size:19px;line-height:1}
 #player.mini #pl-set{display:flex;background:transparent;order:2}
 .now{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .now rect{fill:rgba(31,90,166,.13);stroke:#1f4b99}
@@ -366,14 +369,14 @@ button.icon svg{display:block}
     <div class="seg" id="pl-meter" role="group" aria-label="Taktart"><button data-meter="2/4">2/4</button><button data-meter="3/4">3/4</button><button data-meter="4/4">4/4</button><button data-meter="6/8">6/8</button></div>
     <div class="part" id="pl-feel"><button id="pl-feel-open" aria-expanded="false" aria-controls="pl-feel-choices"><span class="lab">Feel</span><span id="pl-feel-now"></span><i aria-hidden="true">›</i></button><div id="pl-feel-choices" hidden><div class="seg" role="group" aria-label="Feel"><button data-feel="straight">Straight</button><button data-feel="swing">Swing</button><button data-feel="shuffle">Shuffle</button></div><div class="seg" role="group" aria-label="Underdeling"><button data-unit="8">8ths</button><button data-unit="16">16ths</button></div></div></div>
     <div class="line" id="pl-countline"><span>Tell inn én takt</span><button class="switch" data-mix="count" aria-label="Tell inn"><i></i></button></div>
-    <span class="mini-only" id="pl-where"></span><button class="icon mini-only" id="pl-set" aria-label="Instrumenter og feel" title="Instrumenter og feel"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"></path><circle cx="16" cy="7" r="2.6"></circle><circle cx="10" cy="17" r="2.6"></circle></svg></button>
+    <span class="mini-only" id="pl-where"></span><button class="mini-only" id="pl-from" hidden></button><button class="icon mini-only" id="pl-set" aria-label="Instrumenter og feel" title="Instrumenter og feel"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"></path><circle cx="16" cy="7" r="2.6"></circle><circle cx="10" cy="17" r="2.6"></circle></svg></button>
   </div>
   <div class="pop" id="more" hidden>
     <div id="more-main">
       <div id="chord-group">
         <div class="line chordonly"><span class="lab">Akkorder</span><div class="seg"><button id="easy">Enkel</button><button id="full">Vanlig</button></div></div>
         <div class="line" id="look-group" hidden><span class="lab">Stil</span><div class="seg"><button data-look="std">Standard</button><button data-look="jazz">Jazz</button></div></div>
-        <div class="line" id="size-group" hidden><span class="lab">Størrelse</span><div class="two"><button id="smaller" aria-label="Mindre akkorder">A−</button><button id="bigger" aria-label="Større akkorder">A+</button><button id="size-auto" hidden>Auto</button></div></div>
+        <div class="line" id="size-group" hidden><span class="lab">Størrelse</span><div class="two"><button id="size-auto">Auto</button><button id="smaller" aria-label="Mindre akkorder">A−</button><button id="bigger" aria-label="Større akkorder">A+</button></div></div>
         <div class="line" id="words-group" hidden><span class="lab">Tekst under akkordene</span><button id="words" aria-pressed="false" aria-label="Tekst under akkordene">Av</button></div>
       </div>
       <div id="edit-group"><span class="lab">Bare du som eier ser disse</span><div class="group"><button id="edit">Rediger akkorder</button><button id="fx-open" hidden></button><button id="pdf" hidden>Eksporter PDF</button><button id="mscz" hidden>Eksporter MuseScore-fil</button><button id="midi" hidden>Eksporter MIDI</button></div></div>
@@ -2942,9 +2945,8 @@ const move=d=>{const i=neighbour(d);if(i!=null)openItem(view.set.id,i,d<0);};
 // Piano music on two staves has no chord sheet, and a song of chords alone, without cue notes, needs no notes page.
 function viewsOf(doc){
   const piano=doc.querySelectorAll('score-partwise > part').length===1&&[...doc.querySelectorAll('attributes > staves')].some(e=>Number(e.textContent)>1);
-  if(piano||!doc.querySelector('harmony'))return['notes'];
-  const tune=[...doc.querySelectorAll('note')].some(n=>n.querySelector('pitch')&&n.querySelector('notehead')?.textContent!=='slash'&&n.getAttribute('print-object')!=='no');
-  return tune?['notes','chords']:['chords'];
+  // the notes of a file are always there to see, also when they are only rests or slashes: they can show the rhythm
+  return piano||!doc.querySelector('harmony')?['notes']:['notes','chords'];
 }
 function sync(){
   $('down').disabled=$('up').disabled=false;
@@ -2964,7 +2966,7 @@ function sync(){
   const inJazz=view.song.style?view.song.style==='jazz':!!view.song.fileJazz;
   $('look-group').hidden=view.mode!=='chords';
   for(const b of document.querySelectorAll('#look-group button'))b.setAttribute('aria-pressed',(b.dataset.look==='jazz')===inJazz);
-  $('smaller').disabled=zoom<=SMALLEST;$('bigger').disabled=zoom>=LARGEST;$('size-auto').hidden=!zoom;
+  $('smaller').disabled=zoom<=SMALLEST;$('bigger').disabled=zoom>=LARGEST;$('size-auto').style.visibility=zoom?'':'hidden';
   wordsButton();
   $('m-notes').hidden=!view.song.views.includes('notes')&&view.song.views.length<2;
   $('m-notes').parentElement.hidden=view.song.views.length<2;
@@ -3052,11 +3054,21 @@ async function readMinor(rec){
   if(rec.kind==='score')return minorOfPage(await(await notePdf()).chart(await pdfLib(),bytesOf(files.pdf)));
   return minorOfDoc(parseXML(await unzip(files.z)));
 }
+let reading=Promise.resolve(),unread=0;
 function minorOf(rec){
   if(rec.minor!=null)return rec.minor;
   const k=modeKey(rec);
-  if(!modes.has(k)){modes.set(k,false);readMinor(rec).then(v=>{if(v){modes.set(k,v);renderSets();}},e=>{modes.delete(k);console.error(e);});}
-  return modes.get(k);
+  // a song whose pieces have not all come yet is read later
+  const here=!rec.parts||rec.z||rec.pdf||Array.from({length:rec.parts},(_,i)=>parts.has(rec.id+'-p'+i)).every(Boolean);
+  if(!modes.has(k)&&here){
+    modes.set(k,null);unread++;
+    // one after another, and the lists are drawn once when all are read
+    reading=reading.then(()=>readMinor(rec)).then(v=>{if(modes.get(k)==null)modes.set(k,!!v);},e=>{modes.delete(k);console.error(e);}).then(()=>{
+      if(--unread)return;
+      const at=$('lib-scroll').scrollTop;list();$('lib-scroll').scrollTop=at;
+    });
+  }
+  return modes.get(k)??false;
 }
 const drop=entry=>entry?.load.then(song=>{for(const store of[song.cache,song.charts])for(const job of store.values())job.then(urls=>urls.forEach(u=>URL.revokeObjectURL(u)),()=>{});},()=>{});
 function loadSong(rec){
@@ -3150,7 +3162,10 @@ const unguide=()=>{$('guide').hidden=true;};
 function startButton(){
   const set=setlists.filter(x=>x.items.some(i=>songById(i.song))).sort((a,b)=>(b.updated??0)-(a.updated??0))[0];
   $('g-start').hidden=!set;
-  $('g-empty').hidden=!canEdit||!!songs.length||!!window.NOTEAPP_LOADING;
+  // someone who has just been sent the link sees that the songs are on their way
+  const waiting=!!window.NOTEAPP_LOADING&&!songs.length;
+  $('g-empty').hidden=!waiting&&(!canEdit||!!songs.length);
+  $('g-empty').textContent=waiting?'Henter låtene …':'Første låt: «Låter» øverst til venstre, så +.';
   if(!set)return;
   $('g-start').textContent=`Åpne «${set.name}»`;
   $('g-start').onclick=()=>openItem(set.id,set.items.findIndex(i=>songById(i.song)));
@@ -3263,7 +3278,14 @@ async function saveSet(set){
 }
 // 'songs', 'sets' or the id of a setlist
 let libView='songs',picking=false;
-const row=(title,note)=>{const li=document.createElement('li');li.innerHTML=`<button class="open"><b>${esc(title)}</b><span class="note">${esc(note)}</span></button>`;return li;};
+const row=(title,note,key)=>{const li=document.createElement('li');li.innerHTML=`<button class="open">${key?`<span class="inkey">${esc(key)}</span>`:''}<b>${esc(title)}</b>${note?`<span class="note">${esc(note)}</span>`:''}</button>`;return li;};
+// the key of the song itself, told when it is known
+function keyOfSong(rec){
+  if(rec.orig==null)return'';
+  if(rec.minor==null&&browsing())minorOf(rec);
+  const minor=rec.minor??modes.get(modeKey(rec));
+  return minor==null?'':keyName(rec.orig,minor);
+}
 const button=(box,label,cls,act,name)=>{const b=document.createElement('button');b.textContent=label;b.className=cls;b.onclick=act;if(name)b.setAttribute('aria-label',name);box.append(b);return b;};
 const empty=(ul,text)=>{ul.innerHTML=`<li><span class="open note" style="padding:14px 16px">${esc(text)}</span></li>`;};
 const count=n=>n===1?'1 låt':n+' låter';
@@ -3396,12 +3418,14 @@ function lit(){
 }
 function renderItems(set){
   const id=set.id,items=$('set-items');
-  const reads=JSON.stringify([id,canEdit,hb,set.items.map(x=>{const rec=songById(x.song);return[x.song,x.key,x.orig,rec?.title,rec?.composer,rec&&minorOf(rec)];})]);
+  const on=view.song&&view.set?.id===id?view.set.index:-1;
+  const reads=JSON.stringify([id,canEdit,hb,on,set.items.map(x=>{const rec=songById(x.song);return[x.song,x.key,x.orig,rec?.title,rec&&minorOf(rec)];})]);
   if(!fresh(items,reads))return;
   set.items.forEach((item,i)=>{
     const rec=songById(item.song),title=rec?rec.title:'Slettet låt',minor=!!rec&&minorOf(rec);
-    const li=row(title,rec?.composer||'');
+    const li=row(title);
     li.dataset.i=i;li.dataset.key=item.song;
+    if(i===on)li.classList.add('current');
     li.firstChild.onclick=()=>openItem(id,i);
     const handle=document.createElement('button');handle.className='drag';handle.textContent='≡';
     handle.setAttribute('aria-label',`Flytt ${title}: dra, eller bruk piltastene`);
@@ -3492,9 +3516,9 @@ function renderPicker(set){
   const id=set.id,add=$('set-add'),words=$('pick-find').value;
   const inside=new Set(set.items.map(x=>x.song)),left=[...songs].filter(r=>!inside.has(r.id)).sort(byTitle),shown=left.filter(r=>found(r,words));
   $('pick-title').textContent=`Legg til i ${set.name} (${count(set.items.length)})`;
-  if(!fresh(add,JSON.stringify([id,words,songs.length,shown.map(r=>[r.id,r.title,r.composer])])))return;
+  if(!fresh(add,JSON.stringify([id,words,songs.length,shown.map(r=>[r.id,r.title,keyOfSong(r)])])))return;
   for(const rec of shown){
-    const li=row(rec.title,rec.composer||'');
+    const li=row(rec.title,'',keyOfSong(rec));
     const act=()=>{const s=setById(id);if(s.items.some(x=>x.song===rec.id))return;s.items.push({song:rec.id,key:null,easy:false,mode:null,octave:0,orig:rec.orig??null});saveSet(s);};
     li.firstChild.onclick=act;button(li,'Legg til','add',act,'Legg til '+rec.title);
     add.append(li);
@@ -3503,7 +3527,14 @@ function renderPicker(set){
 }
 function showLib(where){
   libView=where;picking=false;renamed=null;say('');
-  list();toTop();
+  list();toTop();toCurrent();
+}
+function toCurrent(){
+  const box=$('lib-scroll'),li=[...box.querySelectorAll('li.current')].find(x=>x.offsetParent);
+  if(!li)return;
+  const top=li.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop;
+  // (the round «+» lies over the foot of the list)
+  if(top+li.offsetHeight>box.clientHeight-96)box.scrollTop=top-(box.clientHeight-li.offsetHeight)/2;
 }
 // The lists are a panel from the side, under the buttons at the top; the song stays where it was behind it.
 const browsing=()=>document.body.classList.contains('browsing');
@@ -3621,7 +3652,7 @@ const plainRec=rec=>{const{parts,split,...r}=whole(rec);return r;};
 const bundle=(list,sets)=>JSON.stringify({app:'noteapp',v:1,songs:list.map(plainRec),setlists:sets});
 async function offer(name,text,b){
   b.disabled=true;
-  try{await downloads.save({filename:fileName(name)+'.json',data:new TextEncoder().encode(text),anchor:$('backup')});}
+  try{await downloads.save({filename:fileName(name)+'.json',data:new TextEncoder().encode(text),anchor:$('backup'),direct:true});}
   catch(e){if(e?.code!=='declined'){console.error(e);say('Fila kunne ikke lagres.');}}
   finally{b.disabled=false;}
 }
@@ -3728,7 +3759,14 @@ $('stage').onclick=e=>{
   if(!$('guide').hidden&&view.song){unguide();return;}
   if(view.editing&&view.mode!=='sheet'){editAt(e);return;}
   // while the player is open, a tap on a bar is where it plays from: at once when it is playing, else at Start
-  if(play.open&&!metro()){const hit=barAt(e);if(hit){play.from=hit.at;if(sounding()){wake();startPlaying();}else markStart();return;}}
+  if(play.open&&!metro()){const hit=barAt(e);if(hit){
+    const again=!sounding()&&play.picked&&play.from===hit.at;
+    play.from=again?null:hit.at;play.picked=!again;
+    const folds=play.full;play.full=false;
+    if(sounding()){wake();startPlaying();}else markStart();
+    if(folds)layout();
+    return;
+  }}
   const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
   if(x<.25)turn(-1);else if(x>.75)turn(1);
   // with the box of the player up, a tap on the page folds it to the small bar, and every bar can be tapped
@@ -3890,9 +3928,11 @@ function playUi(){
   $('play-open').setAttribute('aria-pressed',play.open);
   // folded, only Start or Stop, the tempo and where you are stay out; the choices come up when asked for
   const mini=play.open&&!play.full,only=clickOnly(),click=metro();
-  const from=!click&&!mini&&!sounding()&&play.from!=null?barTitle(play.from):'';
-  $('pl-go').textContent=sounding()?'■ Stopp':'▶ Start'+(from?' fra '+from.toLowerCase():'');
-  if(mini&&!sounding()&&!click)$('pl-where').textContent=play.from==null?'Fra start':whereNow();
+  const from=!click&&!sounding()&&play.from!=null?barTitle(play.from).toLowerCase():'';
+  $('pl-go').textContent=sounding()?'■ Stopp':'▶ Start'+(from&&!mini?' fra '+from:'');
+  // in the small bar the chosen bar stands by itself, with a ✕ that takes the choice back
+  $('pl-from').hidden=!mini||!from;$('pl-where').hidden=!sounding();
+  if(from){$('pl-from').innerHTML=`Fra ${esc(from)} <span aria-hidden="true">✕</span>`;$('pl-from').setAttribute('aria-label',`Fjern «fra ${from}»`);}
   $('player').classList.toggle('mini',mini);$('tools').hidden=mini;
   $('player').dataset.tab=click?'click':'play';
   $('pl-tabs').hidden=only;
@@ -3985,9 +4025,8 @@ async function startPlaying({place=null,count=MIX.count}={}){
         $('pl-where').textContent=bar<0?'Teller inn: '+beat:whereNow();
       },
       onEnd:()=>{
+        // played to the end: ready to start again from the same place
         play.run=null;play.going=false;
-        // played to the end: the page is as before, unless the box is up
-        if(!play.full){closePlayer();return;}
         markStart();$('pl-note').textContent=usualNote();playUi();
       }});
     $('pl-note').textContent=usualNote();playUi();
@@ -4044,7 +4083,7 @@ function openPlayer(){
   wake();closeMenu();unguide();
   // from the page you are on
   const here=view.page&&!clickOnly()?(infoNow()?.hits[view.page]??[]):[];
-  Object.assign(play,{open:true,full:true,from:here.length?Math.min(...here.map(h=>h.at)):null,shown:null,beat:-1,tune:view.song.tune??null});
+  Object.assign(play,{open:true,full:true,from:here.length?Math.min(...here.map(h=>h.at)):null,picked:false,shown:null,beat:-1,tune:view.song.tune??null});
   $('pl-feel-choices').hidden=true;$('pl-feel-open').setAttribute('aria-expanded',false);$('pl-note').textContent='';
   $('player').hidden=false;popped();playUi();layout();
   getReady();
@@ -4072,11 +4111,10 @@ function closePlayer(){
   stopPlaying();Object.assign(play,{open:false,shown:null,from:null,tune:null,arr:null});
   $('player').hidden=true;popped();playUi();drawPlace();layout();
 }
+// the headphones bring the playing up and put it away; the box comes back from the bar with its own button
 $('play-open').onclick=()=>{
   if(!view.song)hint('Velg en låt først');
   else if(!play.open)openPlayer();
-  else if(!play.full){play.full=true;closeMenu();playUi();}
-  else if(sounding()){play.full=false;playUi();}
   else closePlayer();
 };
 $('pl-set').onclick=()=>{play.full=true;closeMenu();playUi();};
@@ -4100,13 +4138,10 @@ $('pl-feel-open').onclick=()=>{
   $('pl-feel-choices').hidden=!show;$('pl-feel-open').setAttribute('aria-expanded',show);
 };
 $('pl-go').onclick=()=>{
-  if(sounding()){
-    // «Stopp» in the small bar gives the page back as it was; in the box, the box stays
-    if(!play.full){closePlayer();return;}
-    stopPlaying();$('pl-note').textContent=usualNote();playUi();markStart();return;
-  }
+  if(sounding()){stopPlaying();$('pl-note').textContent=usualNote();playUi();markStart();return;}
   play.full=false;wake();startPlaying();
 };
+$('pl-from').onclick=()=>{play.from=null;play.picked=false;markStart();};
 $('pl-first').onclick=()=>{play.from=null;view.page=0;layout();if(sounding()){wake();startPlaying();}else markStart();};
 for(const b of $('pl-feel').querySelectorAll('[data-feel],[data-unit]'))b.onclick=()=>setFeel(b.dataset.feel?{style:b.dataset.feel}:{unit:Number(b.dataset.unit)});
 const tempoStep=d=>{if(play.tune||clickOnly())setTempo((Math.round(chosenTempo()/(dotted()?1.5:1)/4)+d)*4*(dotted()?1.5:1));};
@@ -4416,7 +4451,7 @@ function why(file,err){
   const cloud='Ligger den i iCloud, last den ned først.';
   if(err?.name==='NotReadableError'||err?.name==='NotFoundError')return'Appen fikk ikke lese fila. '+cloud;
   if(!file.size)return'Fila er tom. '+cloud;
-  if(!/\.(mscz|mxl|xml|musicxml|pdf|json)$/i.test(file.name))return'Ukjent filtype. Bruk .mscz, .mxl eller .pdf.';
+  if(!/\.(mscz|mxl|xml|musicxml|pdf|json)$/i.test(file.name))return'Ukjent filtype. Legg inn MXL, MuseScore eller PDF.';
   if(/password|encrypted/i.test(m))return'PDF-en er passordbeskyttet. Lagre en kopi uten passord.';
   if(/MusicXML|PDF structure|zip|central directory|End of data|Corrupt|Unexpected/i.test(m))return'Fila er skadet.';
   if(/too large|quota|exceed/i.test(m))return'Det er ikke plass til fila.';
@@ -4514,9 +4549,9 @@ function list(){
   $('find-bar').hidden=!songs.length;
   $('add-help').hidden=!!songs.length;$('where').hidden=!!songs.length;
   const shown=[...songs].sort(byTitle).filter(r=>found(r,words));
-  if(fresh(ul,JSON.stringify([open,canEdit,!!window.NOTEAPP_LOADING,songs.length,shown.map(r=>[r.id,r.title,r.composer,r.kind,r.band,r.added,!!r.chart])]))){
+  if(fresh(ul,JSON.stringify([open,canEdit,!!window.NOTEAPP_LOADING,songs.length,hb,shown.map(r=>[r.id,r.title,r.kind,r.band,r.added,keyOfSong(r)])]))){
     for(const s of shown){
-      const li=row(s.title,[s.composer,s.chart?'akkordskjema':'',s.kind==='sheet'?'tekstark':s.kind==='score'?'PDF-note':'',s.band?'partitur':''].filter(Boolean).join(' · '));
+      const li=row(s.title,[s.kind==='sheet'?'tekstark':s.kind==='score'?'PDF-note':'',s.band?'partitur':''].filter(Boolean).join(' · '),keyOfSong(s));
       li.dataset.key=s.id;
       if(s.id===open)li.classList.add('current');
       li.firstChild.onclick=()=>s.id===open&&!view.set?backToSong():openSong(songById(s.id));
@@ -4670,7 +4705,7 @@ const newChart=()=>editChart({id:null,orig:null,opened:null,set:view.set?{...vie
 // a chart that is there is opened in the key on the screen
 function openChart(){
   const{song}=view,opened=written();
-  editChart({id:song.rec.id,orig:song.orig,opened,set:view.set?{...view.set}:null},Skjema.resume({...song.rec.chart,key:opened}));
+  editChart({id:song.rec.id,orig:song.orig,opened,set:view.set?{...view.set}:null},Skjema.resume({composer:song.rec.composer??'',...song.rec.chart,key:opened}));
 }
 // the draft of a chart that was not finished comes up again
 let restored=false;
@@ -4696,7 +4731,7 @@ async function chartRecord(chart,info){
   const title=chart.title.trim()||'Ny l\u00e5t';
   let id=old?.id;
   if(!id)for(let n=1;;n++){id=idFor(n>1?`${title} (${n})`:title);if(!songById(id)&&!removed.has(id))break;}
-  return{id,title,composer:old?.composer??'',z:await zip.generateAsync({type:'base64',compression:'DEFLATE'}),m,orig:chart.key,minor:!!chart.minor,
+  return{id,title,composer:(chart.composer??old?.composer??'').trim(),z:await zip.generateAsync({type:'base64',compression:'DEFLATE'}),m,orig:chart.key,minor:!!chart.minor,
     added:old?.added??Date.now(),updated:Date.now(),chart};
 }
 // «Ferdig», or one of the two list buttons over the chart
@@ -4739,15 +4774,18 @@ $('mscz').onclick=async()=>{
   try{await downloads.save({filename:song.title+'.mscz',data:bytesOf(song.m),anchor:button});}
   catch(e){if(e?.code!=='declined'){console.error(e);busy('Fila kunne ikke eksporteres.');setTimeout(()=>busy(''),5000);}}
 };
-// start the engine while the list is being read, so that opening the first song is quick
-setTimeout(()=>warm().catch(()=>{}),800);
+// The songs come first: the engine (several MB) is started once the list has been read, so that the two do not share
+// the line, and opening the first song is still quick. local.js stores the app's files after that.
+let warming=false;
+const warmNow=()=>{if(warming)return;warming=true;warm().catch(()=>{}).then(()=>dispatchEvent(new Event('noteapp-warm')));};
+setTimeout(warmNow,20000);
 (async()=>{
   const where=$('where'),local='Låtene lagres ikke her.';
   where.textContent='Kobler til lagringen …';
   const timer=setTimeout(()=>{where.textContent=local;},10000);
   try{db=window.claude?.use?await window.claude.use('db'):null;}catch(e){db=null;}
   clearTimeout(timer);
-  if(!db){where.textContent=local;last=null;busy('');if(!view.song){blank();guide();}return;}
+  if(!db){where.textContent=local;last=null;busy('');if(!view.song){blank();guide();}warmNow();return;}
   where.textContent=window.LOCAL||'Låtene lagres på nett.';
   db.collection('songs').onSnapshot(snap=>{
     // what the database hands out is locked, so the page works on copies
@@ -4757,7 +4795,7 @@ setTimeout(()=>warm().catch(()=>{}),800);
     // a setlist still on its way to the database is newer here than there
     setlists=all.filter(d=>d.kind==='setlist'&&Array.isArray(d.items)).map(d=>unsaved.get(d.id)?.set??d);
     for(const[id,job]of unsaved)if(!setlists.some(x=>x.id===id))setlists.push(job.set);
-    list();openWanted();reopen();restoreChart();
+    list();openWanted();reopen();restoreChart();setTimeout(warmNow,300);
   },()=>say('Kunne ikke hente låtene.'));
 })();
 </script>

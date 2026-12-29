@@ -58,7 +58,7 @@
     }
     card.style.left=within(x,innerWidth-w-8)+'px';card.style.top=within(y,innerHeight-h-8)+'px';
   }
-  const downloads={save:({filename,data,anchor})=>new Promise((done,no)=>{
+  const downloads={save:({filename,data,anchor,direct})=>new Promise((done,no)=>{
     const file=new File([data],filename,{type:TYPES[filename.split('.').pop()]??'application/octet-stream'});
     // two choices beside the button that made the file; a tap anywhere else takes them away
     const sheet=document.createElement('div'),card=document.createElement('div');
@@ -72,6 +72,8 @@
       setTimeout(()=>URL.revokeObjectURL(url),60000);
       close();done({status:'saved'});
     };
+    // a backup is only downloaded: there is nothing to choose
+    if(direct){save();return;}
     // the share sheet opens only straight from a touch, so the finished file gets its own button
     if(navigator.canShare?.({files:[file]})){
       card.append(button('Del …',async()=>{
@@ -156,9 +158,12 @@
   };
   if('serviceWorker' in navigator){
     navigator.serviceWorker.addEventListener('controllerchange',reload);
-    addEventListener('load',()=>{
-      navigator.serviceWorker.register('./sw.js').then(registration=>{watch(registration);return navigator.serviceWorker.ready;})
-        .then(settle,e=>{console.error(e);offlineNews('app',false);});
-    });
+    // The very first visit: the songs and the engine are fetched before all the app's files are stored, and the
+    // store then takes what is already fetched. Later the files are on the device, and news is looked for at once.
+    const warmed=new Promise(ok=>{addEventListener('noteapp-warm',ok,{once:true});setTimeout(ok,60000);});
+    const register=()=>navigator.serviceWorker.register('./sw.js')
+      .then(registration=>{watch(registration);return navigator.serviceWorker.ready;})
+      .then(settle,e=>{console.error(e);offlineNews('app',false);});
+    addEventListener('load',()=>(navigator.serviceWorker.controller?Promise.resolve():warmed).then(register));
   }else offlineNews('app',false);
 })();

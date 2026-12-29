@@ -130,4 +130,78 @@ const back = S.resume(JSON.parse(JSON.stringify(S.kept(a.d()))));
 same('utkastet', [back.screen, back.cur.b, back.parts[0].bars.length], ['edit', 2, 3]);
 same('det som lagres har bare skjemaet', Object.keys(S.kept(a.d())).includes('hist'), false);
 
+// ♭, ♯, Dur/Moll and the bass: secondary dominants can be written, and are spelled as chosen
+const bass = (x, name) => { x.renderVals().modify; x.modify('/'); const k = x.renderVals().bassKeys.find(b => b.label === name); assert(k, `ingen bass ${name}`); k.pick(); };
+const mods = x => x.renderVals();
+a = start();
+write(a, 'Dm');
+mods(a).toMajor();
+same('Dm blir D', names(a)[0], 'D');
+bass(a, 'F♯');
+same('D/F♯', names(a)[0], 'D/F♯');
+out = made(a);
+same('D/F♯ i fila', [out.data.bars[0].chords[0].parts.r, out.data.bars[0].chords[0].parts.b], [16, 20]);
+a.set({ key: -1 });
+same('flyttet til F: G/H', names(a)[0], 'G/H');
+a.set({ key: -3 });
+same('flyttet til E♭: F/A', names(a)[0], 'F/A');
+a.set({ key: 0 });
+mods(a).toMinor();
+same('tilbake til moll med samme bass', names(a)[0], 'Dm/F♯');
+a.modify('/'); mods(a).noBass();
+same('uten bass', [names(a)[0], a.d().bass], ['Dm', false]);
+a = start();
+write(a, 'C');
+same('C kan heves, ikke senkes til C♭', [!!a.shifted(1), !!a.shifted(-1)], [true, false]);
+mods(a).sharp();
+same('C♯', names(a)[0], 'C♯');
+mods(a).sharp();
+same('aldri C dobbeltkryss', names(a)[0], 'C♯');
+write(a, 'Em');
+mods(a).flat();
+same('E♭m, ikke D♯m', names(a)[1], 'E♭m');
+write(a, 'G');
+a.modify('sus4');
+same('sus er verken dur eller moll', a.modeOf('sus4'), '');
+mods(a).toMajor();
+same('Dur tar bort sus', names(a)[2], 'G');
+a = start();
+write(a, 'C');
+a.modify('/');
+same('akkordens egne toner er merket', a.renderVals().bassKeys.filter(k => k.ord).map(k => k.label + ' ' + k.ord).sort(), ['E ters', 'G kvint']);
+
+// a new key keeps the sound and the spelling
+a = start();
+write(a, 'Dm'); mods(a).toMajor(); bass(a, 'F♯');
+a.newKey({ p: 0, b: 0 }, { key: -1, minor: false }, false);
+same('D/F♯ står i ny toneart', names(a)[0], 'D/F♯');
+
+// after «Bind over», «+ Samme takt» adds in the bar the chord was tied into
+a = start();
+write(a, 'C'); a.plus(); write(a, 'F');
+a.bindOver();
+a.plus();
+write(a, 'G');
+same('bindebuen blir, og G kommer etter F', [names(a).slice(0, 2), !!a.d().parts[0].bars[0].tie], [['C F', 'F G'], true]);
+
+// an empty place for a chord goes when you go on, and is not saved
+a = start();
+write(a, 'C', 'F');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.plus();
+same('plass til en til', a.d().parts[0].bars[0].c.length, 2);
+a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false });
+same('tom plass tas bort', a.d().parts[0].bars[0].c.length, 1);
+a.plus();
+same('og tas ikke med i fila', S.trim(a.d()).parts[0].bars.map(x => x.c.length), [1, 1]);
+
+// the composer goes into the file, and nothing does when it is blank
+a = start({ composer: 'Ola Nordmann ' });
+write(a, 'C');
+same('komponist', made(a).data.composer, 'Ola Nordmann');
+same('komponisten lagres', S.kept(a.d()).composer, 'Ola Nordmann ');
+a = start();
+write(a, 'C');
+same('blank komponist', made(a).data.composer, '');
+
 console.log(`Alt gikk bra (${n} prøver).`);

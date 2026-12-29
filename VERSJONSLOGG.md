@@ -2,6 +2,26 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.10.1 – 29.12.2026
+Akkordeditoren kan mer og er lettere å bruke, og mye småtteri er rettet.
+- ♭, ♯ og «Dur/Moll» på den valgte akkorden. Nå kan du skrive bidominanter, for eksempel D i C-dur.
+- «/ bass» åpner basstonene, og viser hvilke som er ters og kvint.
+- Fortegnene i akkordene følger tonearten, også når du transponerer.
+- Komponist kan fylles ut, og står på arket. Lar du det stå tomt, er det tomt.
+- «✎ Endre låt», «Som forrige» og tre knapper nederst: «Ny del …», «Endre takt …» og «Ny toneart …».
+- «Ny del» kan også gjenta en del du har skrevet.
+- Editoren er mindre på Mac.
+- Avspillingslinja blir stående til du trykker på hodetelefonene. Trykk i en takt, så står det «Fra takt …» med ✕.
+- Lista kommer fram der låta er. «Låter» viser toneart i stedet for komponist.
+- «Auto» står til venstre for A−, så A− og A+ ligger stille.
+- MuseScore-filer der rytmen er skrevet med pauser, får noter også.
+- Sikkerhetskopien lastes ned med en gang.
+- Appen sier hvilke filer den tar imot: MXL, MuseScore og PDF.
+- Får du en lenke, hentes låtene først. Førstesiden sier «Henter låtene …».
+- Rettet: «Bind over» og «+ samme takt» byttet ut akkorden.
+- Rettet: det kunne bli stående «?» i takter du ikke hadde brukt.
+- Rettet: akkordtastaturet kunne dekke takta du skrev i.
+
 ## v.10 – 29.12.2026
 Nå kan du lage akkordskjema rett i appen, og akkordarkene har fått nytt utseende.
 - «+» i låtlista → «Nytt akkordskjema». Velg tittel, toneart, taktart og Standard eller Jazz.

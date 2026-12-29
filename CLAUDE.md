@@ -31,6 +31,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - The chords of a line stand level, and ties and slurs stay at their notes.
 - Notes that can fit one page, by drawing the lines closer and then shrinking a little, are not split over two.
 - After a change to the service worker or `local.js`, check that a refresh still brings the new version.
+- On a first visit the songs come first, then the engine, and the app's files are stored after that (`noteapp-warm`).
+  Nothing large is started before the list is read. The first screen says «Henter låtene …» meanwhile.
 - «Tekst» on the chord sheet shows how each verse begins, under the chords (all the words stand under the notes):
   off until asked for, kept for each song on the device. The verses are read in the order they are sung (repeats,
   endings, D.S., coda); verses printed below follow. The lines of chords stay as they are.
@@ -64,7 +66,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   behind it. Deleting the song that is open leaves the panel, with the first screen behind, and «Angre» puts the song
   back on the screen too.
 - While it plays, a small bar (Stopp, tempo, bar and feel) stands where the transposing is. A tap on the page folds
-  the playback box to that bar, so that every bar can be tapped; «Stopp» in the bar gives the page back.
+  the playback box to that bar, so that every bar can be tapped. «Stopp» keeps the bar; only the headphones take it
+  away. A bar tapped as the start stands in it as «Fra takt N ✕», and a second tap on the same bar clears it too.
 - «Enkel»/«Vanlig» is kept for each song on the device.
 - A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt», and replacing can be
   undone, like removing a song or a setlist.
@@ -110,8 +113,11 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   quarters the eighths.
 - «Tilbakestill tonearter» (only when a key differs) puts a setlist back: for the owner the key of each song, for a
   reader the keys of the setlist. It can be undone.
-- A finished file (PDF, MIDI, backup) gives «Del …» and «Last ned» beside the button that made it; a tap elsewhere
-  takes them away. There is no «Lukk».
+- A finished file (PDF, MIDI) gives «Del …» and «Last ned» beside the button that made it; a tap elsewhere
+  takes them away. There is no «Lukk». The backup is downloaded at once.
+- The lists show title and key, never the composer. A list opens at the song that is on the screen. «Auto» stands to
+  the left of A−, so that A− and A+ never move.
+- A file with chord symbols has notes and chords, also when its staff has only rests.
 - All text in the app is short and precise: say what a thing is or does. No explanatory sentences, and no bar numbers
   in menus or messages (the sheet has none).
 - A chart written in the app («Nytt akkordskjema») is kept as `chart` on the song, with a MuseScore file and MusicXML
@@ -121,6 +127,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
     except in a repeat («Gjenta: Vers»), which is then written out in the new key.
   - Never double sharps or flats; E♯, H♯, C♭ and F♭ only where the key has them. The list of keys is the same in major
     and minor (C/Am).
+  - A chord keeps the letter it was written with (`s`, `bs`: steps from the tonic), so that F♯ in C stays F♯ and not
+    G♭, also after transposing. ♭, ♯, Dur|Moll and «/ bass» change the chosen chord.
+  - The composer is written in the form and on the sheet, and left blank it stays blank.
   - A tie never goes into another chord.
   - A bar is as wide as its chords need: rather two bars on a line than smaller text (hm7♭5, a7♭9, g7sus4 and
     gadd9/H may share a bar).

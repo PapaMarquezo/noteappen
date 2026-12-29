@@ -4,7 +4,8 @@ const NAME='noteappen-__VERSION__',FILES=__FILES__;
 let forced=false;
 self.addEventListener('install',e=>{
   e.waitUntil((async()=>{
-    await (await caches.open(NAME)).addAll(FILES.map(f=>new Request(f,{cache:'reload'})));
+    // 'no-cache' asks the server about every file, and does not fetch again what has just been fetched and is unchanged
+    await (await caches.open(NAME)).addAll(FILES.map(f=>new Request(f,{cache:'no-cache'})));
     // Earlier releases could be left with a «Oppdater» that did nothing. Take over from those by itself,
     // and load their open pages again.
     for(const key of await caches.keys()){
