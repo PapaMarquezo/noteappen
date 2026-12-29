@@ -9,7 +9,9 @@ Atkinson Hyperlegible (skrifttype), SIL Open Font License 1.1. Null uten strek e
 Edwin (skrifttype, fra MuseScore), Copyright © 2022 MuseScore BVBA, SIL Open Font License 1.1.
 MuseJazz Text (skrifttype, et utdrag her kalt Jazzskrift), Copyright © 2016 Abraham Lee, SIL Open Font License 1.1.
 DejaVu Serif (utdrag: ♭ ♮ ♯ △), Bitstream Vera-lisensen. https://dejavu-fonts.github.io/License.html
-Lydene i avspillingen (mappen lyd/) er laget av FluidR3 GM SoundFont, MIT:
+Pianoet i avspillingen er Salamander Grand Piano av Alexander Holm, CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/), klippet og gjort mono.
+De andre lydene i mappen lyd/ er laget av FluidR3 GM SoundFont, MIT:
 
 Copyright © 2000-2002, 2008 Frank Wen
 Copyright © 2008 Toby Smithe

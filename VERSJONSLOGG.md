@@ -2,7 +2,7 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
-## v.11 – 29.12.2026
+## v.11 – 30.12.2026
 Ny pianolyd, ny taktart og tydeligere knapper i akkordskjemaet.
 - Pianoet høres nå ut som et flygel.
 - Hodetelefonene stopper ikke lenger lyden. De henter fram og legger bort avspillingen. Bare «Stopp» stopper.
