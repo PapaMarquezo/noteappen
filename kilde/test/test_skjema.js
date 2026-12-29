@@ -204,4 +204,147 @@ a = start();
 write(a, 'C');
 same('blank komponist', made(a).data.composer, '');
 
+// «Ny del» never leaves the next chord on top of a written one
+const bars = a => a.d().parts.map(p => p.ref ? '>' + p.ref : `${p.name || '–'}: ${p.bars.map((b, i) => b.c.filter(Boolean).map(c => a.chordName(c, a.keyAt(a.d().parts, a.d().parts.indexOf(p), i))).join(' ') || '.').join(' | ')}`);
+const part = (a, p, b, name) => a.change(parts => a.newPart(parts, { p, b }, name), '');
+for (const at of [0, 1, 2]) {
+  a = start();
+  write(a, 'C', 'F');
+  part(a, 0, at, 'Intro');
+  write(a, 'G');
+  same(`ingenting overskrives, «Ny del» på takt ${at + 1}`, a.d().parts.flatMap(p => p.bars).flatMap(b => b.c.filter(Boolean)).length, 3);
+  same(`G kommer til slutt, takt ${at + 1}`, bars(a).join(' / ').endsWith('G'), true);
+}
+// writing at the end of a part that has another after it goes on in the same part
+a = start();
+write(a, 'C', 'F', 'G', 'Am');
+part(a, 0, 2, 'Refreng');
+a.set({ cur: { p: 0, b: 1, h: 0 }, adv: true });
+write(a, 'Dm');
+same('ny takt i delen, ikke oppå neste', bars(a), ['–: C | F | Dm', 'Refreng: G | Am']);
+
+// the round «+»: one more bar in the part, written in at once
+a = start();
+write(a, 'C', 'F');
+part(a, 0, 1, 'Refreng');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+same('plusset står etter siste takt', a.renderVals().lines.map(l => !!l.plus), [true, false]);
+a.addBar();
+write(a, 'G');
+same('plusset lager en takt i delen', bars(a), ['–: C | G', 'Refreng: F']);
+a.addBar();
+a.addBar();
+same('to trykk gir ikke to tomme takter', a.d().parts[0].bars.length, 3);
+
+// «Ordne»: bars move, and nothing is lost on the way
+const song = () => {
+  const x = start();
+  write(x, 'C', 'F', 'G', 'Am', 'Dm', 'Em');
+  part(x, 0, 2, 'Vers');
+  part(x, 1, 2, 'Refreng');
+  x.set({ order: true });
+  return x;
+};
+a = song();
+same('utgangspunktet', bars(a), ['–: C | F', 'Vers: G | Am', 'Refreng: Dm | Em']);
+a.moveBars(0, 0, 5, true);
+same('takten flyttes til slutten', bars(a), ['–: F', 'Vers: G | Am', 'Refreng: Dm | Em | C']);
+a.undo();
+same('og angres', bars(a), ['–: C | F', 'Vers: G | Am', 'Refreng: Dm | Em']);
+a.moveBars(2, 3, 0, false);
+same('to takter flyttes, og en tom del blir borte', bars(a), ['–: G | Am | C | F', 'Refreng: Dm | Em']);
+a = song();
+a.moveBars(5, 5, 2, false);
+same('først i en del: etter navnet', bars(a), ['–: C | F', 'Vers: Em | G | Am', 'Refreng: Dm']);
+
+// part names move to other bars
+a = song();
+a.moveMark(1, 3);
+same('merket flyttes fram', bars(a), ['–: C | F | G', 'Vers: Am', 'Refreng: Dm | Em']);
+a.moveMark(1, 1);
+same('merket flyttes tilbake', bars(a), ['–: C', 'Vers: F | G | Am', 'Refreng: Dm | Em']);
+a.moveMark(1, 4);
+same('to navn på samme takt går ikke', [bars(a)[1], a.d().toast], ['Vers: F | G | Am', 'Der starter «Refreng»']);
+a.dropMark(2);
+same('uten navn går taktene til delen før', bars(a), ['–: C', 'Vers: F | G | Am | Dm | Em']);
+
+// bars that are picked get a name: the two first turn out to be the intro
+a = song();
+a.pick(0); a.pick(1);
+same('to takter valgt', a.d().picked, [0, 1]);
+a.nameRange(0, 1, 'Intro');
+same('intro', bars(a), ['Intro: C | F', 'Vers: G | Am', 'Refreng: Dm | Em']);
+a = song();
+a.nameRange(1, 4, 'Bro');
+same('en del midt i: resten går videre som den var', bars(a), ['–: C', 'Bro: F | G | Am | Dm', 'Refreng: Em']);
+a = song();
+a.nameRange(3, 3, 'Bro');
+same('midt i verset', bars(a), ['–: C | F', 'Vers: G', 'Bro: Am', 'Refreng: Dm | Em']);
+a.pick(1); a.pick(3); a.pick(2);
+same('trykk på en valgt takt slipper', a.d().picked, null);
+
+// the order of the parts, repeats and all
+a = song();
+a.orderParts([0, 2, 1]);
+same('delene bytter plass', bars(a), ['–: C | F', 'Refreng: Dm | Em', 'Vers: G | Am']);
+a.repeatLast('Vers');
+a.orderParts([0, 3, 1, 2]);
+same('delen skrives ut der den kommer først', [bars(a), a.d().toast], [['–: C | F', 'Vers: G | Am', 'Refreng: Dm | Em', '>Vers'], '«Vers» skrives ut der den kommer først']);
+a.dropPart(1);
+same('en del som gjentas går ikke tapt', bars(a), ['–: C | F', 'Refreng: Dm | Em', 'Vers: G | Am']);
+a.dropPart(1);
+same('en del slettes', bars(a), ['–: C | F', 'Vers: G | Am']);
+a.undo();
+same('og hentes tilbake', bars(a), ['–: C | F', 'Refreng: Dm | Em', 'Vers: G | Am']);
+a.addPartLast('Outro');
+a.set({ order: false });
+write(a, 'C');
+same('en ny del til slutt skrives i', bars(a).pop(), 'Outro: C');
+
+// every bar keeps its key when it is moved
+a = start();
+write(a, 'C', 'F');
+part(a, 0, 2, 'Refreng');
+write(a, 'G');
+a.change(parts => { a.newKey({ p: 1, b: 0 }, { key: 2, minor: false }, true); return { cur: { p: 1, b: 0 } }; }, '');
+const sounding = x => bars(x).join(' / ');
+a.undo();
+a.newKey({ p: 1, b: 0 }, { key: 2, minor: false }, true);
+same('ny toneart i refrenget', sounding(a), '–: C | F / Refreng: A');
+a.orderParts([1, 0]);
+same('tonearten følger delen', [sounding(a), a.d().key], ['Refreng: A / –: C | F', 2]);
+same('og fila får bytte i takt 2', made(a).data.bars.map(x => x.chords[0].parts.r), [17, 14, 13]);
+a.undo();
+same('angre gir tonearten tilbake', [sounding(a), a.d().key], ['–: C | F / Refreng: A', 0]);
+
+// a tie does not follow a bar away from its chord
+a = start();
+write(a, 'C'); a.plus(); write(a, 'F'); a.bindOver(); write(a, 'G');
+a.moveBars(1, 1, 2, true);
+same('buen løses når taktene skilles', a.d().parts[0].bars.map(b => [!!b.tie, !!(b.c[0] && b.c[0].carried)]), [[false, false], [false, false], [false, false]]);
+
+// a chord dragged to another beat goes as far as there is room
+a = start();
+write(a, 'C'); a.plus(); write(a, 'F'); a.plus(); write(a, 'G');
+a.dragChord(2, 7);
+same('siste akkord dras til 4-og', a.places(a.d().parts[0].bars[0]), [0, a.places(a.d().parts[0].bars[0])[1], 7]);
+a.dragChord(1, 7);
+same('midterste stopper foran den neste', a.places(a.d().parts[0].bars[0]), [0, 6, 7]);
+a.dragChord(0, 3);
+same('den første står på ener', a.places(a.d().parts[0].bars[0])[0], 0);
+
+// «Avbryt»: only what is changed is asked about
+a = start();
+same('nytt og tomt: ut med en gang', a.changed(), false);
+write(a, 'C');
+same('nytt med akkorder: spør', a.changed(), true);
+const base = S.signature(a.d());
+let b = new S.Arket(S.resume(S.kept(a.d())), { base });
+same('uendret skjema: ut med en gang', b.changed(), false);
+b.set({ cur: { p: 0, b: 0, h: 0 } });
+same('bare markøren er flyttet', b.changed(), false);
+b.set({ cur: { p: 0, b: 0, h: 0 }, adv: true });
+write(b, 'F');
+same('endret skjema: spør', b.changed(), true);
+
 console.log(`Alt gikk bra (${n} prøver).`);

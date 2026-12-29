@@ -2,6 +2,21 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.10.2 (prøves på testadressen)
+Det blir lettere å skrive og rydde i akkordskjema.
+- Rund «+» etter siste takt gir en ny takt med en gang.
+- «Ordne»: dra takter og delnavn dit de skal være. Velg flere takter og gi dem et navn.
+- «Rekkefølge» under «Ordne»: dra delene i rekkefølge, legg til og slett.
+- Dra akkorder mellom slagene under «Velg slag».
+- «Avbryt» ved siden av «Ferdig» går ut uten å lagre.
+- Ny setliste, «Egne akkordskjemaer», lages av seg selv og får med skjemaene dine.
+- «Eksporter MusicXML» i stedet for MuseScore-fil. Fila kan åpnes i de fleste noteprogrammer.
+- «Tap tempo her» i metronomen.
+- Mellomromstasten starter og stopper avspilling og metronom når de vises. Det gjelder også en fotpedal som sender mellomrom.
+- Importerer du mange filer: «Hopp over», og «Gjør det samme med resten».
+- Rettet: «Ny del» kunne skrive over takter du hadde skrevet.
+- Rettet: avspillingen av akkordskjema tok ikke hensyn til 1. og 2. hus.
+
 ## v.10.1 – 29.12.2026
 Akkordeditoren kan mer og er lettere å bruke, og mye småtteri er rettet.
 - ♭, ♯ og «Dur/Moll» på den valgte akkorden. Nå kan du skrive bidominanter, for eksempel D i C-dur.

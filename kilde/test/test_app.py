@@ -748,10 +748,185 @@ async def charts(browser, url, songs, shots):
         await other.close()
     await open_song(page, 'Nytt navn')
     await page.click('#more-open')
-    check('skjemaet kan rettes og eksporteres', await page.locator('#edit').is_visible() and await page.locator('#mscz').is_visible())
+    check('skjemaet kan rettes og eksporteres', await page.locator('#edit').is_visible() and await page.locator('#xml').is_visible())
     await page.screenshot(path=str(shots / '84-meny.png'))
     await page.evaluate('closeMenu()')
     check('ingen feil i konsollen med skjemaet', not errors, errors[:5])
+    await context.close()
+
+
+async def arranging(browser, url, songs, shots):
+    """rydding i et skjema, «Avbryt», setlisten for egne skjemaer, husene og mellomromstasten"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block',
+                                        accept_downloads=True)
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(800)
+    editor = page.locator('#chart-editor')
+
+    async def new(title, *chords):
+        await to_list(page)
+        await page.click('#add-file')
+        await page.click('#new-chart')
+        await page.wait_for_timeout(300)
+        await editor.locator('input').first.fill(title)
+        for chord in ('Opprett',) + chords:
+            await chart_press(page, chord)
+
+    async def done():
+        await chart_press(page, 'Ferdig')
+        await page.wait_for_function('!Skjema.isOpen()', timeout=90000)
+        await page.wait_for_timeout(500)
+
+    async def middle(selector):
+        box = await page.locator(selector).first.bounding_box()
+        return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+    async def carry(start, end):
+        await page.mouse.move(*start)
+        await page.mouse.down()
+        for i in range(1, 9):
+            await page.mouse.move(start[0] + (end[0] - start[0]) * i / 8, start[1] + (end[1] - start[1]) * i / 8)
+        await page.mouse.up()
+        await page.wait_for_timeout(450)
+
+    parts = lambda: page.evaluate("Skjema.state().parts.map(p=>(p.ref?'>'+p.ref:p.name)+':'"
+                                  "+p.bars.filter(Skjema.touched??(b=>b.c.some(Boolean))).map(b=>b.c.map(c=>c?c.i:'-').join('+')).join(' '))")
+
+    print('Ordne og «+»')
+    await new('Ryddig', 'C', 'F', 'G')
+    await editor.locator('[aria-label="Takt 1"]').first.click()
+    await editor.locator('[aria-label="Ny takt etter siste"]').click()
+    await chart_press(page, 'Am')
+    check('«+» gir en ny takt etter den siste', await parts() == [':0 5 7 9'], await parts())
+    await editor.locator('[aria-label="Takt 2"]').click()
+    await chart_press(page, 'Ny del …')
+    await chart_press(page, 'Vers')
+    await chart_press(page, 'Em')
+    check('«Ny del» skriver aldri over en takt', await parts() == [':0', 'Vers:5 7 9 4'], await parts())
+    await chart_press(page, 'Ordne')
+    await carry(await middle('[data-drag="bar:4"]'), await middle('[data-drag="bar:0"]'))
+    check('en takt kan dras til en annen del', await parts() == [':4 0', 'Vers:5 7 9'], await parts())
+    await chart_press(page, '↶ Angre')
+    check('og angres', await parts() == [':0', 'Vers:5 7 9 4'], await parts())
+    await chart_press(page, 'Rekkefølge')
+    rows = editor.locator('[data-row]')
+    await carry(await middle('[data-drag="row:1"]'), await middle('[data-drag="row:0"]'))
+    check('delene kan bytte plass under «Rekkefølge»', (await parts())[0].startswith('Vers:'), await parts())
+    await page.screenshot(path=str(shots / '90-rekkefolge.png'))
+    await page.keyboard.press('Escape')
+    await chart_press(page, '‹ Tilbake')
+    await done()
+
+    print('Avbryt')
+    kept = lambda: page.evaluate("songs.filter(s=>s.chart).map(s=>[s.title,JSON.stringify(s.chart)])")
+    had = await kept()
+    await new('Forkastes', 'C')
+    await chart_press(page, 'Avbryt')
+    check('et nytt skjema spør før det slettes', await editor.locator('[role=alertdialog]').is_visible())
+    await chart_press(page, 'Slett')
+    await page.wait_for_timeout(400)
+    check('og er borte etterpå', not await page.evaluate('Skjema.isOpen()') and await kept() == had, await kept())
+    await page.evaluate("openSong(songs.find(s=>s.title==='Ryddig'),{mode:'chords'})")
+    await settled(page)
+    await page.click('#more-open')
+    await page.click('#edit')
+    await page.wait_for_timeout(400)
+    await chart_press(page, 'Avbryt')
+    check('uten noe nytt går «Avbryt» ut med en gang', not await page.evaluate('Skjema.isOpen()'))
+    await page.click('#more-open')
+    await page.click('#edit')
+    await page.wait_for_timeout(400)
+    await editor.locator('[aria-label="Takt 1"]').first.click()
+    await chart_press(page, 'Dm')
+    await chart_press(page, 'Avbryt')
+    await chart_press(page, 'Forkast')
+    await page.wait_for_timeout(600)
+    check('«Forkast» lar låta være som den var', await kept() == had, await kept())
+
+    print('Setlisten for egne skjemaer')
+    own = "setById('egne-skjemaer')?.items.map(i=>songById(i.song)?.title)??null"
+    check('den lages av seg selv', await page.evaluate(own) == ['Ryddig'], await page.evaluate(own))
+    await new('Nummer to', 'F')
+    await done()
+    check('et nytt skjema legges nederst', await page.evaluate(own) == ['Ryddig', 'Nummer to'], await page.evaluate(own))
+    await page.evaluate("remove(songs.find(s=>s.title==='Nummer to'))")
+    await page.wait_for_timeout(900)
+    check('et slettet skjema går ut av den', await page.evaluate(own) == ['Ryddig'], await page.evaluate(own))
+    await page.locator('#undo button').click()
+    await page.wait_for_timeout(900)
+    check('«Angre» setter det inn igjen', await page.evaluate(own) == ['Ryddig', 'Nummer to'], await page.evaluate(own))
+    await page.evaluate("dropSet('egne-skjemaer')")
+    await page.wait_for_timeout(700)
+    await page.reload()
+    await page.wait_for_timeout(1500)
+    check('en slettet setliste blir borte', await page.evaluate("lists().map(s=>s.id)") == [],
+          await page.evaluate("setlists.map(s=>[s.id,!!s.gone])"))
+    await new('Nummer tre', 'G')
+    await done()
+    check('til et nytt skjema lages, da er den der med alle',
+          await page.evaluate(own) == ['Ryddig', 'Nummer to', 'Nummer tre'], await page.evaluate(own))
+
+    print('1. og 2. hus, dur og moll i eksporten')
+    await new('Med hus', 'C')
+    await done()
+    await page.evaluate("""(async()=>{const r=songs.find(s=>s.title==='Med hus'),c=JSON.parse(JSON.stringify(r.chart));
+      const bar=(i,q,extra)=>({c:[{i,s:0,q,bass:null,bs:0}],hold:false,before:'',after:'',times:2,stop:false,odd:false,ending:0,...extra});
+      c.parts=[{name:'',bars:[bar(0,'',{before:'rep'}),bar(5,''),bar(7,'',{ending:1,after:'rep'}),bar(2,'m',{ending:2}),bar(9,'m',{ending:2})]}];
+      writing={id:r.id,orig:r.orig,opened:r.orig,set:null};await finishChart(c);})()""")
+    await page.wait_for_timeout(1500)
+    await page.evaluate("openSong(songs.find(s=>s.title==='Med hus'),{mode:'chords'})")
+    await settled(page)
+    order = await page.evaluate('tuneOf(view.song).then(t=>t.order)')
+    check('avspillingen følger husene', order == [0, 1, 2, 0, 1, 3, 4], order)
+    await page.click('#more-open')
+    await page.click('#xml')
+    async with page.expect_download() as wait:
+        await page.locator('.filesheet button', has_text='Last ned').click()
+    download = await wait.value
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / download.suggested_filename
+        await download.save_as(path)
+        xml = path.read_text()
+        check('MusicXML-fila har begge husene, også det siste', xml.count('<ending ') == 4 and '<mode>major' in xml,
+              (path.name, xml.count('<ending ')))
+        await page.keyboard.press('Escape')
+        count = await page.evaluate('songs.length')
+        await page.set_input_files('#file', str(path))
+        await page.locator('.ask button', has_text='Behold begge').click()
+        await page.wait_for_function(f'songs.length=={count + 1}', timeout=120000)
+        await page.wait_for_timeout(500)
+        await page.evaluate("openSong(songs.find(s=>s.title==='Med hus (2)'),{mode:'chords'})")
+        await settled(page)
+        again = await page.evaluate('tuneOf(view.song).then(t=>[t.order,view.song.minor])')
+        check('fila leses inn igjen i dur, med husene', again == [[0, 1, 2, 0, 1, 3, 4], False], again)
+
+    print('Mellomrom og «Tap tempo»')
+    await page.click('#play-open')
+    await page.wait_for_function("play.tune&&!/Gjør klar/.test(document.querySelector('#pl-note').textContent)", timeout=60000)
+    await page.keyboard.press(' ')
+    await page.wait_for_timeout(600)
+    started = await page.evaluate('!!sounding()')
+    await page.keyboard.press(' ')
+    await page.wait_for_timeout(300)
+    check('mellomrom starter og stopper avspillingen', started and not await page.evaluate('!!sounding()'))
+    if await page.locator('#pl-set').is_visible():
+        await page.click('#pl-set')
+    await page.locator('#pl-tabs [data-tab=click]').click()
+    for _ in range(4):
+        await page.click('#pl-tap')
+        await page.wait_for_timeout(500)
+    tapped = int(''.join(c for c in await page.inner_text('#pl-tempo') if c.isdigit()))
+    check('«Tap tempo her» setter tempoet etter trykkene', 90 <= tapped <= 125, tapped)
+    await page.click('#play-open')
+    await page.wait_for_timeout(300)
+    await page.keyboard.press(' ')
+    await page.wait_for_timeout(400)
+    check('uten avspillingen framme starter mellomrom ingenting', not await page.evaluate('!!sounding()'))
+    check('ingen feil i konsollen under ryddingen', not errors, errors[:5])
     await context.close()
 
 
@@ -1712,7 +1887,7 @@ async def main(shots):
             check('en fil med bare pauser har både noter og akkorder', got == [['notes', 'chords'], 'notes'], got)
             await page.click('#back')
             await page.set_input_files('#file', files=[{'name': 'vise.sib', 'mimeType': 'application/octet-stream', 'buffer': b'SIBELIUS'}])
-            await page.wait_for_function("!$('msg').hidden")
+            await page.wait_for_function("!$('msg').hidden&&$('msg').textContent!=='Leser …'")
             said = await page.inner_text('#msg')
             check('en annen filtype får beskjed om hva som kan legges inn', 'Legg inn MXL, MuseScore eller PDF' in said, said)
 
@@ -1985,7 +2160,7 @@ async def main(shots):
             async def again(choice):
                 await page.set_input_files('#file', str(songs / 'dur.mscz'))
                 await page.locator('.ask').wait_for(timeout=120000)
-                if choice == 'Avbryt':
+                if choice == 'Hopp over':
                     await shot('22-samme-tittel')
                 await page.locator('.ask button', has_text=choice).click()
                 await page.wait_for_function("document.getElementById('msg').textContent!=='Leser …'", timeout=120000)
@@ -1994,8 +2169,9 @@ async def main(shots):
                 return sorted(await page.evaluate("songs.filter(s=>s.title.startsWith('Testvise i F')).map(s=>[s.title,s.added,s.id])"))
 
             was = await held()
-            await again('Avbryt')
-            check('«Avbryt» endrer ingenting', await held() == was, await held())
+            await again('Hopp over')
+            check('«Hopp over» endrer ingenting', await held() == was, await held())
+            check('og sier hvilken fil', 'Hoppet over: dur.mscz' in await page.locator('#msg').text_content())
             await again('Behold begge')
             both = await held()
             check('«Behold begge» gir den nye et nummer', [t for t, _, _ in both] == ['Testvise i F', 'Testvise i F (2)']
@@ -2030,6 +2206,7 @@ async def main(shots):
 
             print('Akkordskjema')
             await charts(browser, url, songs, shots)
+            await arranging(browser, url, songs, shots)
 
             print('Ny versjon')
             await new_version(browser, shots)

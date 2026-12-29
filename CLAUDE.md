@@ -138,4 +138,15 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Ordinary chord sheets look like the charts: four bars a line and large chords when there is room. «Stil»
   (Standard|Jazz) under «⋯» follows the file until it is switched, and is kept for each song on the device.
 - The feel is written «Swing 8ths», «Shuffle 16ths»; «Straight» is not written on the sheet.
+- Test address: `python3 -I kilde/bygg.py --test` builds only `test/`, a copy of the app with its own storage on the
+  device and no connection to any library (`kilde/src/test-config.js`). To publish the test address alone, commit
+  `kilde/`, `test/`, the docs and nothing built in the root (`git checkout HEAD -- index.html local.js skjema.js sw.js`).
+- «Egne akkordskjemaer» is a setlist the app keeps for the owner: it is made from the charts there are, new ones go to
+  the bottom, and deleted by the owner it stays away until a new chart is made.
+- «Ordne» in the chart editor moves bars and part names by dragging; «Rekkefølge» lists the parts. Every bar keeps its
+  key when it moves. «Ny del» and «+» never write over a bar that is written.
+- «Avbryt» leaves at once when nothing is changed, and asks first otherwise.
+- «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or
+  the engine drops them.
+- Space starts and stops only while the playback box or the metronome shows; otherwise it turns the page.
 - Push only when the owner asks: a push changes the live site.

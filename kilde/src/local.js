@@ -44,7 +44,7 @@
   };
 
   /* ---------- a finished file: share it or save it ---------- */
-  const TYPES={pdf:'application/pdf',json:'application/json',mid:'audio/midi',mscz:'application/vnd.musescore.mscz'};
+  const TYPES={pdf:'application/pdf',json:'application/json',mid:'audio/midi',musicxml:'application/vnd.recordare.musicxml+xml'};
   const button=(text,act,main)=>{const b=document.createElement('button');b.textContent=text;if(main)b.className='main';b.onclick=act;return b;};
   // left of the menu the button stands in, level with it; where there is no room there, under the button
   function place(card,anchor){

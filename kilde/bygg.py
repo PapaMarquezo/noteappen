@@ -1,10 +1,21 @@
 # Makes the site in the root of the repository from the sources in kilde/.  Run: python3 -I kilde/bygg.py
 # The large parts that seldom change (engine data and wasm, vendor/, fonts/, icons/) stay as they lie in the root.
-import hashlib, json, pathlib, re, shutil
+# With --test it makes the test version in test/ instead, and leaves the live site as it is. The test version has no
+# link to the shared library, and keeps what it stores apart from what the live app has on the same device.
+import hashlib, json, pathlib, re, shutil, sys
 
 KILDE = pathlib.Path(__file__).resolve().parent
-OUT = KILDE.parent
+ROOT = KILDE.parent
+TEST = '--test' in sys.argv
+OUT = ROOT / 'test' if TEST else ROOT
 APP, SRC, PDF = KILDE / 'app', KILDE / 'src', KILDE / 'notepdf'
+NAME = 'Notetest' if TEST else 'Noteappen'
+if TEST:
+    shutil.rmtree(OUT, ignore_errors=True)
+    for part in ['engine', 'vendor', 'fonts', 'icons', 'lyd']:
+        shutil.copytree(ROOT / part, OUT / part)
+    for part in ['fonts.css', 'manifest.webmanifest', 'GPL-3.0.txt', 'LISENSER.txt']:
+        shutil.copyfile(ROOT / part, OUT / part)
 
 def rep(text, old, new):
     assert text.count(old) == 1, (old, text.count(old))
@@ -12,12 +23,12 @@ def rep(text, old, new):
 
 page = (APP / 'index.html').read_text()
 # the number at the foot of the first page is the newest one in the version log
-version = re.search(r'^## (v\.\d+(?:\.\d+)?)', (OUT / 'VERSJONSLOGG.md').read_text(), re.M).group(1)
+version = re.search(r'^## (v\.\d+(?:\.\d+)?)', (ROOT / 'VERSJONSLOGG.md').read_text(), re.M).group(1)
 page = rep(page, '<!--version-->', version)
-page = rep(page, '<title>Noteappen – prøveversjon</title>', '''<title>Noteappen</title>
+page = rep(page, '<title>Noteappen – prøveversjon</title>', f'''<title>{NAME}</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Noteappen">
+<meta name="apple-mobile-web-app-title" content="{NAME}">
 <meta name="theme-color" content="#e4e6ea">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/180.png">
@@ -42,11 +53,27 @@ page = rep(page, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10
            '<script src="cloud.js"></script>\n<script src="spill.js"></script>\n<script src="skjema.js"></script>\n<script src="vendor/jszip/3.10.1/jszip.min.js"></script>')
 page = rep(page, "const CDN='https://cdnjs.cloudflare.com/ajax/libs/'", "const CDN='./vendor/'")
 assert not re.search(r'(src|href)="https://(cdnjs|fonts)', page)
+if TEST:
+    page = rep(page, '<script src="config.js"></script>', '<script>window.NOTEAPP_TEST=true</script>\n<script src="config.js"></script>')
+    page = rep(page, '<p id="g-foot"></p>', '<p id="g-foot"></p>\n      <p>Testversjon. Alt lagres bare i denne nettleseren.</p>')
+    page = rep(page, '</body>', '<span aria-hidden="true" style="position:fixed;left:50%;top:env(safe-area-inset-top,0px);transform:translateX(-50%);'
+                                'z-index:200;pointer-events:none;background:#ffd84d;color:#111316;font:700 11px/1.5 system-ui,sans-serif;padding:0 10px;'
+                                'border-radius:0 0 8px 8px">TEST</span>\n</body>')
 (OUT / 'index.html').write_text(page)
 
 shutil.copyfile(APP / 'styles.js', OUT / 'styles.js')
 for name in ['local.js', 'cloud.js', 'config.js', 'spill.js', 'skjema.js']:
     shutil.copyfile(SRC / name, OUT / name)
+# what is stored under the live app's names stays its own: the test version has names of its own
+def apart(text):
+    return text.replace("'noteappen-", "'notetest-") if TEST else text
+if TEST:
+    (OUT / 'config.js').write_text((SRC / 'test-config.js').read_text())
+    (OUT / 'local.js').write_text(rep(apart((SRC / 'local.js').read_text()), "window.LOCAL='Lagres på denne enheten. Ta sikkerhetskopi.';",
+                                      "window.LOCAL='Testversjon. Lagres bare i denne nettleseren.';"))
+    manifest = json.loads((OUT / 'manifest.webmanifest').read_text())
+    manifest.update(name=NAME, short_name=NAME)
+    (OUT / 'manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + '\n')
 
 # the reader of note PDFs is one file made of several
 def wrap(files, names):
@@ -78,12 +105,12 @@ assert n == 1
 # everything the site is made of is kept on the device; its name changes when anything in it does
 def belongs(p):
     rel = p.relative_to(OUT).as_posix()
-    return p.is_file() and not rel.startswith(('.', 'kilde/')) and rel not in ('sw.js', 'README.md', 'CLAUDE.md', 'VERSJONSLOGG.md')
+    return p.is_file() and not rel.startswith(('.', 'kilde/', 'test/')) and rel not in ('sw.js', 'README.md', 'CLAUDE.md', 'VERSJONSLOGG.md')
 files = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob('*') if belongs(p))
 digest = hashlib.sha256()
 for f in files:
     digest.update(f.encode() + (OUT / f).read_bytes())
 version = digest.hexdigest()[:10]
-sw = (SRC / 'sw.js').read_text().replace('__VERSION__', version)
+sw = apart((SRC / 'sw.js').read_text()).replace('__VERSION__', version)
 (OUT / 'sw.js').write_text(sw.replace('__FILES__', json.dumps(['./'] + ['./' + f for f in files])))
 print('version', version, 'files', len(files) + 1)

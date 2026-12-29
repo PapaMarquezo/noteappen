@@ -17,6 +17,7 @@ const CSS=`/* over the whole app, with nothing of the app's own button styles */
 #chart-editor button{box-sizing:border-box;font:inherit;color:#111316;border:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #chart-editor input{font:inherit;color:#111316;-webkit-user-select:text;user-select:text}
 #chart-editor [data-sheet]{-webkit-overflow-scrolling:touch}
+#chart-editor [data-beat]:not([data-drag=""]){touch-action:none;cursor:grab}
 html.charting,html.charting body{overflow:hidden}`;
 
 const MAL=`<div style="{{ rootStyle }}">
@@ -31,6 +32,7 @@ const MAL=`<div style="{{ rootStyle }}">
     </div>
     <div style="background:#fff;border-radius:31px;display:flex;align-items:center;gap:6px;padding:0 8px;box-shadow:0 2px 10px rgba(17,19,22,.12)">
       <sc-if value="{{ editing }}">
+        <button onClick="{{ leave }}" style="height:48px;padding:0 14px;border-radius:24px;background:transparent">Avbryt</button>
         <button onClick="{{ done }}" style="height:48px;padding:0 22px;border-radius:24px;background:#1f4b99;color:#fff;font-weight:700">Ferdig</button>
       </sc-if>
       <sc-if value="{{ isForm }}">
@@ -86,11 +88,11 @@ const MAL=`<div style="{{ rootStyle }}">
       </div>
       <sc-for list="{{ lines }}" as="ln">
         <div style="{{ ln.style }}">
-          <sc-if value="{{ ln.hasMark }}"><span style="{{ ln.markStyle }}">{{ ln.mark }}</span></sc-if>
+          <sc-if value="{{ ln.hasMark }}"><span data-drag="{{ ln.markDrag }}" onClick="{{ ln.markTap }}" style="{{ ln.markStyle }}">{{ ln.mark }}</span></sc-if>
           <sc-if value="{{ ln.isRefs }}"><span style="font-family:Fortegn,Gelasio,Georgia,serif;font-style:italic;font-size:19px">Gjenta:</span></sc-if>
           <sc-for list="{{ ln.refs }}" as="rf"><button onClick="{{ rf.tap }}" style="{{ rf.style }}">{{ rf.label }}</button></sc-for>
           <sc-for list="{{ ln.bars }}" as="bar">
-            <button data-work="{{ bar.work }}" aria-label="{{ bar.label }}" onClick="{{ bar.tap }}" onPointerDown="{{ bar.down }}" onPointerUp="{{ bar.up }}" onPointerLeave="{{ bar.up }}" onPointerCancel="{{ bar.up }}" onContextMenu="{{ bar.context }}" style="{{ bar.style }}">
+            <button data-work="{{ bar.work }}" data-drag="{{ bar.drag }}" aria-label="{{ bar.label }}" onClick="{{ bar.tap }}" onPointerDown="{{ bar.down }}" onPointerUp="{{ bar.up }}" onPointerLeave="{{ bar.up }}" onPointerCancel="{{ bar.up }}" onContextMenu="{{ bar.context }}" style="{{ bar.style }}">
               <sc-if value="{{ bar.text }}"><span style="{{ bar.textStyle }}">{{ bar.text }}</span></sc-if>
               <sc-if value="{{ bar.ending }}"><span style="position:absolute;left:2px;right:4px;top:-18px;height:15px;border-top:1.5px solid #111316;border-left:1.5px solid #111316;font-family:Fortegn,Gelasio,Georgia,serif;font-size:14px;line-height:15px;padding-left:4px;text-align:left">{{ bar.ending }}</span></sc-if>
               <sc-if value="{{ bar.keyBox }}"><span style="{{ bar.keyStyle }}">{{ bar.keyBox }}</span></sc-if>
@@ -107,13 +109,44 @@ const MAL=`<div style="{{ rootStyle }}">
               <sc-if value="{{ bar.same }}"><svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24" style="{{ bar.sameStyle }}"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg></sc-if>
             </button>
           </sc-for>
+          <sc-if value="{{ ln.plus }}"><button aria-label="Ny takt etter siste" onClick="{{ ln.add }}" style="{{ ln.plusStyle }}"><span aria-hidden="true" style="width:28px;height:28px;box-sizing:border-box;border:2px solid #1f4b99;border-radius:14px;background:#fff;color:#1f4b99;display:flex;align-items:center;justify-content:center;font:700 22px/1 'Atkinson Hyperlegible',system-ui,sans-serif">+</span></button></sc-if>
         </div>
       </sc-for>
       </div>
     </div>
   </sc-if>
 
-  <sc-if value="{{ editing }}">
+  <sc-if value="{{ ordering }}">
+    <div style="{{ orderStyle }}">
+      <button onClick="{{ toWrite }}" style="height:52px;padding:0 16px;border-radius:12px;background:#e4e6ea;white-space:nowrap">‹ Tilbake</button>
+      <span style="{{ hintStyle }}">{{ orderHint }}</span>
+      <button onClick="{{ nameBars }}" style="{{ nameStyle }}">Gi navn …</button>
+      <button onClick="{{ openList }}" style="height:52px;padding:0 16px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;white-space:nowrap">Rekkefølge</button>
+      <button onClick="{{ undo }}" style="height:52px;padding:0 14px;border-radius:12px;background:#e4e6ea;white-space:nowrap">↶ Angre</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ listOpen }}">
+    <button aria-label="Lukk rekkefølgen" onClick="{{ closeList }}" style="{{ backdrop }}"></button>
+    <div role="dialog" aria-label="Rekkefølge" style="{{ listStyle }}">
+      <b style="padding:2px 6px">Rekkefølge</b>
+      <div data-rows="1" style="display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0">
+        <sc-for list="{{ orderRows }}" as="or">
+          <div data-row="{{ or.i }}" onContextMenu="{{ or.context }}" style="{{ or.style }}">
+            <button data-drag="{{ or.grip }}" aria-label="{{ or.gripLabel }}" style="width:52px;height:52px;flex:none;background:transparent;font-size:24px;color:#5a606b;touch-action:none;cursor:grab">≡</button>
+            <div data-drag="{{ or.swipe }}" style="flex:1;min-width:0;height:52px;display:flex;align-items:center;gap:10px;touch-action:pan-y"><span style="{{ or.nameStyle }}">{{ or.name }}</span><small style="color:#5a606b;font-size:14px">{{ or.info }}</small></div>
+            <sc-if value="{{ or.bin }}"><button onClick="{{ or.drop }}" style="height:52px;padding:0 18px;flex:none;border-radius:0 12px 12px 0;background:#c3261f;color:#fff;font-weight:700">Slett</button></sc-if>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <button onClick="{{ undo }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea">↶ Angre</button>
+        <button aria-label="Legg til del" onClick="{{ addPart }}" style="width:52px;height:52px;border-radius:26px;background:#1f4b99;color:#fff;font-size:28px;line-height:1">+</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ padOpen }}">
     <div style="{{ padStyle }}">
       <sc-if value="{{ hasBeats }}">
         <div style="display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #e4e6ea;padding-bottom:9px">
@@ -124,7 +157,7 @@ const MAL=`<div style="{{ rootStyle }}">
             <sc-if value="{{ canRemove }}"><button onClick="{{ removeChord }}" style="height:34px;padding:0 12px;border-radius:10px;background:#e4e6ea;font-size:15px;white-space:nowrap">✕ Fjern {{ beatName }}</button></sc-if>
           </div>
           <div style="{{ beatGrid }}">
-            <sc-for list="{{ beats }}" as="bt"><button aria-label="{{ bt.label }}" onClick="{{ bt.tap }}" style="{{ bt.style }}"><span style="font-size:12px;line-height:13px;color:#5a606b">{{ bt.num }}</span><span style="{{ bt.textStyle }}">{{ bt.text }}</span></button></sc-for>
+            <sc-for list="{{ beats }}" as="bt"><button data-drag="{{ bt.drag }}" data-beat="{{ bt.i }}" aria-label="{{ bt.label }}" onClick="{{ bt.tap }}" style="{{ bt.style }}"><span style="font-size:12px;line-height:13px;color:#5a606b">{{ bt.num }}</span><span style="{{ bt.textStyle }}">{{ bt.text }}</span></button></sc-for>
           </div>
         </div>
       </sc-if>
@@ -162,8 +195,9 @@ const MAL=`<div style="{{ rootStyle }}">
       </div>
       <div style="{{ actsStyle }}">
         <button onClick="{{ padPart }}" style="{{ actStyle }}">Ny del …</button>
+        <button onClick="{{ toOrder }}" style="{{ actStyle }}">Ordne</button>
         <button onClick="{{ barMenu }}" style="{{ actStyle }}">Endre takt …</button>
-        <button onClick="{{ padShift }}" style="{{ lastActStyle }}">Ny toneart …</button>
+        <button onClick="{{ padShift }}" style="{{ actStyle }}">Ny toneart …</button>
       </div>
     </div>
   </sc-if>
@@ -278,6 +312,17 @@ const MAL=`<div style="{{ rootStyle }}">
       <button aria-label="Lukk meldingen" onClick="{{ hush }}" style="width:40px;height:40px;background:transparent;color:#fff">✕</button>
     </div>
   </sc-if>
+
+  <sc-if value="{{ asking }}">
+    <button aria-label="Fortsett" onClick="{{ keepOn }}" style="{{ backdrop }}"></button>
+    <div role="alertdialog" aria-label="{{ askTitle }}" style="{{ askStyle }}">
+      <b style="font-size:21px">{{ askTitle }}</b>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button onClick="{{ keepOn }}" style="height:52px;padding:0 20px;border-radius:12px;background:#e4e6ea">Fortsett</button>
+        <button onClick="{{ dropAll }}" style="height:52px;padding:0 20px;border-radius:12px;background:#c3261f;color:#fff;font-weight:700">{{ dropLabel }}</button>
+      </div>
+    </div>
+  </sc-if>
 </div>`;
 
 class Arket {
@@ -319,13 +364,21 @@ class Arket {
     const d = this.d();
     if (!d.hist.length) { this.set({ toast: 'Ingenting å angre', canUndo: false }); return; }
     const last = d.hist[d.hist.length - 1];
-    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false }, last.setup || {}));
+    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false, picked: null, bin: null }, last.setup || {}));
   }
   copy(x) { return JSON.parse(JSON.stringify(x)); }
-  filledAfter(parts, cur) {
+  filled(bar) { return !!bar && (bar.hold || bar.c.some(Boolean)); }
+  // where the chord after a bar goes: the next bar, but never on top of the next part
+  after(parts, cur) {
     const nx = this.nextBar(cur, parts);
-    const bar = parts[nx.p].bars[nx.b];
-    return !!bar && (bar.hold || bar.c.some(Boolean));
+    return nx.p !== cur.p && this.filled(parts[nx.p].bars[nx.b]) ? { p: cur.p, b: parts[cur.p].bars.length, h: 0 } : nx;
+  }
+  filledAfter(parts, cur) { const t = this.after(parts, cur); return this.filled(parts[t.p].bars[t.b]); }
+  // where writing goes on in a part: after its last written bar, never in one
+  onward(parts, p) {
+    let b = -1;
+    parts[p].bars.forEach((x, i) => { if (this.filled(x)) b = i; });
+    return b < 0 ? { cur: { p: p, b: 0, h: 0 }, adv: false } : { cur: { p: p, b: b, h: 0 }, adv: true };
   }
   nextBar(cur, list) {
     const parts = list || this.d().parts;
@@ -338,7 +391,7 @@ class Arket {
     if (!d.adv) return d.cur;
     const t = this.nextBar(d.cur), bar = d.parts[t.p].bars[t.b], from = d.parts[d.cur.p].bars[d.cur.b];
     // the bar a tied chord went into is written already
-    return from.tie && bar && bar.c.length === 1 && bar.c[0] && bar.c[0].carried ? this.nextBar(t) : t;
+    return this.after(d.parts, from.tie && bar && bar.c.length === 1 && bar.c[0] && bar.c[0].carried ? t : d.cur);
   }
   mod(a, n) { return ((a % n) + n) % n; }
   // a key is its signature (-7 … 7), as in the app: F and Dm are the same -1. L is a place on the line of fifths (C = 0).
@@ -711,11 +764,11 @@ class Arket {
       const old = part.name;
       part.name = name;
       if (old && !parts.some((x) => x.name === old)) parts.forEach((x) => { if (x.ref === old) x.ref = name; });
-      return { cur: { p: at.p, b: 0 }, adv: false };
+      return this.onward(parts, at.p);
     }
     part.bars = head;
     parts.splice(at.p + 1, 0, { name: name, bars: tail.some((x) => this.touched(x)) ? tail : this.bars(1) });
-    return { cur: { p: at.p + 1, b: 0 }, adv: false };
+    return this.onward(parts, at.p + 1);
   }
   // the chord that was sounding when a bar starts, counted from the key in force in that bar
   writeHold(parts, p, b, move) {
@@ -869,7 +922,204 @@ class Arket {
     const p = this.written(parts, Math.min(cur.p, parts.length - 1));
     const b = Math.min(cur.b, parts[p].bars.length - 1);
     cur = { p: p, b: b, h: 0 };
-    this.commit({ parts: parts, menu: null, cur: cur, adv: !!to.adv && !this.filledAfter(parts, cur), toast: message || '', canUndo: !!message });
+    this.commit({ parts: parts, menu: null, cur: cur, adv: !!to.adv && !this.filledAfter(parts, cur), toast: message || '', canUndo: !!message, picked: null });
+  }
+  // the round «+» after the last bar: one more bar in this part, ready to be written in
+  addBar() {
+    const d = this.d(), parts = this.copy(d.parts), p = d.cur.p, bars = parts[p].bars;
+    if (!bars.length || this.touched(bars[bars.length - 1])) bars.push(this.bar());
+    this.commit({ parts: parts, cur: { p: p, b: bars.length - 1, h: 0 }, adv: false, bass: false });
+  }
+  // a chord dragged to another beat goes as far that way as there is room (the first one stands on beat 1)
+  dragChord(h, slot) {
+    const d = this.d(), bar = d.parts[d.cur.p].bars[d.cur.b], n = bar.c.length;
+    if (h < 1 || h >= n) return;
+    const to = Math.max(h, Math.min(slot, this.slotsIn(bar) - (n - h)));
+    if (to === this.places(bar)[h]) return;
+    this.moveChord(h, to);
+    this.set({ cur: { p: d.cur.p, b: d.cur.b, h: h } });
+  }
+  /* ---------- «Ordne»: bars, part names and the order of the parts ---------- */
+  // bars and part names in one row. A part begins at its name; a repeat stands by itself
+  row(parts) {
+    const out = [];
+    parts.forEach((part, p) => {
+      if (part.ref) { out.push({ ref: part }); return; }
+      out.push({ name: part.name, p: p });
+      part.bars.forEach((bar) => out.push({ bar: bar }));
+    });
+    return out;
+  }
+  unrow(row) {
+    const parts = [];
+    let part = null;
+    row.forEach((x) => {
+      if (x.ref) { parts.push(x.ref); part = null; return; }
+      if (x.name !== undefined) { part = { name: x.name, bars: [] }; parts.push(part); return; }
+      if (!part) { part = { name: '', bars: [] }; parts.push(part); }
+      part.bars.push(x.bar);
+    });
+    return parts.filter((x) => x.ref || x.bars.length);
+  }
+  // fn moves the same bars about. After it every bar has the key it had, a tie only stays between bars that are still
+  // neighbours, a repeat comes after its part, and writing goes on where there is room.
+  reorder(fn, focus) {
+    const d = this.d(), parts = this.copy(d.parts), keys = new Map(), old = [];
+    parts.forEach((part, p) => { if (!part.ref) part.bars.forEach((bar, b) => { keys.set(bar, this.keyAt(parts, p, b)); old.push(bar); }); });
+    const at = parts[d.cur.p] && !parts[d.cur.p].ref ? parts[d.cur.p].bars[d.cur.b] : null;
+    let next = fn(parts);
+    if (!next) return false;
+    const names = new Set(next.filter((x) => !x.ref && x.name).map((x) => x.name));
+    const lost = next.filter((x) => x.ref && !names.has(x.ref)).map((x) => x.ref);
+    next = next.filter((x) => !x.ref || names.has(x.ref));
+    let written = '';
+    names.forEach((name) => {
+      const src = next.findIndex((x) => !x.ref && x.name === name), first = next.findIndex((x) => x.ref === name);
+      if (first >= 0 && first < src) { const t = next[src]; next[src] = next[first]; next[first] = t; written = name; }
+    });
+    if (!next.some((x) => !x.ref)) next.unshift(this.blankPart());
+    const now = next.filter((x) => !x.ref).flatMap((x) => x.bars);
+    old.forEach((bar, k) => {
+      const nx = old[k + 1];
+      if (bar.tie && now[now.indexOf(bar) + 1] !== nx) { delete bar.tie; if (nx && nx.c[0]) delete nx.c[0].carried; }
+    });
+    // the key of the song is the one of its first bar; the others are marked where they differ from the bar before
+    const first = now.find((x) => keys.has(x)), base = first ? keys.get(first) : { key: d.key, minor: d.minor };
+    let here = base;
+    now.forEach((bar) => {
+      const K = keys.get(bar) || here;
+      delete bar.key;
+      if (K.key !== here.key || !!K.minor !== !!here.minor) {
+        bar.key = { step: this.mod(this.pc(K.key) - this.pc(base.key), 12), f: K.key, base: base.key, minor: !!K.minor };
+        here = K;
+      }
+    });
+    const want = focus || at;
+    let p = next.findIndex((x) => !x.ref && x.bars.includes(want));
+    if (p < 0) p = this.written(next, next.length - 1);
+    const on = this.onward(next, p);
+    const message = lost.length ? '«Gjenta ' + lost[0] + '» er fjernet' : written ? '«' + written + '» skrives ut der den kommer først' : '';
+    const hist = d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { key: d.key, minor: d.minor } }]).slice(-60);
+    this.state = Object.assign({}, d, { key: base.key, minor: !!base.minor });
+    this.sync(next);
+    this.set({ parts: next, cur: on.cur, adv: on.adv, hist: hist, menu: null, bass: false, bin: null, picked: null, toast: message, canUndo: !!message, keep: null });
+    return true;
+  }
+  // the bars from a to z, counted through the whole chart, go before or after another bar, into the part of that bar
+  moveBars(a, z, to, behind) {
+    if (to >= a && to <= z) return false;
+    const kept = !!this.d().picked && this.d().picked[0] === a && this.d().picked[1] === z;
+    const done = this.reorder((parts) => {
+      const row = this.row(parts), bars = row.filter((x) => x.bar), moved = bars.slice(a, z + 1), target = bars[to];
+      if (!moved.length || !target) return null;
+      const rest = row.filter((x) => !moved.includes(x));
+      rest.splice(rest.indexOf(target) + (behind ? 1 : 0), 0, ...moved);
+      return this.unrow(rest);
+    });
+    if (done && kept) { const i = to < a ? to + (behind ? 1 : 0) : to - (z - a + 1) + (behind ? 1 : 0); this.set({ picked: [i, i + z - a] }); }
+    return done;
+  }
+  // the part p begins at another bar
+  moveMark(p, to) {
+    let taken = '';
+    const done = this.reorder((parts) => {
+      const row = this.row(parts), mark = row.find((x) => x.p === p), target = row.filter((x) => x.bar)[to];
+      if (!mark || !target) return null;
+      const before = row[row.indexOf(target) - 1];
+      if (before === mark) return null;
+      if (before && before.name) { taken = before.name; return null; }
+      row.splice(row.indexOf(mark), 1);
+      const i = row.indexOf(target);
+      if (row[i - 1] && row[i - 1].name === '') row[i - 1] = mark; else row.splice(i, 0, mark);
+      return this.unrow(row);
+    });
+    if (taken) this.set({ toast: 'Der starter «' + taken + '»', canUndo: false });
+    return done;
+  }
+  // the bars from a to z become a part of their own; what comes after goes on as the part it was
+  nameRange(a, z, name) {
+    return this.reorder((parts) => {
+      const row = this.row(parts), bars = row.filter((x) => x.bar);
+      if (!bars[a] || !bars[z]) return null;
+      const next = bars[z + 1];
+      let rest = null;
+      if (next) {
+        let i = row.indexOf(next) - 1;
+        if (row[i].bar) { while (i >= 0 && row[i].name === undefined) i -= 1; rest = i >= 0 ? row[i].name : ''; }
+      }
+      const inside = row.slice(row.indexOf(bars[a]) + 1, row.indexOf(bars[z]) + 1).filter((x) => x.name !== undefined);
+      const out = row.filter((x) => !inside.includes(x));
+      const i = out.indexOf(bars[a]);
+      let was = '';
+      if (out[i - 1] && out[i - 1].name !== undefined) { was = out[i - 1].name; out[i - 1] = { name: name }; } else out.splice(i, 0, { name: name });
+      if (rest !== null) out.splice(out.indexOf(next), 0, { name: rest });
+      if (was && !out.some((x) => x.name === was)) out.forEach((x) => { if (x.ref && x.ref.ref === was) x.ref.ref = name; });
+      return this.unrow(out);
+    });
+  }
+  renameMark(p, name) {
+    return this.reorder((parts) => {
+      const was = parts[p].name;
+      parts[p].name = name;
+      if (was && !parts.some((x) => !x.ref && x.name === was)) parts.forEach((x) => { if (x.ref === was) x.ref = name; });
+      return parts;
+    });
+  }
+  // the name goes, and its bars go on as the part before
+  dropMark(p) {
+    return this.reorder((parts) => {
+      const row = this.row(parts);
+      row.splice(row.findIndex((x) => x.p === p), 1);
+      return this.unrow(row);
+    });
+  }
+  // «Rekkefølge»: the parts as they are to come
+  orderParts(order) {
+    if (order.every((v, i) => v === i)) return false;
+    return this.reorder((parts) => order.map((i) => parts[i]));
+  }
+  dropPart(i) {
+    const name = this.d().parts[i].ref || this.d().parts[i].name || 'Uten navn';
+    const done = this.reorder((parts) => {
+      const out = parts.slice(), gone = out[i];
+      // a part that is repeated is not lost: it is written where it is repeated first
+      if (!gone.ref && gone.name) { const j = out.findIndex((x) => x.ref === gone.name); if (j >= 0) out[j] = gone; }
+      out.splice(i, 1);
+      return out;
+    });
+    if (done) this.set({ toast: '«' + name + '» er slettet', canUndo: true });
+  }
+  addPartLast(name) {
+    const bar = this.bar();
+    return this.reorder((parts) => parts.concat([{ name: name, bars: [bar] }]), bar);
+  }
+  repeatLast(name) { return this.reorder((parts) => parts.concat([this.ref(name)])); }
+  nameChosen(menu, name) {
+    const picked = this.d().picked;
+    if (menu.order === 'mark') this.renameMark(menu.mp, name);
+    else if (menu.order === 'add') this.addPartLast(name);
+    else if (picked) this.nameRange(picked[0], picked[1], name);
+  }
+  // the chords of the bars from a to z, to show what is being dragged
+  barNames(a, z) {
+    const d = this.d(), out = [];
+    let i = 0;
+    d.parts.forEach((part, p) => { if (!part.ref) part.bars.forEach((bar, b) => {
+      if (i >= a && i <= z) { const K = this.keyAt(d.parts, p, b); out.push(bar.c.filter(Boolean).map((c) => this.chordName(c, K)).join(' ') || '%'); }
+      i += 1;
+    }); });
+    return out.slice(0, 3).join('  |  ') + (out.length > 3 ? '  …' : '');
+  }
+  // tapping bars picks a run of them; a tap on one that is picked lets go
+  pick(i) {
+    const was = this.d().picked;
+    this.set({ picked: !was ? [i, i] : i >= was[0] && i <= was[1] ? null : [Math.min(was[0], i), Math.max(was[1], i)], toast: '', canUndo: false, menu: null });
+  }
+  // has anything been done since the chart was opened?
+  changed() {
+    const d = this.d();
+    if (this.ctx.base !== undefined && this.ctx.base !== null) return signature(d) !== this.ctx.base;
+    return trim(d).parts.some((x) => x.ref || x.name || x.bars.some((y) => this.touched(y)));
   }
   tap() {
     const now = Date.now();
@@ -903,8 +1153,8 @@ class Arket {
   }
   renderVals() {
     const d = this.d(), g = this.ctx.geo ? this.ctx.geo() : GEO;
-    const isForm = d.screen === 'form', editing = d.screen === 'edit', viewing = false;
-    const target = editing ? this.target() : null;
+    const isForm = d.screen === 'form', editing = d.screen === 'edit', viewing = false, ordering = editing && !!d.order;
+    const target = editing && !ordering ? this.target() : null;
     const chordFont = d.look === 'jazz' ? 'Trekant,Jazzskrift,Fortegn,Gelasio,Georgia,serif' : 'Fortegn,Gelasio,Georgia,serif';
     let lastWritten = -1, n = 0;
     d.parts.forEach((part) => part.bars.forEach((bar) => { if (this.touched(bar)) lastWritten = n; n += 1; }));
@@ -999,7 +1249,8 @@ class Arket {
         const under = row.items.some((it) => it.notes) ? 36 : 0;
         const bars = row.items.map((it, k) => {
           const { b, bar, ghost, no, same, received, many, sig, names, after, isLast, left, edge, notes, at, keyBox } = it;
-          const isCur = editing && !ghost && d.cur.p === p && d.cur.b === b;
+          const isCur = editing && !ordering && !ghost && d.cur.p === p && d.cur.b === b;
+          const picked = ordering && !!d.picked && no - 1 >= d.picked[0] && no - 1 <= d.picked[1];
           const isNext = !!target && d.adv && target.p === p && target.b === b;
           const isMenu = !!d.menu && !d.menu.pad && d.menu.p === p && d.menu.b === b;
           if (isCur) curNo = no;
@@ -1064,7 +1315,7 @@ class Arket {
             return {
               text: names[h],
               tap: (e) => {
-                if (many < 2 || this.d().screen !== 'edit' || this._long) return;
+                if (many < 2 || this.d().screen !== 'edit' || this.d().order || this._long) return;
                 if (e && e.stopPropagation) e.stopPropagation();
                 this.stopPress();
                 this.set({ cur: { p: p, b: b, h: h }, adv: false, bass: false });
@@ -1095,25 +1346,36 @@ class Arket {
             sameStyle: 'position:absolute;left:50%;top:50%;margin:-12px 0 0 -13px;color:' + (editing ? '#8b919c' : '#111316'),
             restOnly: !ghost && bar.c.length === 1 && !!bar.c[0] && !!bar.c[0].rest,
             repStart: before === 'rep', dblStart: before === 'double' || (!!keyBox && before !== 'rep'), repEnd: after === 'rep', dblEnd: after === 'double',
-            style: 'position:relative;flex:none;width:' + width + 'px;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 ' + edge + 'px 0 ' + left + 'px;border-radius:' + (rounded ? '9px' : '0') + ';border:0;' + (isNext ? 'border:2px dashed #1f4b99;' : 'border-left:1.5px solid #111316;' + right) + 'background:' + (isCur || isMenu ? '#e3e9f6' : 'transparent') + ';box-shadow:' + (isCur || isMenu ? '0 0 0 2px #1f4b99' : 'none'),
+            drag: ordering ? 'bar:' + (no - 1) : '',
+            style: 'position:relative;flex:none;width:' + width + 'px;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 ' + edge + 'px 0 ' + left + 'px;border-radius:' + (rounded ? '9px' : '0') + ';border:0;' + (isNext ? 'border:2px dashed #1f4b99;' : 'border-left:1.5px solid #111316;' + right) + 'background:' + (isCur || isMenu ? '#e3e9f6' : 'transparent') + ';box-shadow:' + (isCur || isMenu ? '0 0 0 2px #1f4b99' : 'none') + (ordering ? ';cursor:grab;touch-action:pan-y;border-radius:9px;background:' + (picked ? '#e3e9f6' : '#f4f5f7') + ';box-shadow:inset 0 0 0 ' + (picked ? '2px #1f4b99' : '2px #fff') : ''),
             tap: () => {
               this.stopPress();
+              if (ordering) { this.pick(no - 1); return; }
               if (this._long) { this._long = false; return; }
               if (this.d().screen !== 'edit') return;
               if (isNext) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false });
               else if (!ghost) this.set({ cur: { p: p, b: b, h: 0 }, adv: false, bass: false, toast: '' });
             },
-            down: () => { if (!ghost) this.press(p, b); },
+            down: () => { if (!ghost && !ordering) this.press(p, b); },
             up: () => this.stopPress(),
-            context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.stopPress(); if (this.d().screen === 'edit' && ghost) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false }); else if (this.d().screen === 'edit') this.set({ menu: { p: p, b: b, sub: null, pad: false }, cur: { p: p, b: b, h: 0 }, adv: false, toast: '', bass: false }); }
+            context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.stopPress(); if (ordering) return; if (this.d().screen === 'edit' && ghost) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false }); else if (this.d().screen === 'edit') this.set({ menu: { p: p, b: b, sub: null, pad: false }, cur: { p: p, b: b, h: 0 }, adv: false, toast: '', bass: false }); }
           };
         });
+        // the round «+» after the last bar of the part being written, unless a free bar is there already
+        const end = part.bars.length - 1;
+        const plus = editing && !ordering && d.cur.p === p && r === rows.length - 1 && !(target && target.p === p && target.b > end)
+          && !(d.cur.b === end && !this.touched(part.bars[end]));
         lines.push({
           isRefs: false,
           refs: [],
+          plus: plus,
+          add: () => this.addBar(),
+          plusStyle: 'position:absolute;left:' + bars.reduce((a, _, k) => a + Math.floor(row.widths[k] * 10) / 10, 1).toFixed(1) + 'px;top:0;width:31px;height:48px;padding:0;background:transparent;display:flex;align-items:center;justify-content:center',
           hasMark: r === 0 && !!part.name,
           mark: part.name,
-          markStyle: this.mark(part.name) + ';position:absolute;left:0;top:-' + (32 + lane) + 'px',
+          markDrag: ordering ? 'mark:' + p : '',
+          markTap: () => { if (this.d().order && this.d().screen === 'edit') this.set({ menu: { order: 'mark', mp: p, p: p, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false }); },
+          markStyle: this.mark(part.name) + ';position:absolute;left:0;top:-' + (32 + lane) + 'px' + (ordering ? ';cursor:grab;touch-action:none;background:#e3e9f6;box-shadow:0 0 0 3px #1f4b99' : ''),
           // (padding, not margin: a margin under would melt into the one above the next line, and the notes be written over)
           style: 'position:relative;display:flex;margin-top:' + (gap + lane) + 'px;height:48px;padding-bottom:' + under + 'px',
           bars: bars
@@ -1123,8 +1385,8 @@ class Arket {
     });
     const atWork = editing && d.parts.length ? d.parts[d.cur.p].bars[d.cur.b] : null;
     const tallPad = !!atWork && atWork.c.length > 1;
-    const padH = tallPad ? 476 : 372;
-    const lineAim = editing && d.parts.length ? (tallPad ? lineTops[d.cur.p + ':' + d.cur.b] : aimY) || 0 : 0;
+    const padH = ordering ? 84 : tallPad ? 476 : 372;
+    const lineAim = editing && !ordering && d.parts.length ? (tallPad ? lineTops[d.cur.p + ':' + d.cur.b] : aimY) || 0 : 0;
     const toBar = d.adv && d.parts.length ? this.target() : d.cur;
     const padKey = d.parts.length ? this.keyAt(d.parts, toBar.p, toBar.b) : { key: d.key, minor: d.minor };
     const scale = padKey.minor
@@ -1156,7 +1418,7 @@ class Arket {
     if (menu) {
       const card = 'position:absolute;width:320px;box-sizing:border-box;background:#fff;border-radius:18px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:10px;display:flex;flex-direction:column;gap:8px;';
       const scroll = this.ctx.scroll ? this.ctx.scroll() : 0, mid = g.sheetX + g.sheetW / 2 - 160;
-      if (menu.sub === 'name') menuStyle = card + 'left:' + mid + 'px;top:' + (g.wide ? 90 : 240) + 'px';
+      if (menu.sub === 'name' || menu.order) menuStyle = card + 'left:' + mid + 'px;top:' + (g.wide ? 90 : 200) + 'px';
       else if (menu.pad) menuStyle = card + 'left:' + (g.w - 340) + 'px;bottom:90px';
       else if (menu.ref) { menuTop = 82 + refTops[menu.p] - scroll + 50; menuStyle = card + 'left:' + (g.sheetX + 80) + 'px'; }
       else {
@@ -1170,11 +1432,12 @@ class Arket {
     let choices = [];
     if (menu && menu.sub === 'part') {
       const at = { p: menu.p, b: menu.b };
-      choices = names.map((name) => ({ label: name, pick: () => this.change((parts) => this.newPart(parts, at, name), '') }));
+      choices = names.map((name) => ({ label: name, pick: () => (menu.order ? this.nameChosen(menu, name) : this.change((parts) => this.newPart(parts, at, name), '')) }));
       choices.push({ label: 'Eget navn …', wide: true, pick: () => this.set({ menu: Object.assign({}, menu, { sub: 'name' }), partName: '' }) });
       // and the parts that are written, to be played again
-      [...new Set(d.parts.filter((x) => !x.ref && x.name && x.bars.some((y) => y.c.some(Boolean))).map((x) => x.name))]
-        .forEach((name) => choices.push({ label: 'Gjenta ' + name, wide: true, pick: () => this.addRef(name) }));
+      if (!menu.order || menu.order === 'add') [...new Set(d.parts.filter((x) => !x.ref && x.name && x.bars.some((y) => y.c.some(Boolean))).map((x) => x.name))]
+        .forEach((name) => choices.push({ label: 'Gjenta ' + name, wide: true, pick: () => (menu.order ? this.repeatLast(name) : this.addRef(name)) }));
+      if (menu.order === 'mark') choices.push({ label: 'Fjern navnet', wide: true, pick: () => this.dropMark(menu.mp) });
     }
     const goSub = (sub) => () => this.set({ menu: Object.assign({}, menu, { sub: sub }) });
     if (menu && menu.sub === 'other') {
@@ -1186,7 +1449,8 @@ class Arket {
     }
     const nameIt = () => {
       const name = (this.d().partName || '').trim();
-      if (name) this.change((parts) => this.newPart(parts, { p: menu.p, b: menu.b }, name), '');
+      if (!name) return;
+      if (menu.order) this.nameChosen(menu, name); else this.change((parts) => this.newPart(parts, { p: menu.p, b: menu.b }, name), '');
     };
     if (menu && menu.sub === 'next') choices = [{ label: 'Ny del …', pick: goSub('part') }, { label: 'Ny toneart …', pick: goSub('key') }];
     const onBar = (fn) => () => {
@@ -1270,11 +1534,13 @@ class Arket {
         const chosen = holds === h, and = beat === 2 && i % 2 === 1;
         const num = beat === 3 ? String(i + 1) : and ? 'og' : String(i / 2 + 1);
         return {
+          i: i,
+          drag: starts > 0 && here.c[starts] ? 'beat:' + starts : '',
           num: num,
           label: beat === 3 ? 'Åttedel ' + num : and ? 'Slag ' + ((i + 1) / 2) + '-og' : 'Slag ' + num,
           text: starts < 0 ? (and ? '' : '–') : !here.c[starts] ? '?' : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
           style: 'height:54px;min-width:0;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (chosen ? '#e3e9f6' : and ? '#fff' : '#eef0f3') + (chosen && starts === h ? ';box-shadow:inset 0 0 0 2px #1f4b99' : and && !chosen ? ';box-shadow:inset 0 0 0 1px #d9dce2' : ''),
-          textStyle: 'font-family:' + chordFont + ';font-size:21px;line-height:24px;min-height:24px;color:' + (starts < 0 ? '#8b919c' : '#111316'),
+          textStyle: 'font-family:' + chordFont + ';font-size:21px;line-height:24px;min-height:24px;pointer-events:none;color:' + (starts < 0 ? '#8b919c' : '#111316'),
           tap: () => {
             if (starts >= 0) this.set({ cur: { p: d.cur.p, b: d.cur.b, h: starts }, adv: d.adv && starts === h, bass: false });
             else if (h > 0) this.moveChord(h, i);
@@ -1328,9 +1594,8 @@ class Arket {
       minorStyle: half(!!sel && this.modeOf(sel.c.q) === 'moll'),
       nextRow: 'display:flex;align-items:center;gap:10px;' + (g.wide ? 'flex-wrap:wrap' : 'height:52px'),
       modsStyle: 'display:flex;flex-wrap:wrap;gap:8px',
-      actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 2 : 3) + ',minmax(0,1fr));gap:10px;border-top:1px solid #e4e6ea;padding-top:10px',
+      actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 2 : 4) + ',minmax(0,1fr));gap:10px;border-top:1px solid #e4e6ea;padding-top:10px',
       actStyle: 'height:54px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0',
-      lastActStyle: 'height:54px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0' + (g.wide ? ';grid-column:1/-1' : ''),
       rootStyle: 'position:relative;width:' + g.w + 'px;height:' + g.h + 'px;overflow:hidden;background:#e4e6ea;font-family:Fortegn,\'Atkinson Hyperlegible\',system-ui,sans-serif;font-size:17px;color:#111316',
       backdrop: 'position:absolute;left:0;top:0;width:' + g.w + 'px;height:' + g.h + 'px;background:rgba(17,19,22,.12)',
       formStyle: 'position:absolute;left:' + g.formX + 'px;width:700px;top:96px;background:#fff;border-radius:22px;box-shadow:0 8px 30px rgba(17,19,22,.16);padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px',
@@ -1339,6 +1604,45 @@ class Arket {
       isSheet: !isForm,
       editing: editing,
       viewing: viewing,
+      ordering: ordering,
+      padOpen: editing && !ordering,
+      toOrder: () => this.set({ order: true, picked: null, menu: null, bass: false, keys: false, tempoOpen: false, toast: '' }),
+      toWrite: () => this.set({ order: false, picked: null, list: false, menu: null, toast: '' }),
+      orderStyle: 'position:absolute;background:#fff;border-radius:22px;box-shadow:0 -2px 16px rgba(17,19,22,.14);padding:12px 14px;display:flex;gap:10px;box-sizing:border-box;' + (g.wide ? 'left:' + (g.sheetX + g.sheetW + 10) + 'px;right:' + g.sheetX + 'px;top:82px;flex-direction:column;' : 'left:10px;right:10px;bottom:10px;height:' + padH + 'px;align-items:center;'),
+      hintStyle: (g.wide ? '' : 'flex:1;') + 'min-width:0;color:#5a606b;font-size:16px;line-height:20px;text-align:center',
+      orderHint: d.picked ? (d.picked[0] === d.picked[1] ? '1 takt' : d.picked[1] - d.picked[0] + 1 + ' takter') : 'Dra takter og delnavn',
+      nameStyle: 'height:52px;padding:0 16px;border-radius:12px;white-space:nowrap;' + (d.picked ? 'background:#1f4b99;color:#fff;font-weight:700' : 'background:#f4f5f7;color:#8b919c'),
+      nameBars: () => {
+        if (!this.d().picked) { this.set({ toast: 'Trykk på takter først', canUndo: false }); return; }
+        this.set({ menu: { order: 'name', p: 0, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false });
+      },
+      openList: () => this.set({ list: true, picked: null, menu: null, bin: null, toast: '' }),
+      closeList: () => this.set({ list: false, bin: null }),
+      listOpen: ordering && d.list,
+      // on a wide screen it takes the whole column beside the sheet, so that nothing of the buttons there shows behind it
+      listStyle: 'position:absolute;box-sizing:border-box;background:#fff;border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:12px;display:flex;flex-direction:column;gap:10px;' + (g.wide ? 'left:' + (g.sheetX + g.sheetW + 10) + 'px;right:' + g.sheetX + 'px;top:82px;bottom:10px' : 'width:420px;max-height:' + (g.h - 110) + 'px;left:' + (g.w - 420) / 2 + 'px;bottom:' + (padH + 20) + 'px'),
+      orderRows: ordering && d.list ? d.parts.map((part, i) => {
+        const name = part.ref || part.name || 'Uten navn', n = part.ref ? 0 : part.bars.filter((x) => this.filled(x)).length;
+        return {
+          i: i, name: name, grip: 'row:' + i, swipe: 'swipe:' + i, gripLabel: 'Flytt ' + name, bin: d.bin === i,
+          info: part.ref ? 'Gjenta' + (part.times > 1 ? ' ×' + part.times : '') : n ? n + (n === 1 ? ' takt' : ' takter') : 'tom',
+          nameStyle: 'font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (part.ref ? 'font-style:italic' : part.name ? 'font-weight:700' : 'color:#5a606b'),
+          style: 'display:flex;align-items:center;flex:none;background:#f4f5f7;border-radius:12px;position:relative',
+          context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.set({ bin: i }); },
+          drop: () => this.dropPart(i)
+        };
+      }) : [],
+      addPart: () => this.set({ menu: { order: 'add', p: 0, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false }),
+      asking: !!d.asking,
+      leave: () => {
+        if (!this.changed()) { if (this.ctx.cancel) this.ctx.cancel(); return; }
+        this.set({ asking: true, menu: null, keys: false, tempoOpen: false, list: false, toast: '', bass: false });
+      },
+      keepOn: () => this.set({ asking: false }),
+      dropAll: () => { if (this.ctx.cancel) this.ctx.cancel(); },
+      askTitle: this.ctx.base !== undefined && this.ctx.base !== null ? 'Forkaste endringene?' : 'Slette skjemaet?',
+      dropLabel: this.ctx.base !== undefined && this.ctx.base !== null ? 'Forkast' : 'Slett',
+      askStyle: 'position:absolute;left:' + (g.w - 360) / 2 + 'px;top:' + Math.max(90, g.h / 2 - 160) + 'px;width:360px;box-sizing:border-box;background:#fff;border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:20px;display:flex;flex-direction:column;gap:18px',
       heading: d.title || 'Ny låt',
       sheetTitle: d.title || 'Ny låt',
       title: d.title,
@@ -1445,12 +1749,12 @@ class Arket {
       }, 'Gjentakelse fjernet'),
       menuOpen: !!menu,
       menuStyle: menuStyle,
-      menuTitle: !menu ? '' : isRef ? mpart.ref : menu.sub === 'other' ? 'Flere' : menu.sub === 'key' ? 'Ny toneart herfra' : menu.sub === 'next' ? 'Neste takt' : menu.sub === 'part' || menu.sub === 'name' || menu.pad ? 'Ny del' : 'Takt',
-      menuPart: mpart && !menu.pad ? mpart.name : '',
+      menuTitle: !menu ? '' : menu.order ? (menu.order === 'add' ? 'Ny del' : menu.order === 'mark' ? (d.parts[menu.mp] || {}).name || '' : 'Gi navn') : isRef ? mpart.ref : menu.sub === 'other' ? 'Flere' : menu.sub === 'key' ? 'Ny toneart herfra' : menu.sub === 'next' ? 'Neste takt' : menu.sub === 'part' || menu.sub === 'name' || menu.pad ? 'Ny del' : 'Takt',
+      menuPart: mpart && !menu.pad && !menu.order ? mpart.name : '',
       menuMain: !!menu && !menu.sub && !menu.ref,
       menuSub: !!menu && (menu.sub === 'part' || menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'other'),
       menuTop: menuTop,
-      canBack: !!menu && !menu.pad && menu.sub !== 'next' && menu.sub !== 'other',
+      canBack: !!menu && (menu.order ? menu.sub === 'name' : !menu.pad && menu.sub !== 'next' && menu.sub !== 'other'),
       choices: choices.map((c) => Object.assign({ style: 'height:48px;border-radius:12px;background:#e4e6ea' + (c.wide ? ';grid-column:1/-1' : '') }, c)),
       choicesStyle: 'display:grid;gap:6px;grid-template-columns:' + (menu && (menu.sub === 'next' || menu.sub === 'key') ? 'minmax(0,1fr)' : menu && menu.sub === 'other' ? 'repeat(4,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'),
       closeMenu: () => { if (this._long) { this._long = false; return; } this.set({ menu: null }); },
@@ -1476,7 +1780,7 @@ class Arket {
       toast: d.toast,
       canUndo: d.canUndo,
       hush: () => this.set({ toast: '', canUndo: false }),
-      toastStyle: 'position:absolute;left:' + (g.sheetX + g.sheetW / 2) + 'px;transform:translateX(-50%);bottom:' + (g.wide ? '24px' : padH + 22 + 'px') + ';display:flex;align-items:center;gap:12px;white-space:nowrap;background:#111316;color:#fff;border-radius:14px;padding:6px 8px 6px 18px;box-shadow:0 6px 24px rgba(17,19,22,.3)'
+      toastStyle: 'position:absolute;left:' + (g.sheetX + g.sheetW / 2) + 'px;transform:translateX(-50%);' + (ordering && d.list ? 'top:92px' : 'bottom:' + (g.wide ? '24px' : padH + 22 + 'px')) + ';display:flex;align-items:center;gap:12px;white-space:nowrap;background:#111316;color:#fff;border-radius:14px;padding:6px 8px 6px 18px;box-shadow:0 6px 24px rgba(17,19,22,.3)'
     };
     ['', 'double', 'rep'].forEach((kind, i) => {
       vals['bf' + i] = mbar && !menu.sub ? barline('before', kind) : () => {};
@@ -1491,6 +1795,8 @@ class Arket {
 /* ---------- the chart as a song ---------- */
 // a chart with nothing on it is not worth keeping
 const isEmpty=s=>!(s.title||'').trim()&&!(s.parts||[]).some(p=>!p.ref&&p.bars.some(b=>b.c.some(Boolean)));
+// what a chart says, without where you are in it
+const signature=state=>{const t=trim(Object.assign(fresh(),JSON.parse(JSON.stringify(kept(state)))));return JSON.stringify(KEPT.filter(k=>k!=='cur'&&k!=='adv').map(k=>t[k]??null));};
 // without the empty bars and parts at the very end, where writing stopped
 function trim(state){
   const a=new Arket(state),parts=a.copy(state.parts);
@@ -1657,11 +1963,145 @@ function make(n){
   return el;
 }
 
+/* ---------- dragging ---------- */
+// Bars and part names («Ordne»), the rows of «Rekkefølge» and the chords between the beats. A mouse drags at once.
+// A finger drags a bar when it has rested on it a moment, or goes sideways: going up or down, it scrolls the sheet.
+function dragging(box){
+  let drag=null,spoilt=null,until=0;
+  // the click a browser may make of a drag, on what was dragged, is not a tap
+  const spoil=el=>{spoilt=el;until=Date.now()+350;};
+  const still=matchMedia('(prefers-reduced-motion: reduce)');
+  const all=sel=>[...box.querySelectorAll(sel)];
+  const make=css=>{const e=document.createElement('div');e.style.cssText='position:absolute;pointer-events:none;'+css;box.append(e);return e;};
+  const barAt=(x,y)=>{
+    let best=null,least=Infinity;
+    for(const el of all('[data-drag^="bar:"]')){
+      const r=el.getBoundingClientRect(),dy=Math.max(r.top-y,0,y-r.bottom),dx=Math.max(r.left-x,0,x-r.right),far=dy*1000+dx;
+      if(far<least){least=far;best=el;}
+    }
+    return best;
+  };
+  const numberOf=el=>Number(el.getAttribute('data-drag').split(':')[1]);
+  function begin(){
+    const{kind,n,el}=drag,a=now.arket;
+    drag.live=true;clearTimeout(drag.hold);drag.hold=null;
+    if(kind==='row'){
+      drag.rad=el.closest('[data-row]');
+      const r=drag.rad.getBoundingClientRect();
+      drag.grab=drag.y0-r.top;drag.scale=r.height/drag.rad.offsetHeight||1;
+      drag.rad.style.zIndex='1';drag.rad.style.boxShadow='0 6px 18px rgba(17,19,22,.3)';
+      drag.frame=requestAnimationFrame(creep);
+      return;
+    }
+    let words;
+    if(kind==='bar'){
+      const picked=a.d().picked;
+      drag.from=picked&&n>=picked[0]&&n<=picked[1]?picked.slice():[n,n];
+      words=a.barNames(...drag.from);
+      drag.dim=all('[data-drag^="bar:"]').filter(x=>numberOf(x)>=drag.from[0]&&numberOf(x)<=drag.from[1]);
+      drag.dim.forEach(x=>{x.style.opacity='.35';});
+    }else words=kind==='beat'?el.lastElementChild.textContent:el.textContent;
+    drag.chip=make('z-index:6;background:#fff;border:2px solid #1f4b99;border-radius:12px;padding:8px 14px;box-shadow:0 8px 22px rgba(17,19,22,.3);font-family:Trekant,Fortegn,Gelasio,Georgia,serif;font-size:21px;white-space:pre;color:#111316');
+    drag.chip.textContent=words;
+    if(kind!=='beat'){drag.line=make('z-index:5;width:4px;background:#1f4b99;border-radius:2px');drag.frame=requestAnimationFrame(creep);}
+  }
+  // near the top or the foot of the sheet it scrolls along
+  function creep(){
+    if(!drag?.live||!now)return;
+    const row=drag.kind==='row',sheet=row?drag.rad.parentElement:box.querySelector('[data-sheet]');
+    if(sheet&&drag.moved){
+      const r=sheet.getBoundingClientRect(),over=r.top+(row?40:70)-drag.y,under=drag.y-(r.bottom-(row?40:150));
+      const by=over>0?-Math.min(14,over/5):under>0?Math.min(14,under/5):0;
+      if(by){const was=sheet.scrollTop;sheet.scrollTop+=by;if(sheet.scrollTop!==was)follow();}
+    }
+    drag.frame=requestAnimationFrame(creep);
+  }
+  function follow(){
+    const{kind,x,y}=drag;
+    if(drag.chip){const w=drag.chip.offsetWidth;drag.chip.style.left=Math.max(4,Math.min(x-w/2,innerWidth-w-4))+'px';drag.chip.style.top=Math.max(4,y-66)+'px';}
+    if(kind==='bar'||kind==='mark'){
+      const el=barAt(x,y);if(!el)return;
+      const r=el.getBoundingClientRect(),behind=kind==='bar'&&x>r.left+r.width/2;
+      drag.to=numberOf(el);drag.behind=behind;
+      Object.assign(drag.line.style,{left:(behind?r.right:r.left)-2+'px',top:r.top+'px',height:r.height+'px'});
+    }else if(kind==='beat'){
+      let best=null,least=Infinity;
+      for(const el of all('[data-beat]')){const r=el.getBoundingClientRect(),far=Math.abs(x-r.left-r.width/2);if(far<least){least=far;best=el;}}
+      if(drag.over!==best){if(drag.over)drag.over.style.outline='';drag.over=best;if(best)best.style.outline='3px solid #1f4b99';}
+    }else if(kind==='row'){
+      const{rad,scale,grab}=drag,list=rad.parentElement;
+      // where a row stands, not where it is seen while it is still on its way there: else two rows keep changing places
+      const middle=r=>{const b=r.getBoundingClientRect(),t=getComputedStyle(r).transform;return b.top-(t==='none'?0:new DOMMatrix(t).m42*scale)+b.height/2;};
+      rad.style.transform='';
+      const top=y-grab,height=rad.getBoundingClientRect().height;
+      // the held row stays where it is in the page: the others step past it
+      let other;
+      while((other=rad.previousElementSibling)&&top<middle(other))step(other,()=>list.insertBefore(other,rad.nextSibling));
+      while((other=rad.nextElementSibling)&&top+height>middle(other))step(other,()=>list.insertBefore(other,rad));
+      rad.style.transform='translateY('+(top-rad.getBoundingClientRect().top)/scale+'px)';
+    }
+  }
+  // a row that makes way is seen to do it
+  function step(row,move){
+    const was=row.getBoundingClientRect().top;
+    move();
+    if(!still.matches)row.animate([{transform:'translateY('+(was-row.getBoundingClientRect().top)/drag.scale+'px)'},{transform:'none'}],{duration:160,easing:'ease-out'});
+  }
+  function end(drop){
+    const d=drag;if(!d)return;
+    drag=null;clearTimeout(d.hold);cancelAnimationFrame(d.frame);
+    removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',cancel);
+    d.chip?.remove();d.line?.remove();d.dim?.forEach(x=>{x.style.opacity='';});
+    if(d.over)d.over.style.outline='';
+    let order=null;
+    if(d.rad){order=[...d.rad.parentElement.children].map(r=>Number(r.getAttribute('data-row')));d.rad.style.transform=d.rad.style.zIndex=d.rad.style.boxShadow='';}
+    if(!d.live||!d.moved||!now)return;
+    spoil(d.el);
+    if(!drop){if(order){order.sort((a,b)=>a-b);const list=d.rad.parentElement;order.forEach(i=>list.append(list.querySelector('[data-row="'+i+'"]')));}return;}
+    const a=now.arket;
+    if(d.kind==='bar'&&d.to!==undefined)a.moveBars(d.from[0],d.from[1],d.to,d.behind);
+    else if(d.kind==='mark'&&d.to!==undefined)a.moveMark(d.n,d.to);
+    else if(d.kind==='beat'&&d.over)a.dragChord(d.n,Number(d.over.getAttribute('data-beat')));
+    else if(order)a.orderParts(order);
+  }
+  function move(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    drag.x=e.clientX;drag.y=e.clientY;
+    const dx=drag.x-drag.x0,dy=drag.y-drag.y0;
+    if(!drag.moved&&Math.hypot(dx,dy)<8)return;
+    if(drag.kind==='swipe'){
+      if(Math.abs(dy)>Math.abs(dx)){end(false);return;}
+      if(Math.abs(dx)>30){spoil(drag.el);now.arket.set({bin:dx<0?drag.n:null});end(false);}
+      return;
+    }
+    if(drag.hold&&Math.abs(dy)>Math.abs(dx)){end(false);return;} // the finger is scrolling
+    drag.moved=true;
+    if(!drag.live)begin();
+    follow();
+  }
+  const up=e=>{if(drag&&e.pointerId===drag.id)end(true);};
+  const cancel=e=>{if(drag&&e.pointerId===drag.id)end(false);};
+  box.addEventListener('pointerdown',e=>{
+    if(drag||e.button>0||!now)return;
+    const el=e.target.closest?.('[data-drag]'),what=el?.getAttribute('data-drag');
+    if(!what)return;
+    const[kind,n]=what.split(':');
+    drag={id:e.pointerId,el,kind,n:Number(n),x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,live:false,moved:false,hold:null};
+    if(kind==='bar'&&e.pointerType!=='mouse')drag.hold=setTimeout(()=>{if(drag?.el===el){begin();follow();}},220);
+    addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',cancel);
+  });
+  // while something is held, the page does not scroll under the finger
+  box.addEventListener('touchmove',e=>{if(drag?.live&&e.cancelable)e.preventDefault();},{passive:false});
+  box.addEventListener('click',e=>{if(spoilt&&Date.now()<until&&spoilt.contains(e.target)){e.stopPropagation();e.preventDefault();spoilt=null;}},true);
+  return()=>end(false);
+}
+
 /* ---------- open and close ---------- */
 let now=null; // {box, root, arket, opts, geo, scale, sig}
 // an empty chart, at the form
 const fresh=()=>({screen:'form',title:'',composer:'',key:0,minor:false,meter:'4/4',parts:[],cur:{p:0,b:0,h:0},adv:false,hist:[],menu:null,bass:false,toast:'',
-  canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:''});
+  canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:'',
+  order:false,picked:null,list:false,bin:null,asking:false});
 // what of the state is the chart itself, and worth keeping
 const KEPT=['title','composer','key','minor','meter','look','tempo','feel','sub','parts','cur','adv'];
 const kept=state=>JSON.parse(JSON.stringify(Object.fromEntries(KEPT.map(k=>[k,state[k]]))));
@@ -1708,7 +2148,12 @@ function paint(){
 function keys(e){
   if(!now||e.target.closest?.('input'))return;
   const d=now.arket.d();
-  if(e.key==='Escape'){e.preventDefault();if(d.menu||d.keys||d.tempoOpen)now.arket.set({menu:null,keys:false,keysFor:null,tempoOpen:false});}
+  if(e.key==='Escape'){
+    e.preventDefault();
+    if(d.menu||d.keys||d.tempoOpen||d.asking)now.arket.set({menu:null,keys:false,keysFor:null,tempoOpen:false,asking:false});
+    else if(d.list||d.picked)now.arket.set({list:false,picked:null,bin:null});
+    else if(d.order)now.arket.set({order:false});
+  }
   else if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();now.arket.undo();}
 }
 function resized(){if(now){fit();paint();}}
@@ -1724,7 +2169,8 @@ function open(opts){
   box.id='chart-editor';box.append(root);document.body.append(box);
   document.documentElement.classList.add('charting');
   now={box,root,opts,sig:''};
-  const ctx={hb:opts.hb,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
+  now.drop=dragging(box);
+  const ctx={hb:opts.hb,base:opts.base,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
     update:()=>{if(!now)return;paint();const d=now.arket.d();if(d.screen==='edit'||d.setup)opts.onDraft?.(kept(d));},
     cancel:()=>opts.onCancel?.(),
     finish:go=>{const d=now.arket.d();opts.onFinish?.(kept(d),go);}};
@@ -1735,7 +2181,7 @@ function open(opts){
 }
 function close(){
   if(!now)return;
-  now.arket.stopPress();
+  now.arket.stopPress();now.drop();
   removeEventListener('resize',resized);removeEventListener('keydown',keys);
   now.box.remove();now=null;
   document.documentElement.classList.remove('charting');
@@ -1743,6 +2189,6 @@ function close(){
 // a message on the chart itself, while it is open
 const tell=text=>now&&now.arket.set({toast:text,canUndo:false,keep:null});
 
-const Skjema={Arket,fresh,kept,resume,isEmpty,trim,build,shiftKey,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
+const Skjema={Arket,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
 if(typeof module!=='undefined')module.exports=Skjema;else window.Skjema=Skjema;
 })();
