@@ -5,8 +5,11 @@
 (function(){
 'use strict';
 
-// the chord types behind «Flere …»
-const SUFFIXES=['6','m6','9','m9','maj9','13','add9','sus2','7sus4','m7♭5','dim','dim7','aug','7♭9','7♯9','7♯5'];
+// the chord types behind «Flere …», in rows
+const SUFFIXES=[['6','m6','6/9'],['9','m9','maj9'],['11','m11','13'],['add9','sus2','7sus4'],['m7♭5','dim','dim7','aug'],['7♭9','7♯9','7♯5','7♯11']];
+// An ending for a major chord and the same one for a minor chord: a chord that is minor stays minor.
+const MINOR={'':'m','7':'m7','6':'m6','6/9':'m6/9','9':'m9','11':'m11','13':'m13','maj7':'m(maj7)','maj9':'m(maj9)','add9':'madd9'};
+const MAJOR=Object.fromEntries(Object.entries(MINOR).map(([a,b])=>[b,a]));
 // a screen to lay out for when there is none (the tests)
 const GEO={w:820,h:1180,wide:false,sheetX:40,sheetW:740,sheetH:1088,formX:60};
 
@@ -17,6 +20,7 @@ const CSS=`/* over the whole app, with nothing of the app's own button styles */
 #chart-editor button{box-sizing:border-box;font:inherit;color:#111316;border:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #chart-editor input{font:inherit;color:#111316;-webkit-user-select:text;user-select:text}
 #chart-editor [data-sheet]{-webkit-overflow-scrolling:touch}
+#chart-editor [data-beat]:not([data-drag=""]){touch-action:none;cursor:grab}
 html.charting,html.charting body{overflow:hidden}`;
 
 const MAL=`<div style="{{ rootStyle }}">
@@ -31,6 +35,7 @@ const MAL=`<div style="{{ rootStyle }}">
     </div>
     <div style="background:#fff;border-radius:31px;display:flex;align-items:center;gap:6px;padding:0 8px;box-shadow:0 2px 10px rgba(17,19,22,.12)">
       <sc-if value="{{ editing }}">
+        <button onClick="{{ leave }}" style="height:48px;padding:0 14px;border-radius:24px;background:transparent">Avbryt</button>
         <button onClick="{{ done }}" style="height:48px;padding:0 22px;border-radius:24px;background:#1f4b99;color:#fff;font-weight:700">Ferdig</button>
       </sc-if>
       <sc-if value="{{ isForm }}">
@@ -43,15 +48,18 @@ const MAL=`<div style="{{ rootStyle }}">
     <div style="{{ formStyle }}">
       <h1 style="margin:0;font-size:28px">{{ formTitle }}</h1>
       <label style="display:flex;flex-direction:column;gap:6px;color:#5a606b">Tittel
-        <input value="{{ title }}" onChange="{{ setTitle }}" placeholder="Ny låt" style="height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;font-size:21px">
+        <input value="{{ title }}" onChange="{{ setTitle }}" placeholder="{{ untitled }}" style="height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;font-size:21px">
       </label>
-      <label style="display:flex;flex-direction:column;gap:6px;color:#5a606b">Komponist
+      <label style="display:flex;flex-direction:column;gap:6px;color:#5a606b">Komponist (valgfritt)
         <input value="{{ composer }}" onChange="{{ setComposer }}" autocapitalize="words" style="height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;font-size:21px">
+      </label>
+      <label style="display:flex;flex-direction:column;gap:6px;color:#5a606b">Notert av (valgfritt)
+        <input value="{{ noted }}" onChange="{{ setNoted }}" autocapitalize="words" style="height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;font-size:21px">
       </label>
       <div style="display:flex;align-items:center;gap:12px">
         <span style="width:90px;color:#5a606b">Toneart</span>
         <button aria-label="Ned en halvtone" onClick="{{ keyDown }}" style="width:56px;height:52px;border-radius:14px;background:#e4e6ea;font-size:26px;font-weight:700">−</button>
-        <button aria-label="Velg toneart fra lista" onClick="{{ openKeys }}" style="width:84px;height:52px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;font-family:Fortegn,Gelasio,Georgia,serif;font-size:28px;font-weight:700">{{ keyName }}</button>
+        <button aria-label="Velg toneart fra lista" onClick="{{ openKeys }}" style="width:84px;height:52px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;font-size:28px;font-weight:700">{{ keyName }}</button>
         <button aria-label="Opp en halvtone" onClick="{{ keyUp }}" style="width:56px;height:52px;border-radius:14px;background:#e4e6ea;font-size:26px;font-weight:700">+</button>
         <div style="display:flex;background:#e4e6ea;border-radius:26px;padding:4px;gap:4px;margin-left:auto">
           <sc-for list="{{ modes }}" as="m"><button onClick="{{ m.pick }}" style="{{ m.style }}">{{ m.label }}</button></sc-for>
@@ -79,52 +87,86 @@ const MAL=`<div style="{{ rootStyle }}">
     <div data-sheet="1" style="{{ sheetStyle }}">
       <div style="position:relative">
       <div style="position:relative;height:92px">
-        <div style="position:absolute;left:0;top:14px;border:2px solid #111316;padding:2px 9px;font-family:Fortegn,Gelasio,Georgia,serif;font-size:22px">{{ keyName }}</div>
-        <div onClick="{{ openSetup }}" style="position:absolute;left:80px;right:80px;top:12px;text-align:center;font-family:Fortegn,Gelasio,Georgia,serif;font-size:30px">{{ sheetTitle }}</div>
-        <div style="position:absolute;right:0;top:61px;max-width:52%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-family:Fortegn,Gelasio,Georgia,serif;font-size:15px">{{ composer }}</div>
+        <div style="position:absolute;left:0;top:14px;border:2px solid #111316;padding:2px 9px;font-family:Fortegn,Edwin,Georgia,serif;font-size:22px">{{ keyName }}</div>
+        <div onClick="{{ openSetup }}" style="position:absolute;left:80px;right:80px;top:12px;text-align:center;font-family:Fortegn,Edwin,Georgia,serif;font-size:30px">{{ sheetTitle }}</div>
+        <div style="position:absolute;right:0;top:61px;max-width:52%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-family:Fortegn,Edwin,Georgia,serif;font-size:15px">{{ composer }}</div>
         <sc-if value="{{ showTempo }}"><button onClick="{{ openTempo }}" style="{{ tempoStyle }}"><sc-if value="{{ hasNote }}"><svg aria-label="fjerdedel" width="11" height="21" viewBox="0 0 11 21" style="vertical-align:-3px"><ellipse cx="4.6" cy="17" rx="4.6" ry="3.5" transform="rotate(-20 4.6 17)" fill="currentColor"></ellipse><rect x="7.7" y="1" width="1.6" height="15.6" fill="currentColor"></rect></svg></sc-if><sc-if value="{{ hasDot }}">.</sc-if>{{ tempoShown }}</button></sc-if>
       </div>
       <sc-for list="{{ lines }}" as="ln">
         <div style="{{ ln.style }}">
-          <sc-if value="{{ ln.hasMark }}"><span style="{{ ln.markStyle }}">{{ ln.mark }}</span></sc-if>
-          <sc-if value="{{ ln.isRefs }}"><span style="font-family:Fortegn,Gelasio,Georgia,serif;font-style:italic;font-size:19px">Gjenta:</span></sc-if>
+          <sc-if value="{{ ln.hasMark }}"><span data-drag="{{ ln.markDrag }}" onClick="{{ ln.markTap }}" style="{{ ln.markStyle }}">{{ ln.mark }}</span></sc-if>
+          <sc-if value="{{ ln.isRefs }}"><span style="font-family:Fortegn,Edwin,Georgia,serif;font-style:italic;font-size:19px">Gjenta:</span></sc-if>
           <sc-for list="{{ ln.refs }}" as="rf"><button onClick="{{ rf.tap }}" style="{{ rf.style }}">{{ rf.label }}</button></sc-for>
           <sc-for list="{{ ln.bars }}" as="bar">
-            <button data-work="{{ bar.work }}" aria-label="{{ bar.label }}" onClick="{{ bar.tap }}" onPointerDown="{{ bar.down }}" onPointerUp="{{ bar.up }}" onPointerLeave="{{ bar.up }}" onPointerCancel="{{ bar.up }}" onContextMenu="{{ bar.context }}" style="{{ bar.style }}">
+            <button data-work="{{ bar.work }}" data-drag="{{ bar.drag }}" aria-label="{{ bar.label }}" onClick="{{ bar.tap }}" onPointerDown="{{ bar.down }}" onPointerUp="{{ bar.up }}" onPointerLeave="{{ bar.up }}" onPointerCancel="{{ bar.up }}" onContextMenu="{{ bar.context }}" style="{{ bar.style }}">
               <sc-if value="{{ bar.text }}"><span style="{{ bar.textStyle }}">{{ bar.text }}</span></sc-if>
-              <sc-if value="{{ bar.ending }}"><span style="position:absolute;left:2px;right:4px;top:-18px;height:15px;border-top:1.5px solid #111316;border-left:1.5px solid #111316;font-family:Fortegn,Gelasio,Georgia,serif;font-size:14px;line-height:15px;padding-left:4px;text-align:left">{{ bar.ending }}</span></sc-if>
+              <sc-if value="{{ bar.ending }}"><span style="position:absolute;left:2px;right:4px;top:-18px;height:15px;border-top:1.5px solid #111316;border-left:1.5px solid #111316;font-family:Fortegn,Edwin,Georgia,serif;font-size:14px;line-height:15px;padding-left:4px;text-align:left">{{ bar.ending }}</span></sc-if>
               <sc-if value="{{ bar.keyBox }}"><span style="{{ bar.keyStyle }}">{{ bar.keyBox }}</span></sc-if>
-              <sc-if value="{{ bar.stop }}"><span style="position:absolute;left:50%;transform:translateX(-50%);top:-16px;line-height:15px;font-family:Fortegn,Gelasio,Georgia,serif;font-weight:700;font-size:15px">Stopp</span></sc-if>
-              <sc-if value="{{ bar.times }}"><span style="position:absolute;right:7px;top:-16px;line-height:15px;font-family:Fortegn,Gelasio,Georgia,serif;font-weight:700;font-size:15px">{{ bar.times }}</span></sc-if>
+              <sc-if value="{{ bar.stop }}"><span style="position:absolute;left:50%;transform:translateX(-50%);top:-16px;line-height:15px;font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:15px">Stopp</span></sc-if>
+              <sc-if value="{{ bar.times }}"><span style="position:absolute;right:7px;top:-16px;line-height:15px;font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:15px">{{ bar.times }}</span></sc-if>
               <sc-if value="{{ bar.sigTop }}"><span style="{{ bar.sigStyle }}">{{ bar.sigTop }}<br>{{ bar.sigBottom }}</span></sc-if>
               <sc-if value="{{ bar.repStart }}"><span aria-hidden="true" style="position:absolute;left:0;top:0;bottom:0;width:4px;background:#111316"></span><span aria-hidden="true" style="position:absolute;left:6px;top:0;bottom:0;width:1px;background:#111316"></span><span aria-hidden="true" style="position:absolute;left:11px;top:13px;font-size:20px;line-height:11px;font-weight:700">:</span></sc-if>
               <sc-if value="{{ bar.dblStart }}"><span aria-hidden="true" style="position:absolute;left:3px;top:0;bottom:0;width:1.5px;background:#111316"></span></sc-if>
               <sc-if value="{{ bar.repEnd }}"><span aria-hidden="true" style="position:absolute;right:0;top:0;bottom:0;width:4px;background:#111316"></span><span aria-hidden="true" style="position:absolute;right:6px;top:0;bottom:0;width:1px;background:#111316"></span><span aria-hidden="true" style="position:absolute;right:11px;top:13px;font-size:20px;line-height:11px;font-weight:700">:</span></sc-if>
               <sc-if value="{{ bar.dblEnd }}"><span aria-hidden="true" style="position:absolute;right:0;top:0;bottom:0;width:1.5px;background:#111316"></span><span aria-hidden="true" style="position:absolute;right:4px;top:0;bottom:0;width:1.5px;background:#111316"></span></sc-if>
-              <sc-for list="{{ bar.slots }}" as="slot"><span onClick="{{ slot.tap }}" style="{{ slot.style }}">{{ slot.text }}</span></sc-for>
+              <sc-for list="{{ bar.slots }}" as="slot"><span onClick="{{ slot.tap }}" style="{{ slot.style }}"><span style="position:relative;pointer-events:none">{{ slot.text }}<sc-if value="{{ slot.fermata }}"><svg aria-label="fermate" width="24" height="14" viewBox="0 0 24 14" style="position:absolute;left:50%;top:-15px;margin-left:-12px"><path d="M1 13C1 -3.5 23 -3.5 23 13C19.500000 1.500000 4.500000 1.500000 1 13Z" fill="#111316"></path><circle cx="12" cy="11" r="2.3" fill="#111316"></circle></svg></sc-if></span></span></sc-for>
               <sc-if value="{{ bar.hasRhythm }}"><svg aria-hidden="true" width="{{ bar.rhythmWidth }}" height="34" style="{{ bar.rhythmStyle }}"><sc-for list="{{ bar.paths }}" as="pt"><path d="{{ pt.d }}" style="{{ pt.style }}"></path></sc-for></svg></sc-if>
               <sc-if value="{{ bar.restOnly }}"><svg aria-label="helpause" width="30" height="16" viewBox="0 0 30 16" style="position:absolute;left:50%;top:50%;margin:-8px 0 0 -15px"><path d="M4 4H26" stroke="#111316" stroke-width="1.8"></path><path d="M8 4h14v8H8z" fill="#111316"></path></svg></sc-if>
               <sc-if value="{{ bar.same }}"><svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24" style="{{ bar.sameStyle }}"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg></sc-if>
             </button>
           </sc-for>
+          <sc-if value="{{ ln.plus }}"><button aria-label="Ny takt etter valgt" onClick="{{ ln.add }}" style="{{ ln.plusStyle }}"><span aria-hidden="true" style="width:{{ ln.dot }}px;height:{{ ln.dot }}px;box-sizing:border-box;border:2px solid #1f4b99;border-radius:{{ ln.dot }}px;background:#fff;color:#1f4b99;display:flex;align-items:center;justify-content:center;font:700 22px/1 'Atkinson Hyperlegible',system-ui,sans-serif">+</span></button></sc-if>
         </div>
       </sc-for>
       </div>
     </div>
   </sc-if>
 
-  <sc-if value="{{ editing }}">
+  <sc-if value="{{ ordering }}">
+    <div style="{{ orderStyle }}">
+      <button onClick="{{ toWrite }}" style="height:52px;padding:0 16px;border-radius:12px;background:#e4e6ea;white-space:nowrap">‹ Tilbake</button>
+      <span style="{{ hintStyle }}">{{ orderHint }}</span>
+      <button onClick="{{ nameBars }}" style="{{ nameStyle }}">Gi navn …</button>
+      <button onClick="{{ openList }}" style="height:52px;padding:0 16px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;white-space:nowrap">Rekkefølge</button>
+      <button onClick="{{ undo }}" style="height:52px;padding:0 14px;border-radius:12px;background:#e4e6ea;white-space:nowrap;color:{{ undoInk }}">↶ Angre</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ listOpen }}">
+    <button aria-label="Lukk rekkefølgen" onClick="{{ closeList }}" style="{{ backdrop }}"></button>
+    <div role="dialog" aria-label="Rekkefølge" style="{{ listStyle }}">
+      <b style="padding:2px 6px">Rekkefølge</b>
+      <div data-rows="1" style="display:flex;flex-direction:column;gap:6px;overflow:auto;min-height:0">
+        <sc-for list="{{ orderRows }}" as="or">
+          <div data-row="{{ or.i }}" onContextMenu="{{ or.context }}" style="{{ or.style }}">
+            <button data-drag="{{ or.grip }}" aria-label="{{ or.gripLabel }}" style="width:52px;height:52px;flex:none;background:transparent;font-size:24px;color:#5a606b;touch-action:none;cursor:grab">≡</button>
+            <div data-drag="{{ or.swipe }}" style="flex:1;min-width:0;height:52px;display:flex;align-items:center;gap:10px;touch-action:pan-y"><span style="{{ or.nameStyle }}">{{ or.name }}</span><small style="color:#5a606b;font-size:14px">{{ or.info }}</small></div>
+            <sc-if value="{{ or.cross }}"><button aria-label="{{ or.dropLabel }}" onClick="{{ or.drop }}" style="width:52px;height:52px;flex:none;background:transparent;font-size:20px;color:#5a606b">✕</button></sc-if>
+            <sc-if value="{{ or.bin }}"><button onClick="{{ or.drop }}" style="height:52px;padding:0 18px;flex:none;border-radius:0 12px 12px 0;background:#c3261f;color:#fff;font-weight:700">Slett</button></sc-if>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <button onClick="{{ undo }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;color:{{ undoInk }}">↶ Angre</button>
+        <span style="flex:1"></span>
+        <button onClick="{{ closeList }}" style="height:48px;padding:0 22px;border-radius:12px;background:#e3e9f6;color:#1f4b99;font-weight:700">Ferdig</button>
+        <button aria-label="Legg til del" onClick="{{ addPart }}" style="width:52px;height:52px;border-radius:26px;background:#1f4b99;color:#fff;font-size:28px;line-height:1">+</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ padOpen }}">
     <div style="{{ padStyle }}">
       <sc-if value="{{ hasBeats }}">
         <div style="display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #e4e6ea;padding-bottom:9px">
           <div style="display:flex;align-items:center;gap:10px;height:34px">
             <span style="font-size:16px">{{ beatHint }}</span>
             <span style="flex:1"></span>
-            <sc-if value="{{ canBind }}"><button onClick="{{ bindOver }}" style="{{ bindStyle }}">⌒ Bind over</button></sc-if>
+            <sc-if value="{{ canBind }}"><button onClick="{{ bindOver }}" style="{{ bindStyle }}">⌒ Bindebue</button></sc-if>
             <sc-if value="{{ canRemove }}"><button onClick="{{ removeChord }}" style="height:34px;padding:0 12px;border-radius:10px;background:#e4e6ea;font-size:15px;white-space:nowrap">✕ Fjern {{ beatName }}</button></sc-if>
           </div>
           <div style="{{ beatGrid }}">
-            <sc-for list="{{ beats }}" as="bt"><button aria-label="{{ bt.label }}" onClick="{{ bt.tap }}" style="{{ bt.style }}"><span style="font-size:12px;line-height:13px;color:#5a606b">{{ bt.num }}</span><span style="{{ bt.textStyle }}">{{ bt.text }}</span></button></sc-for>
+            <sc-for list="{{ beats }}" as="bt"><button data-drag="{{ bt.drag }}" data-beat="{{ bt.i }}" aria-label="{{ bt.label }}" onClick="{{ bt.tap }}" style="{{ bt.style }}"><span style="font-size:12px;line-height:13px;color:#5a606b">{{ bt.num }}</span><span style="{{ bt.textStyle }}">{{ bt.text }}</span></button></sc-for>
           </div>
         </div>
       </sc-if>
@@ -138,8 +180,8 @@ const MAL=`<div style="{{ rootStyle }}">
           </div>
         </sc-if>
         <span style="flex:1"></span>
-        <sc-if value="{{ writing }}"><button onClick="{{ again }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;display:flex;align-items:center;gap:8px"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 26 24"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg>Som forrige</button></sc-if>
-        <button onClick="{{ undo }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea">↶ Angre</button>
+        <sc-if value="{{ writing }}"><button onClick="{{ again }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;display:flex;align-items:center;gap:8px;color:{{ againInk }}"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 26 24"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg>Som forrige</button></sc-if>
+        <button onClick="{{ undo }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;color:{{ undoInk }}">↶ Angre</button>
       </div>
       <sc-if value="{{ picking }}">
         <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px">
@@ -152,18 +194,22 @@ const MAL=`<div style="{{ rootStyle }}">
         <button onClick="{{ pause }}" style="grid-column:5;grid-row:2;height:66px;border-radius:14px;background:#e4e6ea;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:14px"><svg aria-hidden="true" width="14" height="30" viewBox="0 0 14 30"><path d="M3 3l7 8.5c-3 2.5 -3 5.5 .5 9.5c-4.5 -1.5 -7 1 -4 6c-5.5 -4 -5 -9 0 -9l-3 -4c3 -2.5 3 -5 -.5 -11z" fill="currentColor"></path></svg><span>Pause</span></button>
       </div>
       <div style="{{ modsStyle }}">
+        <div style="{{ groupStyle }}">
         <button aria-label="Senk et halvt trinn" onClick="{{ flat }}" style="{{ flatStyle }}">♭</button>
         <button aria-label="Hev et halvt trinn" onClick="{{ sharp }}" style="{{ sharpStyle }}">♯</button>
         <div style="flex:2 0 150px;display:flex;gap:3px;background:#e4e6ea;border-radius:14px;padding:3px">
           <button onClick="{{ toMajor }}" style="{{ majorStyle }}">Dur</button>
           <button onClick="{{ toMinor }}" style="{{ minorStyle }}">Moll</button>
         </div>
-        <sc-for list="{{ mods }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for>
+        </div>
+        <div style="{{ groupStyle }}"><sc-for list="{{ endings }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
+        <div style="{{ groupStyle }}"><sc-for list="{{ extras }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
       </div>
       <div style="{{ actsStyle }}">
         <button onClick="{{ padPart }}" style="{{ actStyle }}">Ny del …</button>
+        <button onClick="{{ toOrder }}" style="{{ actStyle }}">Endre form</button>
         <button onClick="{{ barMenu }}" style="{{ actStyle }}">Endre takt …</button>
-        <button onClick="{{ padShift }}" style="{{ lastActStyle }}">Ny toneart …</button>
+        <button onClick="{{ padShift }}" style="{{ actStyle }}">Ny toneart …</button>
       </div>
     </div>
   </sc-if>
@@ -195,7 +241,7 @@ const MAL=`<div style="{{ rootStyle }}">
               <sc-for list="{{ timesChoices }}" as="tc"><button onClick="{{ tc.pick }}" style="{{ tc.style }}">{{ tc.label }}</button></sc-for>
             </div>
           </sc-if>
-          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px">
+          <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:6px">
             <sc-for list="{{ marks }}" as="mk"><button onClick="{{ mk.pick }}" style="{{ mk.style }}">{{ mk.label }}</button></sc-for>
           </div>
           <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px">
@@ -247,8 +293,8 @@ const MAL=`<div style="{{ rootStyle }}">
       <button onClick="{{ tap }}" style="height:120px;border-radius:16px;background:#e3e9f6;color:#1f4b99;font-size:22px;font-weight:700">Tap tempo her</button>
       <div style="display:flex;align-items:center;justify-content:center;gap:14px">
         <button aria-label="Saktere" onClick="{{ slower }}" style="width:58px;height:52px;border-radius:14px;background:#e4e6ea;font-size:26px;font-weight:700">−</button>
-        <label style="display:flex;align-items:center;gap:8px;font-size:26px;font-weight:700"><svg aria-label="fjerdedel" width="13" height="26" viewBox="0 0 11 21"><ellipse cx="4.6" cy="17" rx="4.6" ry="3.5" transform="rotate(-20 4.6 17)" fill="currentColor"></ellipse><rect x="7.7" y="1" width="1.6" height="15.6" fill="currentColor"></rect></svg>=
-          <input inputmode="numeric" aria-label="Tempo" placeholder="–" value="{{ bpmValue }}" onChange="{{ typeBpm }}" onBlur="{{ endBpm }}" style="width:92px;height:52px;box-sizing:border-box;border:2px solid #8b919c;border-radius:12px;text-align:center;font-size:26px;font-weight:700">
+        <label style="display:flex;align-items:center;gap:8px;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif"><svg aria-label="fjerdedel" width="13" height="26" viewBox="0 0 11 21"><ellipse cx="4.6" cy="17" rx="4.6" ry="3.5" transform="rotate(-20 4.6 17)" fill="currentColor"></ellipse><rect x="7.7" y="1" width="1.6" height="15.6" fill="currentColor"></rect></svg>=
+          <input inputmode="numeric" aria-label="Tempo" placeholder="–" value="{{ bpmValue }}" onChange="{{ typeBpm }}" onBlur="{{ endBpm }}" style="width:92px;height:52px;box-sizing:border-box;border:2px solid #8b919c;border-radius:12px;background:#fff;text-align:center;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif">
         </label>
         <button aria-label="Fortere" onClick="{{ faster }}" style="width:58px;height:52px;border-radius:14px;background:#e4e6ea;font-size:26px;font-weight:700">+</button>
       </div>
@@ -276,6 +322,17 @@ const MAL=`<div style="{{ rootStyle }}">
       <sc-if value="{{ canKeep }}"><button onClick="{{ moveToo }}" style="height:40px;padding:0 16px;border-radius:10px;background:#fff;font-weight:700;white-space:nowrap">Flytt akkordene</button></sc-if>
       <sc-if value="{{ canUndo }}"><button onClick="{{ undo }}" style="height:40px;padding:0 16px;border-radius:10px;background:#fff;font-weight:700">Angre</button></sc-if>
       <button aria-label="Lukk meldingen" onClick="{{ hush }}" style="width:40px;height:40px;background:transparent;color:#fff">✕</button>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ asking }}">
+    <button aria-label="Fortsett" onClick="{{ keepOn }}" style="{{ backdrop }}"></button>
+    <div role="alertdialog" aria-label="{{ askTitle }}" style="{{ askStyle }}">
+      <b style="font-size:21px">{{ askTitle }}</b>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <button onClick="{{ keepOn }}" style="height:52px;padding:0 20px;border-radius:12px;background:#e4e6ea">Fortsett</button>
+        <button onClick="{{ dropAll }}" style="height:52px;padding:0 20px;border-radius:12px;background:#c3261f;color:#fff;font-weight:700">{{ dropLabel }}</button>
+      </div>
     </div>
   </sc-if>
 </div>`;
@@ -319,13 +376,21 @@ class Arket {
     const d = this.d();
     if (!d.hist.length) { this.set({ toast: 'Ingenting å angre', canUndo: false }); return; }
     const last = d.hist[d.hist.length - 1];
-    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false }, last.setup || {}));
+    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false, picked: null, bin: null }, last.setup || {}));
   }
   copy(x) { return JSON.parse(JSON.stringify(x)); }
-  filledAfter(parts, cur) {
+  filled(bar) { return !!bar && (bar.hold || bar.c.some(Boolean)); }
+  // where the chord after a bar goes: the next bar, but never on top of the next part
+  after(parts, cur) {
     const nx = this.nextBar(cur, parts);
-    const bar = parts[nx.p].bars[nx.b];
-    return !!bar && (bar.hold || bar.c.some(Boolean));
+    return nx.p !== cur.p && this.filled(parts[nx.p].bars[nx.b]) ? { p: cur.p, b: parts[cur.p].bars.length, h: 0 } : nx;
+  }
+  filledAfter(parts, cur) { const t = this.after(parts, cur); return this.filled(parts[t.p].bars[t.b]); }
+  // where writing goes on in a part: after its last written bar, never in one
+  onward(parts, p) {
+    let b = -1;
+    parts[p].bars.forEach((x, i) => { if (this.filled(x)) b = i; });
+    return b < 0 ? { cur: { p: p, b: 0, h: 0 }, adv: false } : { cur: { p: p, b: b, h: 0 }, adv: true };
   }
   nextBar(cur, list) {
     const parts = list || this.d().parts;
@@ -338,7 +403,7 @@ class Arket {
     if (!d.adv) return d.cur;
     const t = this.nextBar(d.cur), bar = d.parts[t.p].bars[t.b], from = d.parts[d.cur.p].bars[d.cur.b];
     // the bar a tied chord went into is written already
-    return from.tie && bar && bar.c.length === 1 && bar.c[0] && bar.c[0].carried ? this.nextBar(t) : t;
+    return this.after(d.parts, from.tie && bar && bar.c.length === 1 && bar.c[0] && bar.c[0].carried ? t : d.cur);
   }
   mod(a, n) { return ((a % n) + n) % n; }
   // a key is its signature (-7 … 7), as in the app: F and Dm are the same -1. L is a place on the line of fifths (C = 0).
@@ -414,7 +479,7 @@ class Arket {
     return c;
   }
   // jazz writing: a triangle for maj7, a slashed ring for half diminished
-  qText(q) { return this.d().look === 'jazz' ? ({ 'maj7': '△7', 'maj9': '△9', 'm(maj7)': 'm△7', 'm7♭5': 'ø7', 'dim': '°', 'dim7': '°7' }[q] || q) : q; }
+  qText(q) { return this.d().look === 'jazz' ? ({ 'maj7': '△7', 'maj9': '△9', 'm(maj7)': 'm△7', 'm(maj9)': 'm△9', 'm7♭5': 'ø7', 'dim': '°', 'dim7': '°7' }[q] || q) : q; }
   chordName(c, K) { return c.rest ? '' : c.nc ? 'N.C.' : this.noteName(c.i, K, c.s) + this.qText(c.q) + (c.bass === null ? '' : '/' + this.noteName(c.bass, K, c.bs)); }
   nameOfKey(f, minor) {
     const name = minor ? ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'H', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'][f + 7] + 'm'
@@ -516,7 +581,13 @@ class Arket {
       const first = bar.c[0], prev = all[k - 1];
       if (!first || !first.carried) return;
       const from = prev && prev.tie ? prev.c[prev.c.length - 1] : null;
-      if (from && !from.rest && !from.nc) { const m = this.moved(from, keys[k - 1], keys[k]); bar.c[0] = Object.assign({}, m, { carried: first.carried }); return; }
+      if (from && !from.rest && !from.nc) {
+        const m = this.moved(from, keys[k - 1], keys[k]);
+        bar.c[0] = Object.assign({}, m, { carried: first.carried });
+        // the fermata belongs to the bar it was put in
+        if (first.fermata) bar.c[0].fermata = true; else delete bar.c[0].fermata;
+        return;
+      }
       bar.c.shift();
       if (!bar.c.length) bar.c = [null];
       const at = first.carried.at;
@@ -541,6 +612,7 @@ class Arket {
     let message = '';
     if (!this.same(m, first)) {
       const item = Object.assign({}, m, { carried: { at: next.at || null } });
+      delete item.fermata;
       if (!first) { next.c = [item]; next.hold = false; delete next.at; } else {
         if (next.c.length >= Math.min(4, this.slotsIn(next))) { this.set({ toast: 'Neste takt er full', canUndo: false }); return; }
         // what stood first there now comes a little later
@@ -581,7 +653,13 @@ class Arket {
     const cur = { p: t.p, b: t.b, h: d.adv ? 0 : t.h };
     this.commit({ parts: parts, cur: cur, adv: !this.filledAfter(parts, cur), bass: false });
   }
+  // is there a bar before this one to say «the same» about?
+  canRepeat() {
+    const d = this.d(), t = this.target();
+    return d.parts.some((part, p) => p <= t.p && (part.ref ? p < t.p : part.bars.some((x, b) => (p < t.p || b < t.b) && this.filled(x))));
+  }
   again() {
+    if (!this.canRepeat()) { this.set({ toast: 'Ingen takt å gjenta', canUndo: false }); return; }
     const d = this.d(), parts = this.copy(d.parts), t = this.target();
     if (t.b >= parts[t.p].bars.length) parts[t.p].bars.push(this.bar());
     const bar = parts[t.p].bars[t.b];
@@ -593,7 +671,7 @@ class Arket {
   plus() {
     const d = this.d(), parts = this.copy(d.parts);
     let cur = d.cur;
-    // after «Bind over» the next chord belongs in the bar the chord was tied into
+    // after «Bindebue» the next chord belongs in the bar the chord was tied into
     if (d.adv && parts[cur.p].bars[cur.b].tie) {
       const t = this.nextBar(cur, parts), into = parts[t.p].bars[t.b];
       if (into && into.c[0] && into.c[0].carried) cur = { p: t.p, b: t.b, h: into.c.length - 1 };
@@ -649,9 +727,8 @@ class Arket {
     const x = this.chosen();
     if (!x) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
     if (this.modeOf(x.c.q) === name) return;
-    const dur = { m: '', m7: '7', m6: '6', m9: '9', m11: '11', 'm(maj7)': 'maj7', 'm7♭5': '7', sus4: '', sus2: '', '7sus4': '7', dim: '', dim7: '7', aug: '' };
-    const moll = { '': 'm', '7': 'm7', '6': 'm6', '9': 'm9', '11': 'm11', '13': 'm7', maj7: 'm(maj7)', maj9: 'm(maj7)', add9: 'm', sus4: 'm', sus2: 'm',
-      '7sus4': 'm7', '7♭9': 'm7', '7♯9': 'm7', '7♯5': 'm7', dim: 'm', dim7: 'm7', aug: 'm', 'm7♭5': 'm7' };
+    const dur = Object.assign({ 'm7♭5': '7', sus4: '', sus2: '', '7sus4': '7', dim: '', dim7: '7', aug: '' }, MAJOR);
+    const moll = Object.assign({ sus4: 'm', sus2: 'm', '7sus4': 'm7', '7♭9': 'm7', '7♯9': 'm7', '7♯5': 'm7', '7♯11': 'm7', dim: 'm', dim7: 'm7', aug: 'm', 'm7♭5': 'm7' }, MINOR);
     const q = (name === 'moll' ? moll : dur)[x.c.q];
     this.changeChosen((c) => { c.q = q === undefined ? (name === 'moll' ? 'm' : '') : q; });
   }
@@ -668,9 +745,9 @@ class Arket {
     const tones = [q.endsWith('sus4') ? ['kvart', 3, 5] : q === 'sus2' ? ['sekund', 1, 2] : ['ters', 2, minor || small ? 3 : 4],
       ['kvint', 4, small ? 6 : q === 'aug' || q === '7♯5' ? 8 : 7]];
     if (q === 'dim7') tones.push(['sept', 6, 9]);
-    else if (q === '6' || q === 'm6') tones.push(['sekst', 5, 9]);
+    else if (/^m?6/.test(q)) tones.push(['sekst', 5, 9]);
     else if (q.includes('maj')) tones.push(['sept', 6, 11]);
-    else if (q !== 'add9' && /7|9|11|13/.test(q)) tones.push(['sept', 6, 10]);
+    else if (!q.includes('add') && /7|9|11|13/.test(q)) tones.push(['sept', 6, 10]);
     const root = this.majorLetter(K) + this.stepOf(c.i, K, c.s);
     for (const [word, up, semi] of tones) {
       const i = this.mod(c.i + semi, 12), l = this.mod(root + up, 7), acc = this.accOf(i, l, K);
@@ -694,13 +771,11 @@ class Arket {
     if (!c || c.nc || c.rest) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
     if (kind === 'other') { this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: 'other', pad: true }, toast: '' }); return; }
     if (kind === '/') { this.set({ bass: !d.bass }); return; }
-    const table = {
-      '7': { '': '7', '7': '', 'm': 'm7', 'm7': 'm', 'sus4': '7sus4', '7sus4': 'sus4', 'm7♭5': 'm7♭5' },
-      maj7: { 'maj7': '' },
-      sus4: { 'sus4': '', '7': '7sus4', '7sus4': '7' }
-    };
-    const other = { '7': '7', maj7: 'maj7', sus4: 'sus4' };
-    c.q = c.q in table[kind] ? table[kind][c.q] : other[kind];
+    // the keys 7 and maj7 put the ending on and take it off again, and a minor chord stays minor
+    const minor = this.modeOf(c.q) === 'moll';
+    if (kind === '7') c.q = minor ? (c.q === 'm7' ? 'm' : 'm7') : ({ '7': '', sus4: '7sus4', '7sus4': 'sus4', 'm7♭5': 'm7♭5' }[c.q] ?? '7');
+    if (kind === 'maj7') c.q = minor ? (c.q === 'm(maj7)' ? 'm' : 'm(maj7)') : (c.q === 'maj7' ? '' : 'maj7');
+    if (kind === 'sus4') c.q = { sus4: '', '7': '7sus4', '7sus4': '7' }[c.q] ?? 'sus4';
     delete c.carried;
     this.commit({ parts: parts });
   }
@@ -711,11 +786,11 @@ class Arket {
       const old = part.name;
       part.name = name;
       if (old && !parts.some((x) => x.name === old)) parts.forEach((x) => { if (x.ref === old) x.ref = name; });
-      return { cur: { p: at.p, b: 0 }, adv: false };
+      return this.onward(parts, at.p);
     }
     part.bars = head;
     parts.splice(at.p + 1, 0, { name: name, bars: tail.some((x) => this.touched(x)) ? tail : this.bars(1) });
-    return { cur: { p: at.p + 1, b: 0 }, adv: false };
+    return this.onward(parts, at.p + 1);
   }
   // the chord that was sounding when a bar starts, counted from the key in force in that bar
   writeHold(parts, p, b, move) {
@@ -869,7 +944,206 @@ class Arket {
     const p = this.written(parts, Math.min(cur.p, parts.length - 1));
     const b = Math.min(cur.b, parts[p].bars.length - 1);
     cur = { p: p, b: b, h: 0 };
-    this.commit({ parts: parts, menu: null, cur: cur, adv: !!to.adv && !this.filledAfter(parts, cur), toast: message || '', canUndo: !!message });
+    this.commit({ parts: parts, menu: null, cur: cur, adv: !!to.adv && !this.filledAfter(parts, cur), toast: message || '', canUndo: !!message, picked: null });
+  }
+  // the round «+»: one more bar right after the chosen one, ready to be written in (a free one there is used)
+  addBar() {
+    const d = this.d(), parts = this.copy(d.parts), p = d.cur.p, bars = parts[p].bars;
+    let b = Math.min(d.cur.b, bars.length - 1);
+    // an empty bar is ready as it is, so two taps never give two of them
+    if (b < 0 || this.touched(bars[b])) { b += 1; if (!bars[b] || this.touched(bars[b])) bars.splice(b, 0, this.bar()); }
+    this.commit({ parts: parts, cur: { p: p, b: b, h: 0 }, adv: false, bass: false });
+  }
+  // a chord dragged to another beat goes as far that way as there is room (the first one stands on beat 1)
+  dragChord(h, slot) {
+    const d = this.d(), bar = d.parts[d.cur.p].bars[d.cur.b], n = bar.c.length;
+    if (h < 1 || h >= n) return;
+    const to = Math.max(h, Math.min(slot, this.slotsIn(bar) - (n - h)));
+    if (to === this.places(bar)[h]) return;
+    this.moveChord(h, to);
+    this.set({ cur: { p: d.cur.p, b: d.cur.b, h: h } });
+  }
+  /* ---------- «Endre form»: bars, part names and the order of the parts ---------- */
+  // bars and part names in one row. A part begins at its name; a repeat stands by itself
+  row(parts) {
+    const out = [];
+    parts.forEach((part, p) => {
+      if (part.ref) { out.push({ ref: part }); return; }
+      out.push({ name: part.name, p: p });
+      part.bars.forEach((bar) => out.push({ bar: bar }));
+    });
+    return out;
+  }
+  unrow(row) {
+    const parts = [];
+    let part = null;
+    row.forEach((x) => {
+      if (x.ref) { parts.push(x.ref); part = null; return; }
+      if (x.name !== undefined) { part = { name: x.name, bars: [] }; parts.push(part); return; }
+      if (!part) { part = { name: '', bars: [] }; parts.push(part); }
+      part.bars.push(x.bar);
+    });
+    return parts.filter((x) => x.ref || x.bars.length);
+  }
+  // fn moves the same bars about. After it every bar has the key it had, a tie only stays between bars that are still
+  // neighbours, a repeat comes after its part, and writing goes on where there is room.
+  reorder(fn, focus) {
+    const d = this.d(), parts = this.copy(d.parts), keys = new Map(), old = [];
+    parts.forEach((part, p) => { if (!part.ref) part.bars.forEach((bar, b) => { keys.set(bar, this.keyAt(parts, p, b)); old.push(bar); }); });
+    const at = parts[d.cur.p] && !parts[d.cur.p].ref ? parts[d.cur.p].bars[d.cur.b] : null;
+    let next = fn(parts);
+    if (!next) return false;
+    const names = new Set(next.filter((x) => !x.ref && x.name).map((x) => x.name));
+    const lost = next.filter((x) => x.ref && !names.has(x.ref)).map((x) => x.ref);
+    next = next.filter((x) => !x.ref || names.has(x.ref));
+    let written = '';
+    names.forEach((name) => {
+      const src = next.findIndex((x) => !x.ref && x.name === name), first = next.findIndex((x) => x.ref === name);
+      if (first >= 0 && first < src) { const t = next[src]; next[src] = next[first]; next[first] = t; written = name; }
+    });
+    if (!next.some((x) => !x.ref)) next.unshift(this.blankPart());
+    const now = next.filter((x) => !x.ref).flatMap((x) => x.bars);
+    old.forEach((bar, k) => {
+      const nx = old[k + 1];
+      if (bar.tie && now[now.indexOf(bar) + 1] !== nx) { delete bar.tie; if (nx && nx.c[0]) delete nx.c[0].carried; }
+    });
+    // the key of the song is the one of its first bar; the others are marked where they differ from the bar before
+    const first = now.find((x) => keys.has(x)), base = first ? keys.get(first) : { key: d.key, minor: d.minor };
+    let here = base;
+    now.forEach((bar) => {
+      const K = keys.get(bar) || here;
+      delete bar.key;
+      if (K.key !== here.key || !!K.minor !== !!here.minor) {
+        bar.key = { step: this.mod(this.pc(K.key) - this.pc(base.key), 12), f: K.key, base: base.key, minor: !!K.minor };
+        here = K;
+      }
+    });
+    const want = focus || at;
+    let p = next.findIndex((x) => !x.ref && x.bars.includes(want));
+    if (p < 0) p = this.written(next, next.length - 1);
+    const on = this.onward(next, p);
+    const message = lost.length ? '«Gjenta ' + lost[0] + '» er fjernet' : written ? '«' + written + '» skrives ut der den kommer først' : '';
+    const hist = d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { key: d.key, minor: d.minor } }]).slice(-60);
+    this.state = Object.assign({}, d, { key: base.key, minor: !!base.minor });
+    this.sync(next);
+    this.set({ parts: next, cur: on.cur, adv: on.adv, hist: hist, menu: null, bass: false, bin: null, picked: null, toast: message, canUndo: !!message, keep: null });
+    return true;
+  }
+  // the bars from a to z, counted through the whole chart, go before or after another bar, into the part of that bar
+  moveBars(a, z, to, behind) {
+    if (to >= a && to <= z) return false;
+    const kept = !!this.d().picked && this.d().picked[0] === a && this.d().picked[1] === z;
+    const done = this.reorder((parts) => {
+      const row = this.row(parts), bars = row.filter((x) => x.bar), moved = bars.slice(a, z + 1), target = bars[to];
+      if (!moved.length || !target) return null;
+      const rest = row.filter((x) => !moved.includes(x));
+      rest.splice(rest.indexOf(target) + (behind ? 1 : 0), 0, ...moved);
+      return this.unrow(rest);
+    });
+    if (done && kept) { const i = to < a ? to + (behind ? 1 : 0) : to - (z - a + 1) + (behind ? 1 : 0); this.set({ picked: [i, i + z - a] }); }
+    return done;
+  }
+  // the part p begins at another bar
+  moveMark(p, to) {
+    let taken = '';
+    const done = this.reorder((parts) => {
+      const row = this.row(parts), mark = row.find((x) => x.p === p), target = row.filter((x) => x.bar)[to];
+      if (!mark || !target) return null;
+      const before = row[row.indexOf(target) - 1];
+      if (before === mark) return null;
+      if (before && before.name) { taken = before.name; return null; }
+      row.splice(row.indexOf(mark), 1);
+      const i = row.indexOf(target);
+      if (row[i - 1] && row[i - 1].name === '') row[i - 1] = mark; else row.splice(i, 0, mark);
+      return this.unrow(row);
+    });
+    if (taken) this.set({ toast: 'Der starter «' + taken + '»', canUndo: false });
+    return done;
+  }
+  // the bars from a to z become a part of their own; what comes after goes on as the part it was
+  nameRange(a, z, name) {
+    return this.reorder((parts) => {
+      const row = this.row(parts), bars = row.filter((x) => x.bar);
+      if (!bars[a] || !bars[z]) return null;
+      const next = bars[z + 1];
+      let rest = null;
+      if (next) {
+        let i = row.indexOf(next) - 1;
+        if (row[i].bar) { while (i >= 0 && row[i].name === undefined) i -= 1; rest = i >= 0 ? row[i].name : ''; }
+      }
+      const inside = row.slice(row.indexOf(bars[a]) + 1, row.indexOf(bars[z]) + 1).filter((x) => x.name !== undefined);
+      const out = row.filter((x) => !inside.includes(x));
+      const i = out.indexOf(bars[a]);
+      let was = '';
+      if (out[i - 1] && out[i - 1].name !== undefined) { was = out[i - 1].name; out[i - 1] = { name: name }; } else out.splice(i, 0, { name: name });
+      if (rest !== null) out.splice(out.indexOf(next), 0, { name: rest });
+      if (was && !out.some((x) => x.name === was)) out.forEach((x) => { if (x.ref && x.ref.ref === was) x.ref.ref = name; });
+      return this.unrow(out);
+    });
+  }
+  renameMark(p, name) {
+    return this.reorder((parts) => {
+      const was = parts[p].name;
+      parts[p].name = name;
+      if (was && !parts.some((x) => !x.ref && x.name === was)) parts.forEach((x) => { if (x.ref === was) x.ref = name; });
+      return parts;
+    });
+  }
+  // the name goes, and its bars go on as the part before
+  dropMark(p) {
+    return this.reorder((parts) => {
+      const row = this.row(parts);
+      row.splice(row.findIndex((x) => x.p === p), 1);
+      return this.unrow(row);
+    });
+  }
+  // «Rekkefølge»: the parts as they are to come
+  orderParts(order) {
+    if (order.every((v, i) => v === i)) return false;
+    return this.reorder((parts) => order.map((i) => parts[i]));
+  }
+  dropPart(i) {
+    const name = this.d().parts[i].ref || this.d().parts[i].name || 'Uten navn';
+    const done = this.reorder((parts) => {
+      const out = parts.slice(), gone = out[i];
+      // a part that is repeated is not lost: it is written where it is repeated first
+      if (!gone.ref && gone.name) { const j = out.findIndex((x) => x.ref === gone.name); if (j >= 0) out[j] = gone; }
+      out.splice(i, 1);
+      return out;
+    });
+    if (done) this.set({ toast: '«' + name + '» er slettet', canUndo: true });
+  }
+  addPartLast(name) {
+    const bar = this.bar();
+    return this.reorder((parts) => parts.concat([{ name: name, bars: [bar] }]), bar);
+  }
+  repeatLast(name) { return this.reorder((parts) => parts.concat([this.ref(name)])); }
+  nameChosen(menu, name) {
+    const picked = this.d().picked;
+    if (menu.order === 'mark') this.renameMark(menu.mp, name);
+    else if (menu.order === 'add') this.addPartLast(name);
+    else if (picked) this.nameRange(picked[0], picked[1], name);
+  }
+  // the chords of the bars from a to z, to show what is being dragged
+  barNames(a, z) {
+    const d = this.d(), out = [];
+    let i = 0;
+    d.parts.forEach((part, p) => { if (!part.ref) part.bars.forEach((bar, b) => {
+      if (i >= a && i <= z) { const K = this.keyAt(d.parts, p, b); out.push(bar.c.filter(Boolean).map((c) => this.chordName(c, K)).join(' ') || '%'); }
+      i += 1;
+    }); });
+    return out.slice(0, 3).join('  |  ') + (out.length > 3 ? '  …' : '');
+  }
+  // tapping bars picks a run of them; a tap on one that is picked lets go
+  pick(i) {
+    const was = this.d().picked;
+    this.set({ picked: !was ? [i, i] : i >= was[0] && i <= was[1] ? null : [Math.min(was[0], i), Math.max(was[1], i)], toast: '', canUndo: false, menu: null });
+  }
+  // has anything been done since the chart was opened?
+  changed() {
+    const d = this.d();
+    if (this.ctx.base !== undefined && this.ctx.base !== null) return signature(d) !== this.ctx.base;
+    return trim(d).parts.some((x) => x.ref || x.name || x.bars.some((y) => this.touched(y)));
   }
   tap() {
     const now = Date.now();
@@ -899,13 +1173,15 @@ class Arket {
   }
   mark(name) {
     const letter = name.length === 1;
-    return 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:30px;min-width:30px;padding:0 ' + (letter ? '0' : '10px') + ';border:2px solid #111316;border-radius:' + (letter ? '15px' : '9px') + ';background:#fff;font-family:Fortegn,Gelasio,Georgia,serif;font-weight:700;font-size:16px';
+    return 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:30px;min-width:30px;padding:0 ' + (letter ? '0' : '10px') + ';border:2px solid #111316;border-radius:' + (letter ? '15px' : '9px') + ';background:#fff;font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:16px';
   }
   renderVals() {
     const d = this.d(), g = this.ctx.geo ? this.ctx.geo() : GEO;
-    const isForm = d.screen === 'form', editing = d.screen === 'edit', viewing = false;
-    const target = editing ? this.target() : null;
-    const chordFont = d.look === 'jazz' ? 'Trekant,Jazzskrift,Fortegn,Gelasio,Georgia,serif' : 'Fortegn,Gelasio,Georgia,serif';
+    const isForm = d.screen === 'form', editing = d.screen === 'edit', viewing = false, ordering = editing && !!d.order;
+    const target = editing && !ordering ? this.target() : null;
+    const chordFont = d.look === 'jazz' ? 'Trekant,Jazzskrift,Fortegn,Edwin,Georgia,serif' : 'Fortegn,Edwin,Georgia,serif';
+    // the keys are the app and not the sheet: sans (Trekant has the triangle of the jazz look)
+    const keyFont = 'Trekant,Fortegn,\'Atkinson Hyperlegible\',system-ui,sans-serif';
     let lastWritten = -1, n = 0;
     d.parts.forEach((part) => part.bars.forEach((bar) => { if (this.touched(bar)) lastWritten = n; n += 1; }));
     const lines = [], lineTops = {};
@@ -934,7 +1210,7 @@ class Arket {
       if (target && target.p === p && target.b === list.length) list.push(null);
       // first what stands in every bar, and the room it needs
       const SIZE = 25; // one size on the whole sheet: the bars and lines give way, not the letters
-      const WIDE = { A: .671, B: .654, C: .642, D: .749, E: .653, F: .599, G: .725, H: .815, m: .881, a: .504, j: .292, d: .574, s: .432, u: .575, i: .293, o: .539, g: .509, '0': .614, '1': .43, '2': .559, '3': .552, '4': .565, '5': .528, '6': .566, '7': .502, '8': .596, '9': .566, '/': .469, '♭': .329, '♯': .341, N: .82, '.': .3 };
+      const WIDE = { A: .722, B: .722, C: .722, D: .778, E: .722, F: .667, G: .778, H: .833, N: .815, m: .889, a: .556, j: .296, d: .574, s: .463, u: .611, i: .315, o: .5, g: .537, '0': .556, '1': .556, '2': .556, '3': .556, '4': .556, '5': .556, '6': .556, '7': .556, '8': .556, '9': .556, '/': .278, '.': .278, '♭': .329, '♯': .341, '(': .333, ')': .333, '+': .606, 'ø': .5, '°': .4 };
       const table = d.look === 'jazz' ? Object.assign({}, WIDE, { A: .624, B: .479, C: .621, D: .503, E: .581, F: .535, G: .674, H: .567, N: .611, m: .667, a: .474, j: .293, d: .434, s: .388, u: .418, i: .238, o: .395, g: .468, 'ø': .385, '°': .266, '△': .8, '0': .537, '1': .265, '2': .469, '3': .386, '4': .457, '5': .367, '6': .44, '7': .435, '8': .361, '9': .412, '/': .45, '♭': .333, '♯': .467 }) : WIDE;
       const wide = (t, px) => [...t].reduce((a, ch) => a + (table[ch] || .62), 0) * px;
       const infos = list.map((stored, b) => {
@@ -995,11 +1271,12 @@ class Arket {
       rows.forEach((row, r) => {
         const gap = r === 0 && part.name ? 40 : 20;
         const stacked = row.items.some((it) => it.keyBox && it.bar.ending);
-        const lane = stacked ? 48 : row.items.some((it) => it.keyBox) ? 30 : row.items.some((it) => it.bar && (it.bar.ending || it.bar.stop || (it.bar.after === 'rep' && it.bar.times > 2))) ? 20 : 0;
+        const lane = stacked ? 48 : row.items.some((it) => it.keyBox) ? 30 : row.items.some((it) => it.bar && (it.bar.ending || it.bar.stop || (it.bar.after === 'rep' && it.bar.times > 2) || it.bar.c.some((c) => !!c && c.fermata))) ? 20 : 0;
         const under = row.items.some((it) => it.notes) ? 36 : 0;
         const bars = row.items.map((it, k) => {
           const { b, bar, ghost, no, same, received, many, sig, names, after, isLast, left, edge, notes, at, keyBox } = it;
-          const isCur = editing && !ghost && d.cur.p === p && d.cur.b === b;
+          const isCur = editing && !ordering && !ghost && d.cur.p === p && d.cur.b === b;
+          const picked = ordering && !!d.picked && no - 1 >= d.picked[0] && no - 1 <= d.picked[1];
           const isNext = !!target && d.adv && target.p === p && target.b === b;
           const isMenu = !!d.menu && !d.menu.pad && d.menu.p === p && d.menu.b === b;
           if (isCur) curNo = no;
@@ -1063,8 +1340,9 @@ class Arket {
             const here = isCur && d.cur.h === h && many > 1;
             return {
               text: names[h],
+              fermata: !!c && !!c.fermata,
               tap: (e) => {
-                if (many < 2 || this.d().screen !== 'edit' || this._long) return;
+                if (many < 2 || this.d().screen !== 'edit' || this.d().order || this._long) return;
                 if (e && e.stopPropagation) e.stopPropagation();
                 this.stopPress();
                 this.set({ cur: { p: p, b: b, h: h }, adv: false, bass: false });
@@ -1079,12 +1357,12 @@ class Arket {
             work: isNext || (isCur && !d.adv) ? '1' : '',
             label: ghost ? 'Neste takt' : 'Takt ' + no,
             keyBox: keyBox,
-            keyStyle: 'position:absolute;left:0;top:' + (bar && bar.ending ? -46 : -28) + 'px;height:23px;box-sizing:border-box;display:flex;align-items:center;padding:0 6px;border:1.5px solid #111316;background:#fff;white-space:nowrap;font-family:Fortegn,Gelasio,Georgia,serif;font-size:16px',
+            keyStyle: 'position:absolute;left:0;top:' + (bar && bar.ending ? -46 : -28) + 'px;height:23px;box-sizing:border-box;display:flex;align-items:center;padding:0 6px;border:1.5px solid #111316;background:#fff;white-space:nowrap;font-family:Fortegn,Edwin,Georgia,serif;font-size:16px',
             ending: ghost || !bar.ending ? '' : bar.ending + '.',
             stop: !ghost && bar.stop,
             times: !ghost && after === 'rep' && bar.times > 2 ? '×' + bar.times : '',
             sigTop: sig.split('/')[0], sigBottom: sig.split('/')[1] || '',
-            sigStyle: 'position:absolute;left:' + (before === 'rep' ? '22px' : '5px') + ';top:0;font-family:Fortegn,Gelasio,Georgia,serif;font-weight:700;font-size:27px;line-height:23px;text-align:center',
+            sigStyle: 'position:absolute;left:' + (before === 'rep' ? '22px' : '5px') + ';top:0;font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:27px;line-height:23px;text-align:center',
             slots: slots,
             hasRhythm: paths.length > 0,
             paths: paths,
@@ -1095,25 +1373,43 @@ class Arket {
             sameStyle: 'position:absolute;left:50%;top:50%;margin:-12px 0 0 -13px;color:' + (editing ? '#8b919c' : '#111316'),
             restOnly: !ghost && bar.c.length === 1 && !!bar.c[0] && !!bar.c[0].rest,
             repStart: before === 'rep', dblStart: before === 'double' || (!!keyBox && before !== 'rep'), repEnd: after === 'rep', dblEnd: after === 'double',
-            style: 'position:relative;flex:none;width:' + width + 'px;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 ' + edge + 'px 0 ' + left + 'px;border-radius:' + (rounded ? '9px' : '0') + ';border:0;' + (isNext ? 'border:2px dashed #1f4b99;' : 'border-left:1.5px solid #111316;' + right) + 'background:' + (isCur || isMenu ? '#e3e9f6' : 'transparent') + ';box-shadow:' + (isCur || isMenu ? '0 0 0 2px #1f4b99' : 'none'),
+            drag: ordering ? 'bar:' + (no - 1) : '',
+            style: 'position:relative;flex:none;width:' + width + 'px;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 ' + edge + 'px 0 ' + left + 'px;border-radius:' + (rounded ? '9px' : '0') + ';border:0;' + (isNext ? 'border:2px dashed #1f4b99;' : 'border-left:1.5px solid #111316;' + right) + 'background:' + (isCur || isMenu ? '#e3e9f6' : 'transparent') + ';box-shadow:' + (isCur || isMenu ? '0 0 0 2px #1f4b99' : 'none') + (ordering ? ';cursor:grab;touch-action:pan-y;border-radius:9px;background:' + (picked ? '#e3e9f6' : '#f4f5f7') + ';box-shadow:inset 0 0 0 ' + (picked ? '2px #1f4b99' : '2px #fff') : ''),
             tap: () => {
               this.stopPress();
+              if (ordering) { this.pick(no - 1); return; }
               if (this._long) { this._long = false; return; }
               if (this.d().screen !== 'edit') return;
               if (isNext) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false });
               else if (!ghost) this.set({ cur: { p: p, b: b, h: 0 }, adv: false, bass: false, toast: '' });
             },
-            down: () => { if (!ghost) this.press(p, b); },
+            down: () => { if (!ghost && !ordering) this.press(p, b); },
             up: () => this.stopPress(),
-            context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.stopPress(); if (this.d().screen === 'edit' && ghost) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false }); else if (this.d().screen === 'edit') this.set({ menu: { p: p, b: b, sub: null, pad: false }, cur: { p: p, b: b, h: 0 }, adv: false, toast: '', bass: false }); }
+            context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.stopPress(); if (ordering) return; if (this.d().screen === 'edit' && ghost) this.set({ menu: { p: p, b: b, sub: 'next', root: 'next', pad: false }, toast: '', bass: false }); else if (this.d().screen === 'edit') this.set({ menu: { p: p, b: b, sub: null, pad: false }, cur: { p: p, b: b, h: 0 }, adv: false, toast: '', bass: false }); }
           };
         });
+        // the round «+» puts a new bar right after the chosen one, unless a free bar is there already. After the last
+        // bar of the part it stands beside the line; inside the part, on the foot of the bar line, clear of the chords
+        const end = part.bars.length - 1;
+        const cb = editing && !ordering && d.cur.p === p ? d.cur.b : -1;
+        const k = row.items.findIndex((it) => it.b === cb);
+        const plus = k >= 0 && this.touched(part.bars[cb]) && !(cb < end && !this.touched(part.bars[cb + 1]))
+          && !(cb === end && target && target.p === p && target.b > end);
+        const right = row.widths.slice(0, k + 1).reduce((a, w) => a + Math.floor(w * 10) / 10, 0);
         lines.push({
           isRefs: false,
           refs: [],
+          plus: plus,
+          add: () => this.addBar(),
+          dot: cb === end ? 28 : 24,
+          plusStyle: 'position:absolute;z-index:2;padding:0;background:transparent;display:flex;align-items:center;justify-content:center;' + (cb === end
+            ? 'left:' + (right + 1).toFixed(1) + 'px;top:0;width:31px;height:48px'
+            : 'left:' + (right - 18).toFixed(1) + 'px;top:30px;width:36px;height:36px'),
           hasMark: r === 0 && !!part.name,
           mark: part.name,
-          markStyle: this.mark(part.name) + ';position:absolute;left:0;top:-' + (32 + lane) + 'px',
+          markDrag: ordering ? 'mark:' + p : '',
+          markTap: () => { if (this.d().order && this.d().screen === 'edit') this.set({ menu: { order: 'mark', mp: p, p: p, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false }); },
+          markStyle: this.mark(part.name) + ';position:absolute;left:0;top:-' + (32 + lane) + 'px' + (ordering ? ';cursor:grab;touch-action:none;background:#e3e9f6;box-shadow:0 0 0 3px #1f4b99' : ''),
           // (padding, not margin: a margin under would melt into the one above the next line, and the notes be written over)
           style: 'position:relative;display:flex;margin-top:' + (gap + lane) + 'px;height:48px;padding-bottom:' + under + 'px',
           bars: bars
@@ -1123,8 +1419,8 @@ class Arket {
     });
     const atWork = editing && d.parts.length ? d.parts[d.cur.p].bars[d.cur.b] : null;
     const tallPad = !!atWork && atWork.c.length > 1;
-    const padH = tallPad ? 476 : 372;
-    const lineAim = editing && d.parts.length ? (tallPad ? lineTops[d.cur.p + ':' + d.cur.b] : aimY) || 0 : 0;
+    const padH = ordering ? 84 : tallPad ? 476 : 372;
+    const lineAim = editing && !ordering && d.parts.length ? (tallPad ? lineTops[d.cur.p + ':' + d.cur.b] : aimY) || 0 : 0;
     const toBar = d.adv && d.parts.length ? this.target() : d.cur;
     const padKey = d.parts.length ? this.keyAt(d.parts, toBar.p, toBar.b) : { key: d.key, minor: d.minor };
     const scale = padKey.minor
@@ -1133,20 +1429,20 @@ class Arket {
     const pads = scale.map((x) => ({
       label: this.noteName(x[0] + this.off(padKey), padKey) + this.qText(x[1]),
       pick: () => this.write(this.mod(x[0] + this.off(padKey), 12), x[1]),
-      style: 'min-width:0;white-space:nowrap;height:66px;border-radius:14px;font-family:' + chordFont + ';font-size:' + (g.wide ? 21 : 27) + 'px;background:#eef0f3;color:#111316'
+      style: 'min-width:0;white-space:nowrap;height:66px;border-radius:14px;font-family:' + keyFont + ';font-size:' + (g.wide ? 21 : 27) + 'px;background:#eef0f3;color:#111316'
     }));
     const sel = editing && d.parts.length ? this.chosen() : null;
-    const half = (on) => 'flex:1;min-width:0;height:42px;border-radius:11px;font-weight:700;' + (on ? 'background:#fff;color:#111316;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:#4a505a');
-    const sign = (on) => 'flex:0 0 ' + (g.wide ? 42 : 56) + 'px;height:48px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px #aab0ba;padding:0;font-family:Fortegn,Gelasio,Georgia,serif;font-size:26px;color:' + (on ? '#111316' : '#c3c8d0');
+    const half = (on) => 'flex:1;min-width:0;height:42px;border-radius:11px;font-weight:700;' + (on ? 'background:#fff;color:#111316;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:' + (sel ? '#4a505a' : '#a9afb9'));
+    const sign = (on) => 'flex:0 0 ' + (g.wide ? 42 : 56) + 'px;height:48px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px #aab0ba;padding:0;font-size:26px;color:' + (on ? '#111316' : '#c3c8d0');
     const bassKeys = editing && d.bass ? this.bassKeys().map((t) => ({
       label: t ? this.spell([0, 2, 4, -1, 1, 3, 5][t.l] + 7 * t.acc) : '', ord: t && t.ord ? t.ord : '',
       pick: () => { if (t) this.setBass(t); },
-      style: 'height:44px;min-width:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;font-family:' + chordFont + ';font-size:' + (g.wide ? 19 : 24) + 'px;' + (!t ? 'visibility:hidden' : t.acc ? 'background:#e3e9f6' : 'background:#d3ddf2;font-weight:700') + (t && t.ord ? ';box-shadow:inset 0 0 0 2px #1f4b99' : '')
+      style: 'height:44px;min-width:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;font-family:' + keyFont + ';font-size:' + (g.wide ? 19 : 24) + 'px;' + (!t ? 'visibility:hidden' : t.acc ? 'background:#e3e9f6' : 'background:#d3ddf2;font-weight:700') + (t && t.ord ? ';box-shadow:inset 0 0 0 2px #1f4b99' : '')
     })) : [];
     const mods = [['7', '7'], ['maj7', d.look === 'jazz' ? '△7' : 'maj7'], ['sus4', 'sus4'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
       label: x[1],
       pick: () => this.modify(x[0]),
-      style: 'flex:1 0 ' + (x[0] === '/' || x[0] === 'other' ? (g.wide ? 70 : 84) : (g.wide ? 52 : 60)) + 'px;height:48px;border-radius:12px;padding:0 4px;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (x[0] === '/' && d.bass ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:#111316')
+      style: 'flex:1 0 ' + (x[0] === '/' || x[0] === 'other' ? (g.wide ? 70 : 84) : (g.wide ? 52 : 60)) + 'px;height:48px;border-radius:12px;padding:0 4px;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (x[0] === '/' && d.bass ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel ? '#111316' : '#a9afb9'))
     }));
 
     const menu = d.menu;
@@ -1156,8 +1452,8 @@ class Arket {
     if (menu) {
       const card = 'position:absolute;width:320px;box-sizing:border-box;background:#fff;border-radius:18px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:10px;display:flex;flex-direction:column;gap:8px;';
       const scroll = this.ctx.scroll ? this.ctx.scroll() : 0, mid = g.sheetX + g.sheetW / 2 - 160;
-      if (menu.sub === 'name') menuStyle = card + 'left:' + mid + 'px;top:' + (g.wide ? 90 : 240) + 'px';
-      else if (menu.pad) menuStyle = card + 'left:' + (g.w - 340) + 'px;bottom:90px';
+      if (menu.sub === 'name' || menu.order) menuStyle = card + 'left:' + mid + 'px;top:' + (g.wide ? 90 : 200) + 'px';
+      else if (menu.pad) menuStyle = card + (menu.sub === 'other' ? 'width:360px;left:' + (g.w - 380) : 'left:' + (g.w - 340)) + 'px;bottom:90px';
       else if (menu.ref) { menuTop = 82 + refTops[menu.p] - scroll + 50; menuStyle = card + 'left:' + (g.sheetX + 80) + 'px'; }
       else {
         const col = menu.b % 4;
@@ -1170,23 +1466,36 @@ class Arket {
     let choices = [];
     if (menu && menu.sub === 'part') {
       const at = { p: menu.p, b: menu.b };
-      choices = names.map((name) => ({ label: name, pick: () => this.change((parts) => this.newPart(parts, at, name), '') }));
+      choices = names.map((name) => ({ label: name, pick: () => (menu.order ? this.nameChosen(menu, name) : this.change((parts) => this.newPart(parts, at, name), '')) }));
       choices.push({ label: 'Eget navn …', wide: true, pick: () => this.set({ menu: Object.assign({}, menu, { sub: 'name' }), partName: '' }) });
       // and the parts that are written, to be played again
-      [...new Set(d.parts.filter((x) => !x.ref && x.name && x.bars.some((y) => y.c.some(Boolean))).map((x) => x.name))]
-        .forEach((name) => choices.push({ label: 'Gjenta ' + name, wide: true, pick: () => this.addRef(name) }));
+      if (!menu.order || menu.order === 'add') [...new Set(d.parts.filter((x) => !x.ref && x.name && x.bars.some((y) => y.c.some(Boolean))).map((x) => x.name))]
+        .forEach((name) => choices.push({ label: 'Gjenta ' + name, wide: true, pick: () => (menu.order ? this.repeatLast(name) : this.addRef(name)) }));
+      if (menu.order === 'mark') choices.push({ label: 'Fjern navnet', wide: true, pick: () => this.dropMark(menu.mp) });
     }
     const goSub = (sub) => () => this.set({ menu: Object.assign({}, menu, { sub: sub }) });
     if (menu && menu.sub === 'other') {
-      choices = SUFFIXES.map((q) => ({ label: this.qText(q), pick: () => {
-        const parts = this.copy(d.parts), c = parts[menu.p].bars[menu.b].c[d.cur.h];
-        if (c && !c.nc && !c.rest) { c.q = q; delete c.carried; }
-        this.commit({ parts: parts, menu: null });
-      } }));
+      // every choice is shown as the whole chord it gives
+      const now = d.parts[menu.p].bars[menu.b].c[d.cur.h], there = !!now && !now.nc && !now.rest;
+      const root = there ? this.noteName(now.i, this.keyAt(d.parts, menu.p, menu.b), now.s) : '';
+      const minor = there && this.modeOf(now.q) === 'moll';
+      choices = SUFFIXES.flatMap((row) => {
+        const mine = [...new Set(row.map((q) => (minor && q in MINOR ? MINOR[q] : q)))];
+        return mine.map((q, n) => ({
+          label: root + this.qText(q),
+          style: 'grid-column:' + (n ? '' : '1/') + 'span ' + 12 / mine.length + ';min-width:0;height:48px;padding:0;white-space:nowrap;border-radius:12px;font-family:' + keyFont + ';font-size:19px;' + (there && now.q === q ? 'background:#e3e9f6;color:#1f4b99;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#eef0f3;color:#111316'),
+          pick: () => {
+            const parts = this.copy(d.parts), c = parts[menu.p].bars[menu.b].c[d.cur.h];
+            if (c && !c.nc && !c.rest) { c.q = q; delete c.carried; }
+            this.commit({ parts: parts, menu: null });
+          }
+        }));
+      });
     }
     const nameIt = () => {
       const name = (this.d().partName || '').trim();
-      if (name) this.change((parts) => this.newPart(parts, { p: menu.p, b: menu.b }, name), '');
+      if (!name) return;
+      if (menu.order) this.nameChosen(menu, name); else this.change((parts) => this.newPart(parts, { p: menu.p, b: menu.b }, name), '');
     };
     if (menu && menu.sub === 'next') choices = [{ label: 'Ny del …', pick: goSub('part') }, { label: 'Ny toneart …', pick: goSub('key') }];
     const onBar = (fn) => () => {
@@ -1202,12 +1511,22 @@ class Arket {
       const before = parts[menu.p].bars[menu.b - 1];
       if (before && before.ending === 1 && before.after === 'rep') before.after = '';
     });
-    const small = (on) => 'height:48px;border-radius:12px;font-size:15px;' + (on ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:#111316');
+    const small = (on) => 'height:48px;min-width:0;padding:0;white-space:nowrap;border-radius:12px;font-size:14px;' + (on ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:#111316');
     const marks = mbar ? [
       { label: 'Stopp', pick: onBar((bar) => { bar.stop = !bar.stop; }), style: small(mbar.stop) },
       { label: alt + '-takt', pick: onBar((bar) => { bar.odd = !bar.odd; }), style: small(mbar.odd) },
       { label: '1. hus', pick: ending(1), style: small(mbar.ending === 1) },
-      { label: '2. hus', pick: ending(2), style: small(mbar.ending === 2) }
+      { label: '2. hus', pick: ending(2), style: small(mbar.ending === 2) },
+      { label: 'Fermate', style: small(mbar.c.some((c) => !!c && c.fermata)), pick: () => {
+        // on the chosen chord when the menu is for the bar you are in, else on the last chord of the bar
+        const had = mbar.c.some((c) => !!c && c.fermata), mine = menu.p === d.cur.p && menu.b === d.cur.b && mbar.c[d.cur.h];
+        const h = mine ? d.cur.h : mbar.c.reduce((last, c, i) => (c ? i : last), -1);
+        if (!had && h < 0) { this.set({ menu: null, toast: 'Skriv en akkord først', canUndo: false }); return; }
+        onBar((bar) => {
+          if (had) bar.c.forEach((c) => { if (c) delete c.fermata; });
+          else bar.c[h].fermata = true;
+        })();
+      } }
     ] : [];
     const isRef = !!menu && !!menu.ref;
     const timesNow = isRef ? mpart.times : mbar ? mbar.times : 2;
@@ -1270,11 +1589,13 @@ class Arket {
         const chosen = holds === h, and = beat === 2 && i % 2 === 1;
         const num = beat === 3 ? String(i + 1) : and ? 'og' : String(i / 2 + 1);
         return {
+          i: i,
+          drag: starts > 0 && here.c[starts] ? 'beat:' + starts : '',
           num: num,
           label: beat === 3 ? 'Åttedel ' + num : and ? 'Slag ' + ((i + 1) / 2) + '-og' : 'Slag ' + num,
           text: starts < 0 ? (and ? '' : '–') : !here.c[starts] ? '?' : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
           style: 'height:54px;min-width:0;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (chosen ? '#e3e9f6' : and ? '#fff' : '#eef0f3') + (chosen && starts === h ? ';box-shadow:inset 0 0 0 2px #1f4b99' : and && !chosen ? ';box-shadow:inset 0 0 0 1px #d9dce2' : ''),
-          textStyle: 'font-family:' + chordFont + ';font-size:21px;line-height:24px;min-height:24px;color:' + (starts < 0 ? '#8b919c' : '#111316'),
+          textStyle: 'font-family:' + keyFont + ';font-size:21px;line-height:24px;min-height:24px;pointer-events:none;color:' + (starts < 0 ? '#8b919c' : '#111316'),
           tap: () => {
             if (starts >= 0) this.set({ cur: { p: d.cur.p, b: d.cur.b, h: starts }, adv: d.adv && starts === h, bass: false });
             else if (h > 0) this.moveChord(h, i);
@@ -1296,7 +1617,7 @@ class Arket {
         label: this.nameOfKey(f, false) + ' / ' + this.nameOfKey(f, true),
         majorStyle: half(!listMinor, 'right'),
         minorStyle: half(listMinor, 'left'),
-        style: 'height:40px;flex:none;display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;padding:0 8px;border-radius:10px;font-family:Fortegn,Gelasio,Georgia,serif;font-size:21px;' + (f === listKey ? 'background:#e3e9f6;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:transparent'),
+        style: 'height:40px;flex:none;display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;padding:0 8px;border-radius:10px;font-size:21px;' + (f === listKey ? 'background:#e3e9f6;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:transparent'),
         pick: () => (d.keysFor ? this.newKey(d.keysFor, { key: f, minor: d.keysFor.minor }, !!d.keysFor.move) : this.set({ key: f, keys: false }))
       };
     };
@@ -1327,10 +1648,11 @@ class Arket {
       majorStyle: half(!!sel && this.modeOf(sel.c.q) === 'dur'),
       minorStyle: half(!!sel && this.modeOf(sel.c.q) === 'moll'),
       nextRow: 'display:flex;align-items:center;gap:10px;' + (g.wide ? 'flex-wrap:wrap' : 'height:52px'),
-      modsStyle: 'display:flex;flex-wrap:wrap;gap:8px',
-      actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 2 : 3) + ',minmax(0,1fr));gap:10px;border-top:1px solid #e4e6ea;padding-top:10px',
+      // beside the sheet each group has its own line (signs, endings, the rest); below it they share one
+      modsStyle: g.wide ? 'display:flex;flex-direction:column;gap:8px' : 'display:flex;flex-wrap:wrap;gap:8px',
+      groupStyle: g.wide ? 'display:flex;gap:8px' : 'display:contents',
+      actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 2 : 4) + ',minmax(0,1fr));gap:10px;border-top:1px solid #e4e6ea;padding-top:10px',
       actStyle: 'height:54px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0',
-      lastActStyle: 'height:54px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0' + (g.wide ? ';grid-column:1/-1' : ''),
       rootStyle: 'position:relative;width:' + g.w + 'px;height:' + g.h + 'px;overflow:hidden;background:#e4e6ea;font-family:Fortegn,\'Atkinson Hyperlegible\',system-ui,sans-serif;font-size:17px;color:#111316',
       backdrop: 'position:absolute;left:0;top:0;width:' + g.w + 'px;height:' + g.h + 'px;background:rgba(17,19,22,.12)',
       formStyle: 'position:absolute;left:' + g.formX + 'px;width:700px;top:96px;background:#fff;border-radius:22px;box-shadow:0 8px 30px rgba(17,19,22,.16);padding:28px 32px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px',
@@ -1339,27 +1661,69 @@ class Arket {
       isSheet: !isForm,
       editing: editing,
       viewing: viewing,
-      heading: d.title || 'Ny låt',
-      sheetTitle: d.title || 'Ny låt',
+      ordering: ordering,
+      padOpen: editing && !ordering,
+      toOrder: () => this.set({ order: true, picked: null, menu: null, bass: false, keys: false, tempoOpen: false, toast: '' }),
+      toWrite: () => this.set({ order: false, picked: null, list: false, menu: null, toast: '' }),
+      orderStyle: 'position:absolute;background:#fff;border-radius:22px;box-shadow:0 -2px 16px rgba(17,19,22,.14);padding:12px 14px;display:flex;gap:10px;box-sizing:border-box;' + (g.wide ? 'left:' + (g.sheetX + g.sheetW + 10) + 'px;right:' + g.sheetX + 'px;top:82px;flex-direction:column;' : 'left:10px;right:10px;bottom:10px;height:' + padH + 'px;align-items:center;'),
+      hintStyle: (g.wide ? '' : 'flex:1;') + 'min-width:0;color:#5a606b;font-size:16px;line-height:20px;text-align:center',
+      orderHint: d.picked ? (d.picked[0] === d.picked[1] ? '1 takt' : d.picked[1] - d.picked[0] + 1 + ' takter') : 'Dra takter og delnavn',
+      nameStyle: 'height:52px;padding:0 16px;border-radius:12px;white-space:nowrap;' + (d.picked ? 'background:#1f4b99;color:#fff;font-weight:700' : 'background:#f4f5f7;color:#8b919c'),
+      nameBars: () => {
+        if (!this.d().picked) { this.set({ toast: 'Trykk på takter først', canUndo: false }); return; }
+        this.set({ menu: { order: 'name', p: 0, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false });
+      },
+      openList: () => this.set({ list: true, picked: null, menu: null, bin: null, toast: '' }),
+      closeList: () => this.set({ list: false, bin: null }),
+      listOpen: ordering && d.list,
+      // on a wide screen it takes the whole column beside the sheet, so that nothing of the buttons there shows behind it
+      listStyle: 'position:absolute;box-sizing:border-box;background:#fff;border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:12px;display:flex;flex-direction:column;gap:10px;' + (g.wide ? 'left:' + (g.sheetX + g.sheetW + 10) + 'px;right:' + g.sheetX + 'px;top:82px;bottom:10px' : 'width:420px;max-height:' + (g.h - 110) + 'px;left:' + (g.w - 420) / 2 + 'px;bottom:' + (padH + 20) + 'px'),
+      orderRows: ordering && d.list ? d.parts.map((part, i) => {
+        const name = part.ref || part.name || 'Uten navn', n = part.ref ? 0 : part.bars.filter((x) => this.filled(x)).length;
+        return {
+          i: i, name: name, grip: 'row:' + i, swipe: 'swipe:' + i, gripLabel: 'Flytt ' + name, bin: d.bin === i, cross: d.bin !== i, dropLabel: 'Slett ' + name,
+          info: part.ref ? 'Gjenta' + (part.times > 1 ? ' ×' + part.times : '') : n ? n + (n === 1 ? ' takt' : ' takter') : 'tom',
+          nameStyle: 'font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' + (part.ref ? 'font-style:italic' : part.name ? 'font-weight:700' : 'color:#5a606b'),
+          style: 'display:flex;align-items:center;flex:none;background:#f4f5f7;border-radius:12px;position:relative',
+          context: (e) => { if (e && e.preventDefault) e.preventDefault(); this.set({ bin: i }); },
+          drop: () => this.dropPart(i)
+        };
+      }) : [],
+      addPart: () => this.set({ menu: { order: 'add', p: 0, b: 0, sub: 'part', pad: false }, partName: '', toast: '', list: false }),
+      asking: !!d.asking,
+      leave: () => {
+        if (!this.changed()) { if (this.ctx.cancel) this.ctx.cancel(); return; }
+        this.set({ asking: true, menu: null, keys: false, tempoOpen: false, list: false, toast: '', bass: false });
+      },
+      keepOn: () => this.set({ asking: false }),
+      dropAll: () => { if (this.ctx.cancel) this.ctx.cancel(); },
+      askTitle: this.ctx.base !== undefined && this.ctx.base !== null ? 'Forkaste endringene?' : 'Slette skjemaet?',
+      dropLabel: this.ctx.base !== undefined && this.ctx.base !== null ? 'Forkast' : 'Slett',
+      askStyle: 'position:absolute;left:' + (g.w - 360) / 2 + 'px;top:' + Math.max(90, g.h / 2 - 160) + 'px;width:360px;box-sizing:border-box;background:#fff;border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:20px;display:flex;flex-direction:column;gap:18px',
+      heading: d.title || this.ctx.untitled || 'Ny låt',
+      sheetTitle: d.title || this.ctx.untitled || 'Ny låt',
+      untitled: this.ctx.untitled || 'Ny låt',
       title: d.title,
       setTitle: (e) => this.set({ title: e.target.value }),
       composer: d.composer || '',
       setComposer: (e) => this.set({ composer: e.target.value }),
+      noted: d.noted || '',
+      setNoted: (e) => this.set({ noted: e.target.value }),
       keyName: this.keyName(),
       keyDown: () => this.stepKey(-1),
       keyUp: () => this.stepKey(1),
       meter: d.meter,
       modes: [['Dur', false], ['Moll', true]].map((x) => ({ label: x[0], style: this.pill(d.minor === x[1]), pick: () => this.set({ minor: x[1] }) })),
       looks: [['Standard', 'std'], ['Jazz', 'jazz']].map((x) => ({ label: x[0], style: this.pill(d.look === x[1]), pick: () => this.set({ look: x[1] }) })),
-      lookSample: this.noteName(0) + this.qText('maj7') + '   ' + this.noteName(2) + this.qText('m7♭5'),
+      lookSample: this.noteName(0) + this.qText('maj7'),
       sampleStyle: 'font-size:22px;white-space:pre;font-family:' + chordFont,
-      meters: ['4/4', '3/4', '2/4', '6/8'].map((m) => ({ label: m, style: this.pill(d.meter === m), pick: () => this.set({ meter: m }) })),
+      meters: ['4/4', '3/4', '2/4', '6/8'].map((m) => ({ label: m, style: this.pill(d.meter === m) + ';font-weight:400;font-size:19px', pick: () => this.set({ meter: m }) })),
       create: () => {
         if (d.setup) { this.save(); return; }
         this.set({ screen: 'edit', parts: [this.blankPart()], cur: { p: 0, b: 0, h: 0 }, adv: false, hist: [], toast: '', keys: false });
       },
       cancel: () => {
-        if (d.setup) this.set({ screen: 'edit', title: d.setup.title, composer: d.setup.composer, key: d.setup.key, minor: d.setup.minor, meter: d.setup.meter, look: d.setup.look, setup: null, keys: false });
+        if (d.setup) this.set({ screen: 'edit', title: d.setup.title, composer: d.setup.composer, noted: d.setup.noted, key: d.setup.key, minor: d.setup.minor, meter: d.setup.meter, look: d.setup.look, setup: null, keys: false });
         else if (this.ctx.cancel) this.ctx.cancel();
       },
       formTitle: d.setup ? 'Endre låt' : 'Nytt akkordskjema',
@@ -1368,7 +1732,7 @@ class Arket {
       isNew: !d.setup,
       openSetup: () => {
         if (this.d().screen !== 'edit') return;
-        this.set({ screen: 'form', setup: { title: d.title, composer: d.composer, key: d.key, minor: d.minor, meter: d.meter, look: d.look }, menu: null, toast: '', bass: false, tempoOpen: false });
+        this.set({ screen: 'form', setup: { title: d.title, composer: d.composer, noted: d.noted, key: d.key, minor: d.minor, meter: d.meter, look: d.look }, menu: null, toast: '', bass: false, tempoOpen: false });
       },
       openKeys: () => this.set({ keys: true }),
       closeKeys: () => this.set({ keys: false, keysFor: null }),
@@ -1385,15 +1749,18 @@ class Arket {
       toSongs: () => this.finish('songs'),
       toSets: () => this.finish('sets'),
       pads: pads,
-      mods: mods,
+      endings: mods.slice(0, 3),
+      extras: mods.slice(3),
       noChord: () => this.noChord(),
       pause: () => this.pause(),
       plus: () => this.plus(),
       again: () => this.again(),
+      againInk: editing && d.parts.length && this.canRepeat() ? '#111316' : '#a9afb9',
+      undoInk: d.hist.length ? '#111316' : '#a9afb9',
       picking: d.bass,
       writing: !d.bass,
       newBarLabel: correcting ? 'Bytt ut' : 'Ny takt',
-      nextLabel: correcting && here.c[d.cur.h] ? (here.c[d.cur.h].rest ? 'Pausen' : this.chordName(here.c[d.cur.h], this.keyAt(d.parts, d.cur.p, d.cur.b))) + ' er valgt:' : 'Neste akkord:',
+      nextLabel: correcting && here.c[d.cur.h] ? (here.c[d.cur.h].rest ? 'Pausen' : this.chordName(here.c[d.cur.h], this.keyAt(d.parts, d.cur.p, d.cur.b))) + ' er valgt:' : 'Neste akkord i:',
       newBarStyle: this.pill(!armed) + ';min-width:130px;font-size:17px',
       sameBarStyle: this.pill(armed) + ';min-width:150px;font-size:17px',
       toNewBar: () => { if (armed) this.plus(); },
@@ -1410,7 +1777,7 @@ class Arket {
       tempoShown: tempoText.replace(/^♩\.?/, ''),
       hasNote: !!d.tempo,
       hasDot: !!d.tempo && d.meter === '6/8',
-      tempoStyle: 'position:absolute;left:0;top:56px;height:30px;padding:0 8px 0 0;border-radius:8px;white-space:pre;font-family:Fortegn,Gelasio,Georgia,serif;font-size:19px;font-weight:700;background:transparent;color:' + (written ? '#111316' : '#1f4b99') + ';cursor:' + (editing ? 'pointer' : 'default'),
+      tempoStyle: 'position:absolute;left:0;top:56px;height:30px;padding:0 8px 0 0;border-radius:8px;white-space:pre;font-family:Fortegn,Edwin,Georgia,serif;font-size:19px;font-weight:700;background:transparent;color:' + (written ? '#111316' : '#1f4b99') + ';cursor:' + (editing ? 'pointer' : 'default'),
       tap: () => this.tap(),
       bpmValue: d.typing !== null ? d.typing : d.tempo ? String(d.tempo) : '',
       typeBpm: (e) => {
@@ -1424,7 +1791,7 @@ class Arket {
       feels: ['Straight', 'Swing', 'Shuffle'].map((f) => ({ label: f, style: this.pill(d.feel === f), pick: () => this.set({ feel: f, tempo: d.tempo || 100 }) })),
       subs: [8, 16].map((n) => ({ label: n + 'ths', style: this.pill(d.sub === n), pick: () => this.set({ sub: n, tempo: d.tempo || 100 }) })),
       marks: marks,
-      padFont: chordFont,
+      padFont: keyFont,
       shifts: shifts,
       moveToo: () => this.moveToo(),
       canKeep: !!d.keep,
@@ -1445,14 +1812,14 @@ class Arket {
       }, 'Gjentakelse fjernet'),
       menuOpen: !!menu,
       menuStyle: menuStyle,
-      menuTitle: !menu ? '' : isRef ? mpart.ref : menu.sub === 'other' ? 'Flere' : menu.sub === 'key' ? 'Ny toneart herfra' : menu.sub === 'next' ? 'Neste takt' : menu.sub === 'part' || menu.sub === 'name' || menu.pad ? 'Ny del' : 'Takt',
-      menuPart: mpart && !menu.pad ? mpart.name : '',
+      menuTitle: !menu ? '' : menu.order ? (menu.order === 'add' ? 'Ny del' : menu.order === 'mark' ? (d.parts[menu.mp] || {}).name || '' : 'Gi navn') : isRef ? mpart.ref : menu.sub === 'other' ? 'Flere' : menu.sub === 'key' ? 'Ny toneart herfra' : menu.sub === 'next' ? 'Neste takt' : menu.sub === 'part' || menu.sub === 'name' || menu.pad ? 'Ny del' : 'Takt',
+      menuPart: mpart && !menu.pad && !menu.order ? mpart.name : '',
       menuMain: !!menu && !menu.sub && !menu.ref,
       menuSub: !!menu && (menu.sub === 'part' || menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'other'),
       menuTop: menuTop,
-      canBack: !!menu && !menu.pad && menu.sub !== 'next' && menu.sub !== 'other',
+      canBack: !!menu && (menu.order ? menu.sub === 'name' : !menu.pad && menu.sub !== 'next' && menu.sub !== 'other'),
       choices: choices.map((c) => Object.assign({ style: 'height:48px;border-radius:12px;background:#e4e6ea' + (c.wide ? ';grid-column:1/-1' : '') }, c)),
-      choicesStyle: 'display:grid;gap:6px;grid-template-columns:' + (menu && (menu.sub === 'next' || menu.sub === 'key') ? 'minmax(0,1fr)' : menu && menu.sub === 'other' ? 'repeat(4,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'),
+      choicesStyle: 'display:grid;gap:6px;grid-template-columns:' + (menu && (menu.sub === 'next' || menu.sub === 'key') ? 'minmax(0,1fr)' : menu && menu.sub === 'other' ? 'repeat(12,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'),
       closeMenu: () => { if (this._long) { this._long = false; return; } this.set({ menu: null }); },
       back: () => this.set({ menu: Object.assign({}, menu, { sub: menu.sub === 'name' ? 'part' : menu.root || null }) }),
       menuName: !!menu && menu.sub === 'name',
@@ -1476,7 +1843,7 @@ class Arket {
       toast: d.toast,
       canUndo: d.canUndo,
       hush: () => this.set({ toast: '', canUndo: false }),
-      toastStyle: 'position:absolute;left:' + (g.sheetX + g.sheetW / 2) + 'px;transform:translateX(-50%);bottom:' + (g.wide ? '24px' : padH + 22 + 'px') + ';display:flex;align-items:center;gap:12px;white-space:nowrap;background:#111316;color:#fff;border-radius:14px;padding:6px 8px 6px 18px;box-shadow:0 6px 24px rgba(17,19,22,.3)'
+      toastStyle: 'position:absolute;left:' + (g.sheetX + g.sheetW / 2) + 'px;transform:translateX(-50%);' + (ordering && d.list ? 'top:92px' : 'bottom:' + (g.wide ? '24px' : padH + 22 + 'px')) + ';display:flex;align-items:center;gap:12px;white-space:nowrap;background:#111316;color:#fff;border-radius:14px;padding:6px 8px 6px 18px;box-shadow:0 6px 24px rgba(17,19,22,.3)'
     };
     ['', 'double', 'rep'].forEach((kind, i) => {
       vals['bf' + i] = mbar && !menu.sub ? barline('before', kind) : () => {};
@@ -1491,6 +1858,8 @@ class Arket {
 /* ---------- the chart as a song ---------- */
 // a chart with nothing on it is not worth keeping
 const isEmpty=s=>!(s.title||'').trim()&&!(s.parts||[]).some(p=>!p.ref&&p.bars.some(b=>b.c.some(Boolean)));
+// what a chart says, without where you are in it
+const signature=state=>{const t=trim(Object.assign(fresh(),JSON.parse(JSON.stringify(kept(state)))));return JSON.stringify(KEPT.filter(k=>k!=='cur'&&k!=='adv').map(k=>t[k]??null));};
 // without the empty bars and parts at the very end, where writing stopped
 function trim(state){
   const a=new Arket(state),parts=a.copy(state.parts);
@@ -1511,7 +1880,7 @@ function trim(state){
 function fileName(q,jazz){
   const plain=q.replace(/♭/g,'b').replace(/♯/g,'#');
   if(!jazz)return plain;
-  return plain.replace(/^maj/,'^').replace('(maj7)','^7').replace(/^m7b5$/,'0').replace(/^dim/,'o').replace(/^aug$/,'+');
+  return plain.replace(/^maj/,'^').replace(/\(maj(\d)\)/,'^$1').replace(/^m7b5$/,'0').replace(/^dim/,'o').replace(/^aug$/,'+');
 }
 /* The chart as the MuseScore writer of the app takes it, and what the chord sheet has to know beside the file:
    the rhythm under the bars, where the key changes, the pauses, and which bars are repeats written out in full
@@ -1576,7 +1945,8 @@ function build(state,hb){
     if(it.mark||(list[i-1]&&list[i-1].copy!==it.copy))written=0;
     written++;
     const brk=!!next&&(written%4===0||!!next.mark||next.copy!==it.copy);
-    const out={sig:{n:sig[0],d:sig[1]},len:N*240,key:K.key,rs:bar.before==='rep',re:bar.after==='rep'?bar.times:0,
+    const fermatas=bar.c.map((c,h)=>(c&&c.fermata?at[h]*240:null)).filter(x=>x!==null);
+    const out={...(fermatas.length?{fermatas}:{}),sig:{n:sig[0],d:sig[1]},len:N*240,key:K.key,rs:bar.before==='rep',re:bar.after==='rep'?bar.times:0,
       dbl:bar.after==='double'||!!(next&&(next.bar.before==='double'||(next.bar.key&&!next.copy))),fin:i===list.length-1&&bar.after!=='rep',
       brk,texts,volta,labels:it.mark?[it.mark]:[],chords,rhythm:null};
     key=K.key;
@@ -1597,7 +1967,7 @@ function build(state,hb){
       target.from=place(i-to,-step);
     });
   });
-  const data={title:(state.title||'').trim()||'Ny låt',subtitle:'',composer:(state.composer||'').trim(),extras:[],german:hb!=='B',fill:true,bars};
+  const data={title:(state.title||'').trim()||'Ny låt',subtitle:'',composer:(state.composer||'').trim(),noted:state.noted===undefined?undefined:state.noted.trim(),extras:[],german:hb!=='B',fill:true,bars};
   return{data,shape};
 }
 // the key a chart is written in, moved between what sounds and what an instrument reads
@@ -1657,13 +2027,147 @@ function make(n){
   return el;
 }
 
+/* ---------- dragging ---------- */
+// Bars and part names («Endre form»), the rows of «Rekkefølge» and the chords between the beats. A mouse drags at once.
+// A finger drags a bar when it has rested on it a moment, or goes sideways: going up or down, it scrolls the sheet.
+function dragging(box){
+  let drag=null,spoilt=null,until=0;
+  // the click a browser may make of a drag, on what was dragged, is not a tap
+  const spoil=el=>{spoilt=el;until=Date.now()+350;};
+  const still=matchMedia('(prefers-reduced-motion: reduce)');
+  const all=sel=>[...box.querySelectorAll(sel)];
+  const make=css=>{const e=document.createElement('div');e.style.cssText='position:absolute;pointer-events:none;'+css;box.append(e);return e;};
+  const barAt=(x,y)=>{
+    let best=null,least=Infinity;
+    for(const el of all('[data-drag^="bar:"]')){
+      const r=el.getBoundingClientRect(),dy=Math.max(r.top-y,0,y-r.bottom),dx=Math.max(r.left-x,0,x-r.right),far=dy*1000+dx;
+      if(far<least){least=far;best=el;}
+    }
+    return best;
+  };
+  const numberOf=el=>Number(el.getAttribute('data-drag').split(':')[1]);
+  function begin(){
+    const{kind,n,el}=drag,a=now.arket;
+    drag.live=true;clearTimeout(drag.hold);drag.hold=null;
+    if(kind==='row'){
+      drag.rad=el.closest('[data-row]');
+      const r=drag.rad.getBoundingClientRect();
+      drag.grab=drag.y0-r.top;drag.scale=r.height/drag.rad.offsetHeight||1;
+      drag.rad.style.zIndex='1';drag.rad.style.boxShadow='0 6px 18px rgba(17,19,22,.3)';
+      drag.frame=requestAnimationFrame(creep);
+      return;
+    }
+    let words;
+    if(kind==='bar'){
+      const picked=a.d().picked;
+      drag.from=picked&&n>=picked[0]&&n<=picked[1]?picked.slice():[n,n];
+      words=a.barNames(...drag.from);
+      drag.dim=all('[data-drag^="bar:"]').filter(x=>numberOf(x)>=drag.from[0]&&numberOf(x)<=drag.from[1]);
+      drag.dim.forEach(x=>{x.style.opacity='.35';});
+    }else words=kind==='beat'?el.lastElementChild.textContent:el.textContent;
+    drag.chip=make('z-index:6;background:#fff;border:2px solid #1f4b99;border-radius:12px;padding:8px 14px;box-shadow:0 8px 22px rgba(17,19,22,.3);font-family:Trekant,Fortegn,Edwin,Georgia,serif;font-size:21px;white-space:pre;color:#111316');
+    drag.chip.textContent=words;
+    if(kind!=='beat'){drag.line=make('z-index:5;width:4px;background:#1f4b99;border-radius:2px');drag.frame=requestAnimationFrame(creep);}
+  }
+  // near the top or the foot of the sheet it scrolls along
+  function creep(){
+    if(!drag?.live||!now)return;
+    const row=drag.kind==='row',sheet=row?drag.rad.parentElement:box.querySelector('[data-sheet]');
+    if(sheet&&drag.moved){
+      const r=sheet.getBoundingClientRect(),over=r.top+(row?40:70)-drag.y,under=drag.y-(r.bottom-(row?40:150));
+      const by=over>0?-Math.min(14,over/5):under>0?Math.min(14,under/5):0;
+      if(by){const was=sheet.scrollTop;sheet.scrollTop+=by;if(sheet.scrollTop!==was)follow();}
+    }
+    drag.frame=requestAnimationFrame(creep);
+  }
+  function follow(){
+    const{kind,x,y}=drag;
+    if(drag.chip){const w=drag.chip.offsetWidth;drag.chip.style.left=Math.max(4,Math.min(x-w/2,innerWidth-w-4))+'px';drag.chip.style.top=Math.max(4,y-66)+'px';}
+    if(kind==='bar'||kind==='mark'){
+      const el=barAt(x,y);if(!el)return;
+      const r=el.getBoundingClientRect(),behind=kind==='bar'&&x>r.left+r.width/2;
+      drag.to=numberOf(el);drag.behind=behind;
+      Object.assign(drag.line.style,{left:(behind?r.right:r.left)-2+'px',top:r.top+'px',height:r.height+'px'});
+    }else if(kind==='beat'){
+      let best=null,least=Infinity;
+      for(const el of all('[data-beat]')){const r=el.getBoundingClientRect(),far=Math.abs(x-r.left-r.width/2);if(far<least){least=far;best=el;}}
+      if(drag.over!==best){if(drag.over)drag.over.style.outline='';drag.over=best;if(best)best.style.outline='3px solid #1f4b99';}
+    }else if(kind==='row'){
+      const{rad,scale,grab}=drag,list=rad.parentElement;
+      // where a row stands, not where it is seen while it is still on its way there: else two rows keep changing places
+      const middle=r=>{const b=r.getBoundingClientRect(),t=getComputedStyle(r).transform;return b.top-(t==='none'?0:new DOMMatrix(t).m42*scale)+b.height/2;};
+      rad.style.transform='';
+      const top=y-grab,height=rad.getBoundingClientRect().height;
+      // the held row stays where it is in the page: the others step past it
+      let other;
+      while((other=rad.previousElementSibling)&&top<middle(other))step(other,()=>list.insertBefore(other,rad.nextSibling));
+      while((other=rad.nextElementSibling)&&top+height>middle(other))step(other,()=>list.insertBefore(other,rad));
+      rad.style.transform='translateY('+(top-rad.getBoundingClientRect().top)/scale+'px)';
+    }
+  }
+  // a row that makes way is seen to do it
+  function step(row,move){
+    const was=row.getBoundingClientRect().top;
+    move();
+    if(!still.matches)row.animate([{transform:'translateY('+(was-row.getBoundingClientRect().top)/drag.scale+'px)'},{transform:'none'}],{duration:160,easing:'ease-out'});
+  }
+  function end(drop){
+    const d=drag;if(!d)return;
+    drag=null;clearTimeout(d.hold);cancelAnimationFrame(d.frame);
+    removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',cancel);
+    d.chip?.remove();d.line?.remove();d.dim?.forEach(x=>{x.style.opacity='';});
+    if(d.over)d.over.style.outline='';
+    let order=null;
+    if(d.rad){order=[...d.rad.parentElement.children].map(r=>Number(r.getAttribute('data-row')));d.rad.style.transform=d.rad.style.zIndex=d.rad.style.boxShadow='';}
+    if(!d.live||!d.moved||!now)return;
+    spoil(d.el);
+    if(!drop){if(order){order.sort((a,b)=>a-b);const list=d.rad.parentElement;order.forEach(i=>list.append(list.querySelector('[data-row="'+i+'"]')));}return;}
+    const a=now.arket;
+    if(d.kind==='bar'&&d.to!==undefined)a.moveBars(d.from[0],d.from[1],d.to,d.behind);
+    else if(d.kind==='mark'&&d.to!==undefined)a.moveMark(d.n,d.to);
+    else if(d.kind==='beat'&&d.over)a.dragChord(d.n,Number(d.over.getAttribute('data-beat')));
+    else if(order)a.orderParts(order);
+  }
+  function move(e){
+    if(!drag||e.pointerId!==drag.id)return;
+    drag.x=e.clientX;drag.y=e.clientY;
+    const dx=drag.x-drag.x0,dy=drag.y-drag.y0;
+    if(!drag.moved&&Math.hypot(dx,dy)<8)return;
+    if(drag.kind==='swipe'){
+      if(Math.abs(dy)>Math.abs(dx)){end(false);return;}
+      if(Math.abs(dx)>30){spoil(drag.el);now.arket.set({bin:dx<0?drag.n:null});end(false);}
+      return;
+    }
+    if(drag.hold&&Math.abs(dy)>Math.abs(dx)){end(false);return;} // the finger is scrolling
+    drag.moved=true;
+    if(!drag.live)begin();
+    follow();
+  }
+  const up=e=>{if(drag&&e.pointerId===drag.id)end(true);};
+  const cancel=e=>{if(drag&&e.pointerId===drag.id)end(false);};
+  box.addEventListener('pointerdown',e=>{
+    if(drag||e.button>0||!now)return;
+    const el=e.target.closest?.('[data-drag]'),what=el?.getAttribute('data-drag');
+    if(!what)return;
+    const[kind,n]=what.split(':');
+    drag={id:e.pointerId,el,kind,n:Number(n),x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,live:false,moved:false,hold:null};
+    if(kind==='bar'&&e.pointerType!=='mouse')drag.hold=setTimeout(()=>{if(drag?.el===el){begin();follow();}},220);
+    addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',cancel);
+  });
+  // while something is held, the page does not scroll under the finger
+  box.addEventListener('touchmove',e=>{if(drag?.live&&e.cancelable)e.preventDefault();},{passive:false});
+  box.addEventListener('click',e=>{if(spoilt&&Date.now()<until&&spoilt.contains(e.target)){e.stopPropagation();e.preventDefault();spoilt=null;}},true);
+  return()=>end(false);
+}
+
 /* ---------- open and close ---------- */
 let now=null; // {box, root, arket, opts, geo, scale, sig}
 // an empty chart, at the form
 const fresh=()=>({screen:'form',title:'',composer:'',key:0,minor:false,meter:'4/4',parts:[],cur:{p:0,b:0,h:0},adv:false,hist:[],menu:null,bass:false,toast:'',
-  canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:''});
+  canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:'',
+  order:false,picked:null,list:false,bin:null,asking:false});
 // what of the state is the chart itself, and worth keeping
-const KEPT=['title','composer','key','minor','meter','look','tempo','feel','sub','parts','cur','adv'];
+const KEPT=['title','composer','noted','key','minor','meter','look','tempo','feel','sub','parts','cur','adv'];
 const kept=state=>JSON.parse(JSON.stringify(Object.fromEntries(KEPT.map(k=>[k,state[k]]))));
 // a chart that was kept, ready to go on with: the cursor on the last bar written
 function resume(saved){
@@ -1708,7 +2212,12 @@ function paint(){
 function keys(e){
   if(!now||e.target.closest?.('input'))return;
   const d=now.arket.d();
-  if(e.key==='Escape'){e.preventDefault();if(d.menu||d.keys||d.tempoOpen)now.arket.set({menu:null,keys:false,keysFor:null,tempoOpen:false});}
+  if(e.key==='Escape'){
+    e.preventDefault();
+    if(d.menu||d.keys||d.tempoOpen||d.asking)now.arket.set({menu:null,keys:false,keysFor:null,tempoOpen:false,asking:false});
+    else if(d.list||d.picked)now.arket.set({list:false,picked:null,bin:null});
+    else if(d.order)now.arket.set({order:false});
+  }
   else if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();now.arket.undo();}
 }
 function resized(){if(now){fit();paint();}}
@@ -1724,7 +2233,11 @@ function open(opts){
   box.id='chart-editor';box.append(root);document.body.append(box);
   document.documentElement.classList.add('charting');
   now={box,root,opts,sig:''};
-  const ctx={hb:opts.hb,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
+  now.drop=dragging(box);
+  // Holding a bar opens its menu, and the click that may follow the hold is not to close it. An iPad gives none:
+  // whatever is touched next is a tap of its own.
+  box.addEventListener('pointerdown',()=>{if(now)now.arket._long=false;},true);
+  const ctx={hb:opts.hb,base:opts.base,untitled:opts.untitled,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
     update:()=>{if(!now)return;paint();const d=now.arket.d();if(d.screen==='edit'||d.setup)opts.onDraft?.(kept(d));},
     cancel:()=>opts.onCancel?.(),
     finish:go=>{const d=now.arket.d();opts.onFinish?.(kept(d),go);}};
@@ -1735,7 +2248,7 @@ function open(opts){
 }
 function close(){
   if(!now)return;
-  now.arket.stopPress();
+  now.arket.stopPress();now.drop();
   removeEventListener('resize',resized);removeEventListener('keydown',keys);
   now.box.remove();now=null;
   document.documentElement.classList.remove('charting');
@@ -1743,6 +2256,6 @@ function close(){
 // a message on the chart itself, while it is open
 const tell=text=>now&&now.arket.set({toast:text,canUndo:false,keep:null});
 
-const Skjema={Arket,fresh,kept,resume,isEmpty,trim,build,shiftKey,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
+const Skjema={Arket,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
 if(typeof module!=='undefined')module.exports=Skjema;else window.Skjema=Skjema;
 })();

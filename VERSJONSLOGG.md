@@ -2,7 +2,7 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
-## v.10.2 (prøves på testadressen)
+## v.10.2 – 29.12.2026
 Det blir lettere å skrive og rydde i akkordskjema.
 - Rund «+» ved den valgte takten gir en ny takt rett etter den.
 - «Endre form»: dra takter og delnavn dit de skal være. Velg flere takter og gi dem et navn.
