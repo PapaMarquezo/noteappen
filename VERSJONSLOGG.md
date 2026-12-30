@@ -2,6 +2,18 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.12 – 30.12.2026
+Lettere å finne fram i listene, og samme tastatur overalt.
+- Retting av akkorder i innlagte låter har samme tastatur som akkordskjemaet. I liggende format står det ved siden
+  av arket.
+- «Skriv akkord» under «Flere …»: skriv akkorden selv, for eksempel C7♭9♯11.
+- Låtlista viser komponisten under tittelen.
+- Bokstaver langs siden av lista: trykk eller dra for å hoppe dit.
+- Setlister: velg «Manuell» eller «A–Å», og søk i setlisten.
+- Tonearten i setlisten er en tydelig knapp. ★ viser låtas egen toneart.
+- Ny «i» ved tittelen (og «Info» når du holder inne en låt): endre tittel og komponist, velg setlister eller slett låta.
+- «Rettelser» heter nå «Endringer».
+
 ## v.11 – 30.12.2026
 Ny pianolyd, ny taktart og tydeligere knapper i akkordskjemaet.
 - Pianoet høres nå ut som et flygel.

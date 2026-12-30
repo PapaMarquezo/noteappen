@@ -375,7 +375,7 @@ async def lists(browser, url, songs, shots):
     closed = '!view.song&&!view.opening'
 
     async def spot(row, x=.8):
-        box = await page.locator('#list li').nth(row).bounding_box()
+        box = await page.locator('#list li:not(.letter)').nth(row).bounding_box()
         return [box['x'] + box['width'] * x, box['y'] + box['height'] / 2]
 
     async def swipe(row, dx, dy=0):
@@ -383,8 +383,8 @@ async def lists(browser, url, songs, shots):
         await finger(page, start, [start[0] + dx, start[1] + dy])
 
     was = await titles(page, '#list')
-    button = page.locator('#list li').nth(1).locator('.swipe')
-    name = page.locator('#list li').nth(1).locator('.open b')
+    button = page.locator('#list li:not(.letter)').nth(1).locator('.swipe')
+    name = page.locator('#list li:not(.letter)').nth(1).locator('.open b')
     stood = await name.bounding_box()
     check('knappen ligger skjult til man sveiper', await button.is_hidden())
     await swipe(1, -30)
@@ -393,17 +393,18 @@ async def lists(browser, url, songs, shots):
     check('å rulle opp og ned åpner ikke raden', await page.locator('#list li.swiped').count() == 0)
     await page.wait_for_timeout(300)
     await swipe(1, -220)
-    check('sveip mot venstre viser «Slett»', await button.is_visible() and await button.inner_text() == 'Slett'
+    erase = button.locator('button', has_text='Slett')
+    check('sveip mot venstre viser «Info» og «Slett»', await button.is_visible() and await button.locator('button').all_inner_texts() == ['Info', 'Slett']
           and await page.evaluate(closed))
     red = 'b=>getComputedStyle(b).backgroundColor'
-    got = await button.locator('button').evaluate(red)
+    got = await erase.evaluate(red)
     check('den er rød, og tittelen blir stående', got == 'rgb(170, 17, 17)' and await name.bounding_box() == stood, (got, stood))
     await page.screenshot(path=str(shots / '50-sveip.png'))
     await page.mouse.click(400, 900)
     await page.wait_for_timeout(300)
     check('et trykk utenfor lukker raden', await button.is_hidden() and await titles(page, '#list') == was)
     await swipe(1, -220)
-    await page.locator('#list li').nth(1).locator('.open').click(position={'x': 200, 'y': 20})
+    await page.locator('#list li:not(.letter)').nth(1).locator('.open').click(position={'x': 200, 'y': 20})
     await page.wait_for_timeout(300)
     check('et trykk på en åpen rad lukker den uten å åpne låta', await button.is_hidden() and await page.evaluate(closed))
     start = await spot(2)
@@ -413,7 +414,7 @@ async def lists(browser, url, songs, shots):
         await page.mouse.move(start[0] - 25 * i, start[1])
     await page.mouse.up()
     await page.wait_for_timeout(300)
-    check('det virker med mus også, uten å åpne låta', await page.locator('#list li').nth(2).locator('.swipe').is_visible()
+    check('det virker med mus også, uten å åpne låta', await page.locator('#list li:not(.letter)').nth(2).locator('.swipe').is_visible()
           and await page.evaluate(closed))
     await swipe(1, -220)
     check('bare én rad står åpen', await page.locator('#list li.swiped').count() == 1)
@@ -425,15 +426,15 @@ async def lists(browser, url, songs, shots):
     await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
     await page.wait_for_timeout(300)
     check('en finger som holdes stille, åpner også raden, uten å åpne låta',
-          await page.locator('#list li').nth(2).locator('.swipe').is_visible() and await page.evaluate(closed))
+          await page.locator('#list li:not(.letter)').nth(2).locator('.swipe').is_visible() and await page.evaluate(closed))
     await page.mouse.click(400, 900)
-    await page.locator('#list li').nth(3).locator('.open').click(button='right')
+    await page.locator('#list li:not(.letter)').nth(3).locator('.open').click(button='right')
     await page.wait_for_timeout(300)
-    check('og høyreklikk', await page.locator('#list li').nth(3).locator('.swipe').is_visible() and await page.evaluate(closed))
+    check('og høyreklikk', await page.locator('#list li:not(.letter)').nth(3).locator('.swipe').is_visible() and await page.evaluate(closed))
     await swipe(1, -220)
-    await button.locator('button').click()
+    await erase.click()
     await page.wait_for_timeout(120)
-    moving = await page.evaluate("document.querySelector('#list li:nth-child(2)').getAnimations().length")
+    moving = await page.evaluate("document.querySelectorAll('#list li:not(.letter)')[1].getAnimations().length")
     check('raden går synlig ut', moving > 0 and len(await titles(page, '#list')) == 5, moving)
     await page.wait_for_function("songs.length==4")
     await page.wait_for_timeout(200)
@@ -450,17 +451,17 @@ async def lists(browser, url, songs, shots):
         await page.wait_for_timeout(120)
     await page.click('#pick-done')
     # the rows are drawn again once the app has seen that the song is in minor: wait for that before touching them
-    await page.locator('#set-items li', has_text='Mollvise').locator('option', has_text='Dm').first.wait_for(state='attached', timeout=60000)
+    await page.locator('#set-items li', has_text='Mollvise').locator('.keypill', has_text='Dm').wait_for(timeout=60000)
     await page.wait_for_timeout(500)
     order = await titles(page, '#set-items')
     check('ingen knapper i radene utenom håndtaket og tonearten',
-          await page.locator('#set-items li > button:not(.drag):not(.open)').count() == 0)
+          await page.locator('#set-items li > button:not(.drag):not(.open):not(.keypill)').count() == 0)
     box = await page.locator('#set-items li').nth(1).locator('.open').bounding_box()
     await finger(page, [box['x'] + box['width'] * .9, box['y'] + 20], [box['x'] + box['width'] * .9 - 220, box['y'] + 20])
     row = page.locator('#set-items li').nth(1)
     out = row.locator('.swipe button', has_text='Ta ut')
-    check('i setlisten viser sveipet «Flytt øverst» og en rød «Ta ut»', await out.is_visible()
-          and await row.locator('.swipe button.up').is_visible() and await out.evaluate(red) == 'rgb(170, 17, 17)',
+    check('i setlisten viser sveipet «Flytt øverst», «Info» og en rød «Ta ut»', await out.is_visible()
+          and await row.locator('.swipe button').all_inner_texts() == ['Flytt øverst', 'Info', 'Ta ut'] and await out.evaluate(red) == 'rgb(170, 17, 17)',
           await out.evaluate(red))
     await page.screenshot(path=str(shots / '51-sveip-setliste.png'))
     await out.click()
@@ -712,7 +713,7 @@ async def charts(browser, url, songs, shots):
     check('skjemaet er der etter omlasting', await charts_now() == made and await page.evaluate(kept) == made)
     await to_list(page)
     row = page.locator('#list li', has_text='Nytt navn')
-    await page.wait_for_function("[...document.querySelectorAll('#list li')].every(li=>li.querySelector('.inkey'))")
+    await page.wait_for_function("[...document.querySelectorAll('#list li:not(.letter)')].every(li=>li.querySelector('.inkey'))")
     said = await row.locator('.open').inner_text()
     check('raden viser tittel og toneart, og ingenting under', sorted(said.split()) == sorted(['C', 'Nytt', 'navn']), said)
 
@@ -1409,8 +1410,13 @@ async def practice(browser, url, songs, shots):
     keys = lambda: page.evaluate('setlists[0].items.map(x=>x.key??null)')
     check('ingen «Start» i setlisten, og ingen tilbakestilling før noe er endret',
           await page.locator('#set-start').count() == 0 and await page.locator('#set-reset').is_hidden())
-    await page.locator('#set-items select').nth(0).select_option('1')
-    await page.locator('#set-items select').nth(1).select_option('0')
+    async def choose(n, fifths):
+        await page.locator('#set-items .keypill').nth(n).click()
+        name = await page.evaluate("([n,f])=>keyName(f,minorOf(songById(setById(libView).items[n].song)))", [n, fifths])
+        await page.locator('#keys-grid button').get_by_text(re.compile(f'^{name}( ★)?$')).click()
+
+    await choose(0, 1)
+    await choose(1, 0)
     await page.wait_for_timeout(300)
     check('en endret toneart gir knappen «Tilbakestill tonearter»', await page.is_visible('#set-reset')
           and await keys() == [1, 0, None], await keys())
@@ -1653,6 +1659,294 @@ async def practice(browser, url, songs, shots):
     await context.close()
 
 
+MANY = [('Alfie', 'Burt Bacharach, Hal David'), ('Bjelleklang', 'James Pierpont'), ('Deilig er jorden', 'Trad.'),
+         ('Du grønne, glitrende tre', 'C.E.F. Weyse'), ('En stjerne skinner i natt', 'Tore W. Aas'), ('Glade jul', 'Franz Xaver Gruber'),
+         ('Himmel på jord', ''), ('Julekveldsvise', 'Alf Prøysen'), ('Aa vestland', 'Trad.'), ('O helga natt', 'Adolphe Adam'),
+         ('Ønskedrøm', ''), ('Å, kom nå med lovsang', 'Trad.'), ('Vintervise', 'Trad.'), ('Romjulsdrøm', 'Alf Prøysen'),
+         ('Musevisa', 'Alf Prøysen'), ('Selmas sang', 'Eva Weel Skram'), ('White Christmas', 'Irving Berlin')]
+
+async def library(browser, url, songs, shots):
+    """A–Å i listene, egen eller alfabetisk rekkefølge, tonearthknappen og «Om låta»"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(1000)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    first = await page.evaluate('songs[0].title')
+    await page.evaluate('''async names=>{const base=songs[0];let n=0;
+        for(const[t,c]of names){const rec={...base,id:'t'+(n++),title:t,composer:c,added:base.added+n};await save(rec);songs.push(rec);}
+        setlists.push({id:'jul',kind:'setlist',name:'Jul',items:[]});
+        const s=setById('jul');for(const k of[9,1,13,0,7,5,11,3,16,10,2])s.items.push(ownItem(songById('t'+k)));
+        await saveSet(s);list();return 0}''', MANY)
+
+    await page.click('#back')
+    await page.wait_for_timeout(600)
+    lib = await titles(page, '#list')
+    check('låtlista står A–Å, med Aa under A', lib[:3] == ['Aa vestland', 'Alfie', 'Bjelleklang'] and lib[-1] == 'Å, kom nå med lovsang' and lib[-2] == 'Ønskedrøm', lib)
+    check('komponisten står under tittelen', 'James Pierpont' in await page.locator('#list li', has_text='Bjelleklang').inner_text())
+    check('bokstavstripa vises når lista er lang', await page.locator('#strip').is_visible())
+    await page.screenshot(path=str(shots / 'c1-liste.png'))
+    box = await page.locator('#strip span', has_text='V').bounding_box()
+    await page.mouse.move(box['x'] + 10, box['y'] + 8); await page.mouse.down()
+    check('bokstaven vises stort mens man holder', await page.locator('#bubble').is_visible() and await page.inner_text('#bubble') == 'V')
+    await page.screenshot(path=str(shots / 'c-2-strip.png'))
+    await page.mouse.up()
+    top = await page.evaluate("document.querySelector('#list li[data-letter=\"V\"]').getBoundingClientRect().top")
+    check('og lista ruller dit', top < 700, top)
+    await page.fill('#find', 'prøysen')
+    check('søket finner komponisten, og stripa går bort', len(await titles(page, '#list')) == 3 and await page.locator('#strip').is_hidden(), await titles(page, '#list'))
+    await page.fill('#find', '')
+
+    # the setlist
+    await page.evaluate("showLib('jul')"); await page.wait_for_timeout(600)
+    manual = await titles(page, '#set-items')
+    check('setlisten starter i egen rekkefølge', manual[0] == 'O helga natt' and await page.locator('#set-items .drag').count() == 11 and await page.locator('#strip').is_hidden(), manual)
+    await page.screenshot(path=str(shots / 'c-3-set.png'))
+    await page.click('#set-order button[data-order="alpha"]'); await page.wait_for_timeout(400)
+    alpha = await titles(page, '#set-items')
+    check('A–Å sorterer, uten håndtak, med stripe', alpha[0] == 'Alfie' and await page.locator('#set-items .drag').count() == 0 and await page.locator('#strip').is_visible(), alpha)
+    check('egen rekkefølge er urørt', await page.evaluate("setById('jul').items.map(x=>x.song)") == ['t9', 't1', 't13', 't0', 't7', 't5', 't11', 't3', 't16', 't10', 't2'])
+    await page.screenshot(path=str(shots / 'c-4-alpha.png'))
+    await page.locator('#set-items .open').nth(1).click(); await settled(page)
+    line = await page.inner_text('#setpos')
+    check('plassen og neste følger den viste rekkefølgen', f'2 av 11 · neste: {alpha[2]}' in line, line)
+    await page.keyboard.press('ArrowRight'); await page.wait_for_timeout(300)
+    await page.evaluate("move(1)"); await settled(page)
+    check('pila går til neste i A–Å', await page.evaluate('view.song.title') in alpha[2:4], await page.evaluate('view.song.title'))
+    await page.click('#to-sets'); await page.evaluate("showLib('jul')"); await page.wait_for_timeout(500)
+    await page.click('#set-order button[data-order="manual"]'); await page.wait_for_timeout(300)
+    check('tilbake til egen rekkefølge', await titles(page, '#set-items') == manual)
+    await page.fill('#set-find', 'jul'); await page.wait_for_timeout(200)
+    found_ = await titles(page, '#set-items')
+    check('søk i setlisten, uten håndtak', 'Glade jul' in found_ and len(found_) < 5 and await page.locator('#set-items .drag').count() == 0, found_)
+    await page.fill('#set-find', 'zzz')
+    check('ingen treff', 'Ingen treff.' in await page.inner_text('#set-items'))
+    await page.fill('#set-find', '')
+
+    # the key button
+    pill = page.locator('#set-items li', has_text='Glade jul').locator('.keypill')
+    own = await pill.evaluate("e=>e.childNodes[0].textContent")
+    await pill.click(); await page.wait_for_timeout(200)
+    labels = await page.locator('#keys-grid button').all_inner_texts()
+    check('tolv tonearter, med stjerne ved låtas egen', len(labels) == 12 and sum('★' in x for x in labels) == 1, labels)
+    await page.screenshot(path=str(shots / 'c-5-keys.png'))
+    await page.locator('#keys-grid button', has_text='E♭').click(); await page.wait_for_timeout(300)
+    check('tonearten byttes i setlisten og knappen blir blå', await page.locator('#set-items li', has_text='Glade jul').locator('.keypill.changed').count() == 1
+          and await page.evaluate("setById('jul').items.find(x=>x.song==='t5').key") == -3)
+    check('og kan tilbakestilles', await page.locator('#set-reset').is_visible())
+    # the song on the screen
+    await page.locator('#set-items li', has_text='Glade jul').locator('.open').click(); await settled(page)
+    await page.click('#to-sets'); await page.evaluate("showLib('jul')"); await page.wait_for_timeout(400)
+    await page.locator('#set-items li', has_text='Glade jul').locator('.keypill').click()
+    await page.locator('#keys-grid button', has_text='A').filter(has_not_text='♭').click()
+    await settled(page); await page.wait_for_timeout(800)
+    check('låta på skjermen får den nye tonearten, og beholder den', await page.evaluate('view.key') == 3
+          and await page.evaluate("setById('jul').items.find(x=>x.song==='t5').key") == 3 and await page.locator('#lib').is_visible(), await page.evaluate('view.key'))
+    await page.evaluate('backToSong()'); await page.wait_for_timeout(800)
+    check('også etter at lista er lukket', await page.evaluate("setById('jul').items.find(x=>x.song==='t5').key") == 3)
+
+    # «Om låta»
+    await page.click('#about-open'); await page.wait_for_timeout(300)
+    check('«i» åpner Om låta', await page.locator('#about').is_visible() and await page.input_value('#about-title') == 'Glade jul'
+          and await page.input_value('#about-composer') == 'Franz Xaver Gruber')
+    check('setlisten er haket av', await page.locator('#about-sets button[aria-pressed="true"]').count() == 1)
+    await page.screenshot(path=str(shots / 'c-6-about.png'))
+    await page.locator('#about-sets button', has_text='Jul').click(); await page.wait_for_timeout(200)
+    check('uten hake er den ute av setlisten', await page.evaluate("setById('jul').items.some(x=>x.song==='t5')") is False and await page.evaluate('view.set') is None)
+    await page.locator('#about-sets button', has_text='Jul').click(); await page.wait_for_timeout(200)
+    check('hake igjen: samme plass og toneart', await page.evaluate("setById('jul').items.findIndex(x=>x.song==='t5')") == 5
+          and await page.evaluate("setById('jul').items[5].key") == 3)
+    await page.fill('#about-title', 'Stille natt'); await page.fill('#about-composer', 'F. Gruber')
+    await page.click('#about-done'); await settled(page); await page.wait_for_timeout(1500); await settled(page)
+    check('ny tittel og komponist er lagret', await page.evaluate("[songById('t5').title,songById('t5').composer,songById('t5').renamed]") == ['Stille natt', 'F. Gruber', True])
+    check('tittelen øverst er ny', await page.inner_text('#song-title') == 'Stille natt')
+    stored = await page.evaluate("new Promise(done=>{const off=db.collection('songs').onSnapshot(s=>{const x=s.docs.find(d=>d.id==='t5').data();done([x.title,x.composer,x.renamed,!!x.z]);setTimeout(()=>off())})})")
+    check('og står slik i databasen, med fila i behold', stored == ['Stille natt', 'F. Gruber', True, True], stored)
+    heading = await page.evaluate("(async()=>{const z=await JSZip.loadAsync(view.song.m,{base64:true});const n=Object.keys(z.files).find(n=>/^[^\\/]*\\.mscx$/.test(n));return(await z.file(n).async('string')).match(/<VBox>[\\s\\S]*?<\\/VBox>/)[0]})()")
+    check('arket får den nye overskriften', 'Stille natt' in heading and 'F. Gruber' in heading and first not in heading, heading[:600])
+    await page.screenshot(path=str(shots / 'c-7-sheet-new.png'))
+    await page.click('#m-chords'); await settled(page); await page.wait_for_timeout(500)
+    await page.screenshot(path=str(shots / 'c-8-chords-new.png'))
+    await page.click('#about-open'); await page.fill('#about-title', '   '); await page.click('#about-done'); await page.wait_for_timeout(500)
+    check('tom tittel beholder den gamle', await page.evaluate("songById('t5').title") == 'Stille natt')
+    await page.reload(); await page.wait_for_function('songs.length==18', timeout=60000); await settled(page); await page.wait_for_timeout(1500); await settled(page)
+    check('etter oppfrisking står det nye', await page.evaluate("songById('t5').title") == 'Stille natt' and await page.inner_text('#song-title') == 'Stille natt', await page.inner_text('#song-title'))
+
+    # Info and delete from the lists
+    await page.click('#back'); await page.wait_for_timeout(600)
+    row = page.locator('#list li', has_text='Alfie')
+    await act(page, row, 'Info')
+    check('«Info» i lista åpner Om låta', await page.locator('#about').is_visible() and await page.input_value('#about-title') == 'Alfie')
+    await page.keyboard.press('Escape')
+    check('Escape lukker boksen, ikke lista', await page.locator('#about').is_hidden() and await page.locator('#lib').is_visible())
+    await act(page, row, 'Info')
+    await page.click('#about-del'); await page.wait_for_timeout(1200)
+    check('«Slett låta» sletter', await page.evaluate("songById('t0')===undefined") and 'Alfie' not in await titles(page, '#list'))
+    await page.screenshot(path=str(shots / 'c-9-deleted.png'))
+    await page.locator('#undo button').click(); await page.wait_for_timeout(1500)
+    check('«Angre» henter den tilbake', await page.evaluate("songById('t0')?.title") == 'Alfie')
+    # deleting the song on the screen from the «i» button
+    await page.evaluate('backToSong()'); await page.wait_for_timeout(500)
+    await page.click('#about-open'); await page.click('#about-del'); await page.wait_for_timeout(1500)
+    check('sletting fra «i» viser lista, og låta er borte', await page.evaluate("songById('t5')===undefined") and await page.locator('#lib').is_visible() and await page.locator('#about-open').is_hidden())
+    await page.locator('#undo button').click(); await page.wait_for_timeout(2500)
+    check('«Angre» setter den tilbake på skjermen', await page.evaluate("songById('t5')?.title") == 'Stille natt' and await page.evaluate("view.song?.rec.id") == 't5', await page.evaluate("view.song?.rec.id"))
+
+    # a reader sees none of it
+    await page.evaluate("canEdit=false;document.body.classList.add('viewer');$('set-items').dataset.reads='';$('list').dataset.reads='';list();showLib('jul')")
+    await page.wait_for_timeout(400)
+    check('leseren har ingen håndtak, tonearthknapp, sveip eller «i»', await page.locator('#set-items button.keypill').count() == 0
+          and await page.locator('#set-items .swipe').count() == 0 and await page.locator('#about-open').is_hidden() and await page.locator('#set-items .drag:visible').count() == 0)
+    check('men A–Å og søk', await page.locator('#set-order').is_visible() and await page.locator('#set-find').is_visible())
+
+    # phone
+    await page.evaluate("canEdit=true;document.body.classList.remove('viewer');$('set-items').dataset.reads='';$('list').dataset.reads='';list()")
+    await page.set_viewport_size({'width': 390, 'height': 700}); await page.wait_for_timeout(800)
+    await page.evaluate("openLib('songs')"); await page.wait_for_timeout(500)
+    await page.screenshot(path=str(shots / 'c-10-phone-lib.png'))
+    await page.evaluate("showLib('jul')"); await page.wait_for_timeout(500)
+    await page.screenshot(path=str(shots / 'c-11-phone-set.png'))
+    await page.evaluate("openAbout('t5')"); await page.wait_for_timeout(300)
+    await page.screenshot(path=str(shots / 'c-12-phone-about.png'))
+    await page.evaluate("closeAbout();backToSong()"); await page.wait_for_timeout(800)
+    await page.screenshot(path=str(shots / 'c-13-phone-top.png'))
+    check('ingen feil i konsollen', not errors, errors[:5])
+    await context.close()
+
+
+async def correcting(browser, url, songs, shots):
+    """akkordretting med tastaturet, i noter og i akkorder"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(1000)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    await page.click('#back')
+    await page.locator('#list .open').first.click()
+    await settled(page)
+    for mode, button in [('notes', '#m-notes'), ('chords', '#m-chords')]:
+        print(mode)
+        await page.click(button)
+        await settled(page)
+        if not await page.evaluate('view.editing'):
+            await page.evaluate("$('edit').click()")
+        await page.wait_for_timeout(1500)
+        # the first chord on the page
+        where = await page.evaluate('''()=>{const info=infoNow(),h=info.hits[0][0],c=h.chords[0],fit=fitOf(info.page),
+            r=view.pages[0].getBoundingClientRect();return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}''')
+        await page.mouse.click(*where)
+        await page.wait_for_timeout(500)
+        check('tastaturet kommer opp', await page.locator('#editor').is_visible())
+        first = await page.inner_text('#ed-chord')
+        keys = await page.locator('#ed-keys button').all_inner_texts()
+        await page.screenshot(path=str(shots / f'c-k1-{mode}.png'))
+        await page.locator('#ed-keys button').nth(1).click()
+        await page.locator('#ed-mods button', has_text='7').first.click()
+        check('akkorden står i toppen med en gang', await page.inner_text('#ed-chord') == keys[1] + '7', await page.inner_text('#ed-chord'))
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.wait_for_timeout(500)
+        check('og tastaturet står fremdeles', await page.locator('#editor').is_visible())
+        check('merket står på arket', await page.locator('.mark').count() == 1)
+        edits = await page.evaluate('Object.values(view.song.edits.full).map(e=>e.to)')
+        check('endringen er lagret i låta', len(edits) == 1 and edits[0]['n'] in ('m7', '7'), edits)
+        check('og i biblioteket', await page.evaluate('Object.keys(songs[0].edits.full).length') == 1)
+        await page.screenshot(path=str(shots / f'c-k2-{mode}.png'))
+        await page.click('#ed-undo')
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.click('#ed-undo')
+        await page.wait_for_function('!drawing', timeout=60000)
+        check('«Angre» to ganger gir akkorden i fila', await page.inner_text('#ed-chord') == first
+              and await page.evaluate('Object.keys(view.song.edits.full).length') == 0, await page.inner_text('#ed-chord'))
+        check('da er det ingenting mer å angre', await page.locator('#ed-undo').is_disabled())
+        # Flere … and typing
+        await page.locator('#ed-mods button', has_text='Flere').click()
+        await page.screenshot(path=str(shots / f'c-k3-{mode}.png'))
+        await page.fill('#ed-text', 'xyz')
+        await page.click('#ed-use')
+        check('en ukjent akkord sies fra om', 'Ukjent' in await page.inner_text('#ed-msg'))
+        await page.fill('#ed-text', 'C7b9#11/G')
+        await page.press('#ed-text', 'Enter')
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.wait_for_timeout(300)
+        got = await page.inner_text('#ed-chord')
+        check('en skrevet akkord kommer inn', got == 'C7♭9♯11/G', got)
+        await page.locator('#ed-mods button', has_text='bass').click()
+        await page.screenshot(path=str(shots / f'c-k4-{mode}.png'))
+        await page.click('#ed-nobass')
+        await page.wait_for_function('!drawing', timeout=60000)
+        check('«Uten bass»', await page.inner_text('#ed-chord') == 'C7♭9♯11', await page.inner_text('#ed-chord'))
+        await page.locator('#ed-keys button.nc').click()
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.wait_for_timeout(400)
+        check('N.C.', await page.inner_text('#ed-chord') == 'N.C.' and not await page.locator('#ed-del').is_disabled(), await page.inner_text('#ed-chord'))
+        await page.screenshot(path=str(shots / f'c-k5-{mode}.png'))
+        await page.click('#ed-del')
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.wait_for_timeout(400)
+        check('«Fjern akkord»', await page.inner_text('#ed-chord') == '' and await page.locator('#ed-del').is_disabled())
+        await page.click('#ed-reset')
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.wait_for_timeout(400)
+        check('«Tilbake til fila»', await page.inner_text('#ed-chord') == first and await page.evaluate('Object.keys(view.song.edits.full).length') == 0,
+              await page.inner_text('#ed-chord'))
+        # stepping, and several quick taps
+        await page.click('#ed-next')
+        await page.wait_for_timeout(200)
+        for i in (0, 3, 4):
+            await page.locator('#ed-keys button').nth(i).click()
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.wait_for_timeout(400)
+        check('flere raske trykk gir den siste', await page.inner_text('#ed-chord') == keys[4], (await page.inner_text('#ed-chord'), keys[4]))
+        await page.click('#ed-list')
+        rows = await page.locator('#fx-list li span').all_inner_texts()
+        check('«Endringer» lister dem', len(rows) >= 1, rows)
+        await page.locator('#fx-list button').first.click()
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.click('#fx-close') if await page.locator('#fx-close').is_visible() else None
+        await page.evaluate('view.song.edits.full={};view.song.edits.easy={};corrected()')
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.evaluate("document.getElementById('edit').click()")
+        await page.wait_for_timeout(1000)
+    check('ingen feil i konsollen', not errors, errors[:5])
+    await context.close()
+
+
+async def typed_chord(browser, url, songs, shots):
+    """«Skriv akkord» under «Flere …» i akkordskjemaet"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(1000)
+    await to_list(page)
+    await page.click('#add-file'); await page.click('#new-chart'); await page.wait_for_timeout(500)
+    editor = page.locator('#chart-editor')
+    await editor.locator('input').first.fill('Skrevet')
+    for c in ('Opprett', 'F', 'Flere …'):
+        await chart_press(page, c)
+    field = editor.locator('input[aria-label="Skriv akkord"]')
+    check('skrivefeltet står under «Flere …»', await field.is_visible())
+    await page.screenshot(path=str(shots / 'c-skriv.png'))
+    await field.fill('C7b9#11/G'); await chart_press(page, 'Bruk'); await page.wait_for_timeout(500)
+    await page.screenshot(path=str(shots / 'c-skrevet.png'))
+    text = await editor.inner_text()
+    check('den skrevne akkorden står på arket', 'C7♭9♯11' in text.replace('\n', ''), text[:200])
+    await chart_press(page, 'Flere …'); await field.fill('tull'); await field.press('Enter'); await page.wait_for_timeout(300)
+    check('ukjent akkord sies fra om', 'Ukjent akkord' in await editor.inner_text())
+    check('ingen feil i konsollen', not errors, errors[:5])
+    await context.close()
+
+
 async def main(shots):
     songs = lag_testlater.main(tempfile.mkdtemp())
     with site() as (url, _):
@@ -1681,7 +1975,7 @@ async def main(shots):
             await page.wait_for_function("document.querySelectorAll('#list .inkey').length==5", timeout=60000)
             rows = dict(zip(await titles(page, '#list'), await page.locator('#list .inkey').all_inner_texts()))
             check('tonearten står til høyre, i dur og moll', rows['Mollvise'] == 'Dm' and rows['Testvise i F'] == 'F', rows)
-            check('komponisten står ikke i lista', 'Testesen' not in await page.inner_text('#list'))
+            check('komponisten står under tittelen i lista', 'Testesen' in await page.inner_text('#list'))
             log = (pathlib.Path(__file__).resolve().parents[2] / 'VERSJONSLOGG.md').read_text()
             newest = log.split('\n## ', 1)[1].split()[0]
             foot = (await page.text_content('#version')).strip()
@@ -1718,13 +2012,15 @@ async def main(shots):
             order = ['Testvise i F', 'Prøvelåt i G', 'Mollvise']
             check('setlisten har tre låter', await titles(page, '#set-items') == order, await titles(page, '#set-items'))
             await page.wait_for_timeout(500)
-            options = await page.locator('#set-items select').nth(2).locator('option').all_inner_texts()
-            check('moll-låta får moll-tonearter, med stjerne på sin egen', 'Dm ★' in options and 'F' not in options
-                  and sum('★' in o for o in options) == 1, options)
-            pill = await page.locator('#set-items li .keypill').nth(2).evaluate("e=>[...e.childNodes].filter(n=>n.nodeName!=='SELECT').map(n=>n.textContent)")
-            check('raden viser bare tonearten', pill == ['Dm', '▾'], pill)
+            pill = await page.locator('#set-items li .keypill').nth(2).evaluate("e=>[...e.childNodes].map(n=>n.textContent)")
+            check('raden viser bare tonearten', pill == ['Dm', '▼'], pill)
+            await page.locator('#set-items li .keypill').nth(2).click()
+            options = await page.locator('#keys-grid button').all_inner_texts()
+            check('moll-låta får tolv moll-tonearter, med stjerne på sin egen', 'Dm ★' in options and 'F' not in options
+                  and len(options) == 12 and sum('★' in o for o in options) == 1, options)
+            await page.click('#keys-close')
 
-            check('den øverste kan ikke flyttes opp', await page.locator('#set-items li').first.locator('.swipe .up').count() == 0)
+            check('den øverste kan ikke flyttes opp', await page.locator('#set-items li').first.locator('.swipe button', has_text='Flytt øverst').count() == 0)
             await act(page, page.locator('#set-items li').nth(2), 'Flytt øverst')
             await page.wait_for_timeout(300)
             got = await titles(page, '#set-items')
@@ -2382,6 +2678,12 @@ async def main(shots):
             print('Akkordskjema')
             await charts(browser, url, songs, shots)
             await arranging(browser, url, songs, shots)
+            await typed_chord(browser, url, songs, shots)
+
+            print('A–Å, setlister og «Om låta»')
+            await library(browser, url, songs, shots)
+            print('Retting')
+            await correcting(browser, url, songs, shots)
 
             print('Ny versjon')
             await new_version(browser, shots)

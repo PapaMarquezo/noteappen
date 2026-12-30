@@ -430,4 +430,19 @@ same('fra første takt: låtas taktart', [a.d().meter, sigs(a)], ['2/2', ['2/2',
 const old = S.resume({ ...S.kept(start().d()), parts: [{ name: '', bars: [{ c: [{ i: 0, q: '', s: 0, bs: null, bass: null }] }, { c: [{ i: 5, q: '', s: 3, bs: null, bass: null }], odd: true }] }] });
 same('en «2/4-takt» fra før er fortsatt 2/4', sigs(new S.Arket(old, {})), ['4/4', '2/4']);
 
+// «Flere …»: a chord written with letters
+a = start();   // in C
+const read = (t, hb) => { const x = new S.Arket(a.d(), { hb }); const c = x.parsed(t, { key: 0, minor: false }); return c && x.chordName(c, { key: 0, minor: false }); };
+same('skrevne akkorder', ['C7b9#11', 'Dmadd9', 'f#m7b5', 'G/H', 'Ebmaj7', 'CM7', 'A-7', 'Bo7', 'C+', 'Fø', 'Am(maj7)', 'D6/9', 'c^'].map(t => read(t, 'H')),
+  ['C7♭9♯11', 'Dmadd9', 'F♯m7♭5', 'G/H', 'E♭maj7', 'Cmaj7', 'Am7', 'B♭dim7', 'Caug', 'Fm7♭5', 'Am(maj7)', 'D6/9', 'Cmaj7']);
+same('B er B♭ med H, og H med B', [read('B', 'H'), read('H', 'H'), read('Bb', 'H')], ['B♭', 'H', 'B♭']);
+same('tull blir ingen akkord', ['xyz', 'Czz', '7', '/G', ''].map(t => read(t, 'H')), [null, null, null, null, null]);
+write(a, 'C');
+a.renderVals().extras.find(x => x.label === 'Flere …').pick();
+a.renderVals().typeChord({ target: { value: 'A7b9/C#' } });
+a.renderVals().useChord();
+same('den skrevne tar plassen til den valgte', [names(a)[0], !!a.d().menu], ['A7♭9/C♯', false]);
+a.undo();
+same('og angres', names(a)[0], 'C');
+
 console.log(`Alt gikk bra (${n} prøver).`);

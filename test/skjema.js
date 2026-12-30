@@ -299,6 +299,12 @@ const MAL=`<div style="{{ rootStyle }}">
       </sc-if>
       <sc-if value="{{ menuSub }}">
         <div style="display:flex;flex-direction:column;gap:6px">
+          <sc-if value="{{ menuOther }}">
+            <div style="display:flex;gap:6px">
+              <input aria-label="Skriv akkord" placeholder="Skriv akkord, f.eks. C7♭9♯11" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="{{ typedChord }}" onChange="{{ typeChord }}" onKeyDown="{{ chordKey }}" style="flex:1;min-width:0;height:48px;box-sizing:border-box;border:2px solid #8b919c;border-radius:12px;padding:0 12px;font-size:17px">
+              <button onClick="{{ useChord }}" style="height:48px;padding:0 16px;border-radius:12px;background:#1f4b99;color:#fff;font-weight:700">Bruk</button>
+            </div>
+          </sc-if>
           <div style="{{ choicesStyle }}">
             <sc-for list="{{ choices }}" as="ch"><button onClick="{{ ch.pick }}" style="{{ ch.style }}">{{ ch.label }}</button></sc-for>
           </div>
@@ -828,7 +834,7 @@ class Arket {
     const parts = this.copy(d.parts);
     const c = parts[d.cur.p].bars[d.cur.b].c[d.cur.h];
     if (!c || c.nc || c.rest) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
-    if (kind === 'other') { this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: 'other', pad: true }, toast: '' }); return; }
+    if (kind === 'other') { this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: 'other', pad: true }, typedChord: '', toast: '' }); return; }
     if (kind === '/') { this.set({ bass: !d.bass }); return; }
     // the keys 7 and maj7 put the ending on and take it off again, and a minor chord stays minor
     const minor = this.modeOf(c.q) === 'moll';
@@ -838,6 +844,37 @@ class Arket {
     delete c.carried;
     this.commit({ parts: parts });
     this.hear();
+  }
+  // the chord typed under «Flere …», in the place of the chosen one
+  useTyped(menu, text) {
+    const d = this.d(), K = this.keyAt(d.parts, menu.p, menu.b), chord = this.parsed(text, K);
+    if (!String(text || '').trim()) return;
+    if (!chord) { this.set({ toast: 'Ukjent akkord. Eksempel: Am7, F♯m, G/H.', canUndo: false }); return; }
+    const parts = this.copy(d.parts), c = parts[menu.p].bars[menu.b].c[d.cur.h];
+    if (!c || c.nc || c.rest) { this.set({ menu: null }); return; }
+    delete c.bs; delete c.carried;
+    Object.assign(c, chord);
+    this.commit({ parts: parts, menu: null, typedChord: '' });
+    this.hear();
+  }
+  // a chord as it is written with letters, in the chart's own terms: null when it is not one
+  parsed(text, K) {
+    const m = String(text || '').replace(/\s+/g, '').match(/^([A-Ha-h])(b|#|♭|♯)?(.*?)(?:\/([A-Ha-h])(b|#|♭|♯)?)?$/);
+    if (!m) return null;
+    let q = m[3].replace(/♭/g, 'b').replace(/♯/g, '#').replace(/[△Δ^]/g, 'maj').replace(/Maj|MA(?=\d)|M(?=\d)/g, 'maj')
+      .replace(/^(min|mi(?!n)|-)/, 'm').replace(/^ø7?/, 'm7b5').replace(/^(°|o(?!mit))/, 'dim').replace(/^\+/, 'aug')
+      .replace(/^maj$/, 'maj7').replace(/^mmaj7?$/, 'm(maj7)');
+    if (!/^(m(?!aj)|maj|dim|aug|sus[24]?|add\d+|alt|no[35]|omit[35]|\(|\)|,|\/9|[b#]?(13|11|9|7|6|5|4|2))*$/.test(q)) return null;
+    q = q.replace(/b(?=\d)/g, '♭').replace(/#/g, '♯');
+    const note = (name, sign) => {
+      const big = name.toUpperCase(), l = 'CDEFGAH'.indexOf(big === 'B' ? 'H' : big);
+      // where B means B♭ (A, H, C), it is written so
+      const acc = sign === 'b' || sign === '♭' ? -1 : sign ? 1 : big === 'B' && this.ctx.hb !== 'B' ? -1 : 0;
+      return { i: this.mod([0, 2, 4, 5, 7, 9, 11][l] + acc - this.pc(K.key), 12), s: this.mod(l - this.majorLetter(K), 7) };
+    };
+    const root = note(m[1], m[2]), out = { i: root.i, s: root.s, q: q, bass: null };
+    if (m[4]) { const low = note(m[4], m[5]); if (low.i !== root.i) { out.bass = low.i; out.bs = low.s; } }
+    return out;
   }
   newPart(parts, at, name) {
     const part = parts[at.p];
@@ -1939,6 +1976,11 @@ class Arket {
       closeMenu: () => { if (this._long) { this._long = false; return; } this.set({ menu: null }); },
       back: () => this.set({ menu: Object.assign({}, menu, { sub: menu.sub === 'name' ? 'part' : menu.root || null }) }),
       menuName: !!menu && menu.sub === 'name',
+      menuOther: !!menu && menu.sub === 'other',
+      typedChord: d.typedChord || '',
+      typeChord: (e) => this.set({ typedChord: e.target.value }),
+      chordKey: (e) => { if (e.key === 'Enter') this.useTyped(menu, e.target.value); },
+      useChord: () => this.useTyped(menu, this.d().typedChord),
       partName: d.partName,
       typePart: (e) => this.set({ partName: e.target.value }),
       partKey: (e) => { if (e.key === 'Enter') nameIt(); },

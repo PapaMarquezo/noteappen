@@ -108,10 +108,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Eksporter MIDI» (owner only, like the PDF) is `Spill.midiFile`: the song as played, in the sounding key and the chosen
   tempo. Markers are the section names, «Akkorder» is block chords with the bass lowest (Logic reads them into its
   chord track), «Melodi» the notes. Every bar starts on a bar line of the program.
-- In the lists a swipe to the left, holding a row or a right click brings «Slett» (in a setlist «Flytt øverst» and
-  «Ta ut») in over the right end of the row; the title stays. Whole setlists are removed the same way. It can always
-  be undone. Readers cannot do it. No other buttons stand in the rows but the handle and the key (★ in its list is
-  the song's own key). What moves in a list is seen to move (not with reduced motion), nothing is coloured
+- In the lists a swipe to the left, holding a row or a right click brings «Info» and «Slett» (in a setlist «Flytt
+  øverst», «Info» and «Ta ut») in over the right end of the row; the title stays. Whole setlists are removed the same way. It can always
+  be undone. Readers cannot do it. No other buttons stand in the rows but the handle and the key. What moves in a list is seen to move (not with reduced motion), nothing is coloured
   afterwards, and dragging in a setlist scrolls the list near its top and bottom.
 - The «Metronom» tab is the metronome by itself: it goes until it is stopped. The small bar shows the beats of the bar
   as dots, never numbers (the first ringed, the one that sounds filled; 6/8 has two); the box itself shows none. The
@@ -127,8 +126,19 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   reader the keys of the setlist. It can be undone.
 - A finished file (PDF, MIDI) gives «Del …» and «Last ned» beside the button that made it; a tap elsewhere
   takes them away. There is no «Lukk». The backup is downloaded at once.
-- The lists show title and key, never the composer. A list opens at the song that is on the screen. «Auto» stands to
-  the left of A−, so that A− and A+ never move.
+- The library shows title, composer under it, and key; a setlist shows title and key. A list opens at the song that is
+  on the screen. «Auto» stands to the left of A−, so that A− and A+ never move.
+- Letters: the library is always A–Å with a header for each letter (double a sorts under A, «Aa» is not «Å»), and a
+  strip of letters stands along the side when there is more than a screenful. A setlist has it only in «A–Å».
+- A setlist is «Manuell» (the order for playing, dragged with the handles) or «A–Å» (kept on the device; the order
+  itself is never changed by it), and has its own search. Next song and «n av m» follow the order shown.
+- The key of a song in a setlist is a button with an arrow (plain text for readers). The picker has the twelve keys of
+  its mode, with ★ on the song's own, and changes only that setlist.
+- «Om låta» (the «i» by the title, «Info» in the hold/swipe/right-click menu; owner only): title, composer, which
+  setlists it is in, «Slett låta». A new title or composer is written on the sheet too, and «Erstatt» keeps it.
+- Correcting the chords of an imported song uses the same keyboard as the chart editor, with the same words and places.
+  On a wide screen it stands beside the sheet. A rest is not added there: the notes come from the file.
+- «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting.
 - A file with chord symbols has notes and chords, also when its staff has only rests.
 - All text in the app is short and precise: say what a thing is or does. No explanatory sentences, and no bar numbers
   in menus or messages (the sheet has none).
