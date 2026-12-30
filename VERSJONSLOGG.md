@@ -13,6 +13,7 @@ Lettere å finne fram i listene, og samme tastatur overalt.
 - Tonearten i setlisten er en tydelig knapp. ★ viser låtas egen toneart.
 - Ny «i» ved tittelen (og «Info» når du holder inne en låt): endre tittel og komponist, velg setlister eller slett låta.
 - «Rettelser» heter nå «Endringer».
+- Med knappene skjult fyller arket hele skjermen, uten grå kanter, og tegnene blir litt større.
 
 ## v.11 – 30.12.2026
 Ny pianolyd, ny taktart og tydeligere knapper i akkordskjemaet.

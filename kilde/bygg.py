@@ -61,7 +61,7 @@ assert not re.search(r'(src|href)="https://(cdnjs|fonts)', page)
 if TEST:
     page = rep(page, '<script src="config.js"></script>', '<script>window.NOTEAPP_TEST=true</script>\n<script src="config.js"></script>')
     page = rep(page, '<p id="g-foot"></p>', '<p id="g-foot"></p>\n      <p>Testversjon. Alt lagres bare i denne nettleseren.</p>')
-    page = rep(page, '</body>', '<span aria-hidden="true" style="position:fixed;left:50%;top:env(safe-area-inset-top,0px);transform:translateX(-50%);'
+    page = rep(page, '</body>', '<script src="demo.js"></script>\n<span id="testmark" aria-hidden="true" style="position:fixed;left:50%;top:env(safe-area-inset-top,0px);transform:translateX(-50%);'
                                 'z-index:200;pointer-events:none;background:#ffd84d;color:#111316;font:700 11px/1.5 system-ui,sans-serif;padding:0 10px;'
                                 'border-radius:0 0 8px 8px">TEST</span>\n</body>')
 (OUT / 'index.html').write_text(page)
@@ -91,6 +91,11 @@ def apart(text):
     return text.replace("'noteappen-", "'notetest-") if TEST else text
 if TEST:
     (OUT / 'config.js').write_text((SRC / 'test-config.js').read_text())
+    # the test version has example songs to try everything with
+    shutil.copyfile(SRC / 'demo.js', OUT / 'demo.js')
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(KILDE / 'demo'))
+    __import__('lag_demo').main(OUT / 'demo')
     (OUT / 'local.js').write_text(rep(apart((SRC / 'local.js').read_text()), "window.LOCAL='Lagres på denne enheten. Ta sikkerhetskopi.';",
                                       "window.LOCAL='Testversjon. Lagres bare i denne nettleseren.';"))
     manifest = json.loads((OUT / 'manifest.webmanifest').read_text())

@@ -1947,6 +1947,71 @@ async def typed_chord(browser, url, songs, shots):
     await context.close()
 
 
+async def whole_screen(browser, url, songs, shots):
+    """med knappene borte har arket hele skjermen, uten grå kanter"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(1000)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    await page.click('#back')
+    await page.locator('#list .open').first.click()
+    await settled(page)
+    seen = """[$('song').classList.contains('focus'),getComputedStyle(document.body).backgroundColor,
+        ...[...document.querySelectorAll('#spread .slot')].slice(0,1).map(s=>{const r=s.getBoundingClientRect();return[Math.round(r.left),Math.round(r.width)]})]"""
+    before = await page.evaluate(seen)
+    for size in [(834, 1110), (1112, 760)]:
+        await page.set_viewport_size({'width': size[0], 'height': size[1]})
+        await page.wait_for_timeout(500)
+        await page.mouse.click(size[0] / 2, size[1] / 2)
+        await page.wait_for_function("$('song').classList.contains('focus')&&$('spread').querySelector('.slot')?.getBoundingClientRect().top<40", timeout=15000)
+        await page.wait_for_timeout(500)
+        focus, ground, (left, width) = await page.evaluate(seen)
+        check('i full skjerm er alt rundt arket hvitt', focus and ground == 'rgb(255, 255, 255)', ground)
+        if size[0] < size[1]:
+            check('på høykant går arket helt ut i begge sidene', left == 0 and width == size[0] and width > before[2][1], (left, width))
+        else:
+            check('på langs står hele arket midt på', abs(2 * left + width - size[0]) <= 2 and width < size[0], (left, width))
+        # the signs are still on the screen: nothing of them is cut off
+        inside = await page.evaluate("""(()=>{const p=view.pages[0],r=p.getBoundingClientRect(),k=r.width/794,i=p.ink;
+            return[r.left+i.l*k,r.left+i.r*k,r.top+i.t*k,r.top+i.b*k]})()""")
+        check('ingen tegn havner utenfor skjermen', inside[0] >= 0 and inside[1] <= size[0] + 1 and inside[2] >= 0 and inside[3] <= size[1] + 1, inside)
+        await page.screenshot(path=str(shots / f'f-{size[0]}.png'))
+        await page.mouse.click(size[0] / 2, size[1] / 2)
+        await page.wait_for_timeout(500)
+        focus, ground, _ = await page.evaluate(seen)
+        check('et trykk til gir knappene og pulten tilbake', not focus and ground == 'rgb(228, 230, 234)', ground)
+    check('ingen feil i konsollen', not errors, errors)
+    await context.close()
+
+
+async def example_songs(browser, url, songs, shots):
+    """testadressen har eksempellåter fra første gang (test/ må være bygget)"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.goto(url + 'test/')
+    await page.wait_for_function("localStorage.getItem('noteapp-demo')==='1'", timeout=180000)
+    got = await page.evaluate("[songs.length,songs.filter(s=>s.chart).length,setlists.map(s=>[s.name,s.items.length]).sort()]")
+    check('eksempellåter, akkordskjema og setlister er lagt inn',
+          got == [9, 1, [['Egne akkordskjemaer', 1], ['Jul', 2], ['Spilling fredag', 5]]], got)
+    await page.evaluate("openSong(songs.find(s=>s.title==='Stille natt'));0")
+    await settled(page)
+    await page.screenshot(path=str(shots / 'e-1.png'))
+    await page.evaluate("remove(songs.find(s=>s.title==='Fader Jakob'),null)")
+    await page.wait_for_function('songs.length==8')
+    await page.reload()
+    await page.wait_for_timeout(4000)
+    check('det man sletter, kommer ikke tilbake', await page.evaluate('songs.length') == 8)
+    check('ingen feil i konsollen', not errors, errors)
+    await context.close()
+
+
 async def main(shots):
     songs = lag_testlater.main(tempfile.mkdtemp())
     with site() as (url, _):
@@ -2684,6 +2749,10 @@ async def main(shots):
             await library(browser, url, songs, shots)
             print('Retting')
             await correcting(browser, url, songs, shots)
+            print('Full skjerm')
+            await whole_screen(browser, url, songs, shots)
+            print('Eksempellåtene på testadressen')
+            await example_songs(browser, url, songs, shots)
 
             print('Ny versjon')
             await new_version(browser, shots)

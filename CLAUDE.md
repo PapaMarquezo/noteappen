@@ -6,7 +6,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Sources are in `kilde/`. The files in the root are what the site serves; build them, do not edit them by hand:
   `python3 -I kilde/bygg.py`
 - Settings for Firebase: `kilde/src/config.js`. The database rules: `kilde/src/firestore.rules`.
-- The repository is public: never commit songs, PDFs, backup files or passwords.
+- The repository is public: never commit songs, PDFs, backup files or passwords. The one exception is the example songs
+  of the test address: old and free tunes written out in `kilde/demo/lag_demo.py`, none of the owner's songs.
 - Readability comes first. The note view should look like the owner's MuseScore files.
 - Feedback on one song applies to all of them: find what is wrong in general, fix it as a rule (never by hand for
   that song), and add a check in `kilde/test/` so it does not come back.
@@ -63,6 +64,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   and ⋯ («Flere valg»). A tap in the middle of the page (half its width; a quarter at each side turns) hides and
   shows the controls. The note icon opens the songs and the list icon the setlists; the same icon closes. What is
   added, is added with the round «+» at the bottom of the panel.
+- With the controls hidden the sheet has the whole screen: white all round, no desk, shadow or gap. The empty margins
+  of the page are left outside the screen (`measure`, `filled`), so the signs are as large as they can be with nothing
+  cut off. A page higher than the screen allows is still seen whole (landscape), with white at the sides.
 - Transposing is what the bottom row is for: − key + in the middle and big, «Tilbake til» to the left, two arrows
   to the right (blue when one goes to another song of the setlist). Everything else is under ⋯. What belongs to editing stands on a line of its
   own while editing.
@@ -163,6 +167,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Test address: `python3 -I kilde/bygg.py --test` builds only `test/`, a copy of the app with its own storage on the
   device and no connection to any library (`kilde/src/test-config.js`). To publish the test address alone, commit
   `kilde/`, `test/`, the docs and nothing built in the root (`git checkout HEAD -- index.html local.js skjema.js sw.js LISENSER.txt`, and remove new files in `fonts/`).
+- The test address has example songs, a chart and two setlists from the first visit (`kilde/src/demo.js`), once: what
+  is deleted stays deleted. A new feature that needs something to be tried on gets it there.
 - «Egne akkordskjemaer» is a setlist the app keeps for the owner: it is made from the charts there are, new ones go to
   the bottom, and deleted by the owner it stays away until a new chart is made.
 - The five buttons under the chord keys have a small picture and a short name: «Ny del», «Flytt», «Takten»,

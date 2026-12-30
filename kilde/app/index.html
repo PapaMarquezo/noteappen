@@ -59,6 +59,12 @@ li .swipe button.up{background:var(--blue)}
 .paper img{display:block;width:100%;height:100%}
 #busy{position:absolute;inset:0 0 auto 0;margin:30px auto;width:max-content;max-width:90%;z-index:3;box-shadow:0 2px 10px rgba(0,0,0,.2)}
 #song.focus .bar,#song.focus .pop{display:none}
+/* with the controls away the sheet has the whole screen: no desk round it, and nothing but paper */
+#song.focus{gap:0;padding:0}
+html:has(#song.focus),body:has(#song.focus){background:var(--paper)}
+#song.focus #spread{min-height:100%;align-items:center}
+#song.focus .slot{box-shadow:none}
+body:has(#song.focus) #testmark{display:none}
 /* the controls float on the desk in a few groups, and the page has all the room between them */
 .top{flex-wrap:nowrap;gap:8px}
 .pill{display:flex;align-items:center;gap:2px;padding:4px;min-height:56px;background:#fff;border-radius:30px;box-shadow:0 2px 10px rgba(17,19,22,.14);flex:none}
@@ -3113,15 +3119,20 @@ async function render(){
 // pages are always A4; two side by side when the screen is wide enough
 function layout(){
   const n=view.pages.length;if(!n)return;
-  const W=$('stage').clientWidth-2,H=Math.max(420,$('stage').clientHeight-4),ratio=794/1123;
+  const full=$('song').classList.contains('focus');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content',full?'#ffffff':'#e4e6ea');
+  // on the whole screen the empty margins are left outside it, so what is on each page must be known first
+  if(full&&view.pages.some(p=>!p.ink)){const pages=view.pages;Promise.all(pages.map(measure)).then(()=>{if(pages===view.pages)layout();});return;}
+  const W=$('stage').clientWidth-(full?0:2),H=Math.max(420,$('stage').clientHeight-(full?0:4)),ratio=794/1123;
   view.per=n>1&&W>=2*H*ratio+10?2:1;
   const width=Math.floor(Math.min(H*ratio,W/view.per-(view.per>1?5:0)));
   view.page=Math.max(0,Math.min(view.page,n-1));view.page-=view.page%view.per;
   const spread=$('spread');spread.textContent='';
-  for(const p of view.pages.slice(view.page,view.page+view.per)){
+  const shown=view.pages.slice(view.page,view.page+view.per),whole=full&&filled(shown,view.per>1?(W-10)/2:W,H);
+  for(const p of shown){
     const slot=document.createElement('div');slot.className='slot';
-    slot.style.width=width+'px';slot.style.height=Math.floor(width/ratio)+'px';
-    p.style.transform=`scale(${width/794})`;slot.append(p);spread.append(slot);
+    slot.style.width=(whole?whole.width:width)+'px';slot.style.height=(whole?whole.height:Math.floor(width/ratio))+'px';
+    p.style.transform=whole?whole.transform:`scale(${width/794})`;slot.append(p);spread.append(slot);
     p.querySelector('.dots')?.remove();
     const info=view.editing&&infoNow();
     if(info)addDots(p,info.hits[view.pages.indexOf(p)]??[],info.page);
@@ -3135,6 +3146,27 @@ function layout(){
   $('next').classList.toggle('song',after);$('next').setAttribute('aria-label',after?'Neste låt':'Neste side');
   $('prev').classList.toggle('song',before);$('prev').setAttribute('aria-label',before?'Forrige låt':'Forrige side');
   $('prev').disabled=!view.page&&neighbour(-1)==null;$('next').disabled=last>=n&&neighbour(1)==null;
+}
+// how far out the signs of a page reach, in the 794×1123 of the page (read from a small copy of it)
+async function measure(paper){
+  const all={l:0,r:794,t:0,b:1123};
+  try{
+    const img=paper.querySelector('img');await img.decode();
+    const w=397,h=562,canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const g=canvas.getContext('2d',{willReadFrequently:true}),k=Math.min(w/img.naturalWidth,h/img.naturalHeight);
+    g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,(w-img.naturalWidth*k)/2,0,img.naturalWidth*k,img.naturalHeight*k);
+    const dots=g.getImageData(0,0,w,h).data;
+    let l=w,r=0,t=h,b=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(dots[(y*w+x)*4+1]<225){l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);b=Math.max(b,y+1);}
+    paper.ink=r>l?{l:l*2,r:r*2,t:t*2,b:b*2}:all;
+  }catch(e){console.error(e);paper.ink=all;}
+}
+// the pages shown, as large as their signs allow: the same cut for both of two, and as much off the left as off the right
+function filled(pages,room,H){
+  const pad=12,side=Math.max(0,Math.min(...pages.map(p=>Math.min(p.ink.l,794-p.ink.r)))-pad),
+    top=Math.max(0,Math.min(...pages.map(p=>p.ink.t))-pad),foot=Math.min(1123,Math.max(...pages.map(p=>p.ink.b))+pad),
+    k=Math.min(room/(794-2*side),H/(foot-top)),width=Math.floor(Math.min(room,794*k));
+  return{width,height:Math.floor((foot-top)*k),transform:`translate(${(width-794*k)/2}px,${-top*k}px) scale(${k})`};
 }
 // past the last page of a song in a setlist comes the next song, and before the first page the one before
 const turn=d=>{
@@ -3356,6 +3388,7 @@ function noSong(){
   view.token++;view.opening=(view.opening||0)+1;closePlayer();closePanels();closeMenu();busy('');sleep();
   Object.assign(view,{song:null,set:null,pages:[],failed:false,editing:false});
   $('spread').textContent='';$('pno').textContent='';$('song').classList.remove('focus','editing');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content','#e4e6ea');
   blank();guide();
 }
 /* ---------- the first screen ---------- */
