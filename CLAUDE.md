@@ -79,7 +79,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - While it plays, a small bar (Stopp, tempo, bar and feel) stands where the transposing is. A tap on the page folds
   the playback box to that bar, so that every bar can be tapped. A bar tapped as the start stands in it as
   «Fra takt N ✕», and a second tap on the same bar clears it too.
-- Only «Stopp» stops what sounds. The headphones bring the box up (also from the small bar); an open box folds to the
+- Only «Stopp», «Avslutt» and Esc stop what sounds. «Avslutt» stands in the playback box and in the small bar, and
+  stops and closes, for the playing and the metronome alike; Esc does the same. It is a word, not a ✕. The headphones bring the box up (also from the small bar); an open box folds to the
   bar while it plays or counts, and closes when it is silent. The metronome is the same.
 - «Enkel»/«Vanlig» is kept for each song on the device.
 - A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt», and replacing can be
@@ -128,7 +129,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   quarters the eighths.
 - «Tilbakestill tonearter» (only when a key differs) puts a setlist back: for the owner the key of each song, for a
   reader the keys of the setlist. It can be undone.
-- A finished file (PDF, MIDI) gives «Del …» and «Last ned» beside the button that made it; a tap elsewhere
+- A finished file (PDF, MIDI) gives «Del …» and «Last ned» beside the button that made it («Del …» only where the file
+  is really passed on: Chrome and Edge only download a MIDI or MusicXML file, so there it is not shown); a tap elsewhere
   takes them away. There is no «Lukk». The backup is downloaded at once.
 - The library shows title, composer under it, and key; a setlist shows title and key. A list opens at the song that is
   on the screen. «Auto» stands to the left of A−, so that A− and A+ never move.
@@ -141,7 +143,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Om låta» (the «i» by the title, «Info» in the hold/swipe/right-click menu; owner only): title, composer, which
   setlists it is in, «Slett låta». A new title or composer is written on the sheet too, and «Erstatt» keeps it.
 - Correcting the chords of an imported song uses the same keyboard as the chart editor, with the same words and places.
-  On a wide screen it stands beside the sheet. A rest is not added there: the notes come from the file.
+  On a wide screen it stands beside the sheet: the sheet stays in the middle and gives only the room the keys need, the
+  next chord can be tapped while they are up, and Esc puts them away. A rest is not added there: the notes come from the file.
 - «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting.
 - A file with chord symbols has notes and chords, also when its staff has only rests.
 - All text in the app is short and precise: say what a thing is or does. No explanatory sentences, and no bar numbers
@@ -181,7 +184,11 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   denne takta», with the usual ones as buttons and any other with − and +. A change that leaves no room for the chords
   of a bar is refused. Playback, MIDI and MusicXML follow. In the model `bar.meter` is a change from that bar,
   `bar.own` the one bar's, and `bar._m` what is in force (derived, never saved).
-- The speaker button by «Ny takt | + Samme takt» sounds the chosen chord on the piano, at concert pitch: off until
+- «Velg slag» is always there above the chord keys. A tap on an empty beat and then a chord puts it there; a chord is
+  dragged to another beat, and «✕ Fjern» takes it out without moving the others. The first chord is always on the first
+  beat, and a bar has at most four. «16-deler» is off until asked for (a bar that has them shows them), and the rhythm
+  under the chords, the playing and the export follow.
+- The speaker button over the chord keys sounds the chosen chord on the piano, at concert pitch: off until
   asked for, kept on the device (`noteapp-akkordlyd`).
 - «Fermate» is under «Takten»: it is rarely used and has no key of its own. It stands on the chosen chord and
   does not go along with a tie.

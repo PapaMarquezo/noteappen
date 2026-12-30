@@ -20,6 +20,12 @@ const pad = (a, name) => {
 };
 const write = (a, ...names) => names.forEach(x => pad(a, x));
 const made = a => S.build(S.trim(a.d()), 'H');
+// one more chord in the same bar: a tap on the empty beat where it usually goes
+const onBeat = a => {
+  const d = a.d(), bar = d.parts[d.cur.p].bars[d.cur.b], last = a.places(bar).at(-1);
+  const usual = a.places(Object.assign({}, bar, { c: bar.c.concat(null), at: undefined })).at(-1);
+  a.pickSlot(usual > last ? usual : last + 1);
+};
 const chords = bar => bar.chords.map(c => `${c.at}:${c.parts.r ?? ''}${c.parts.n}`);
 // the names of the chords on the sheet, bar for bar
 const names = a => a.renderVals().lines.filter(l => !l.isRefs).flatMap(l => l.bars.filter(b => b.label !== 'Neste takt').map(b => b.slots.map(s => s.text).join(' ')));
@@ -35,7 +41,7 @@ same('en del uten akkorder på slutten tas bort', S.trim(a.d()).parts.map(p => [
 // chords as MuseScore keeps them: the root as a place on the circle of fifths
 a = start({ key: -1 });
 write(a, 'F', 'Dm', 'Gm');
-a.plus();
+onBeat(a);
 write(a, 'C', 'B♭');
 let { data } = made(a);
 same('F-dur', data.bars.map(chords), [['0:13'], ['0:16m'], ['0:15m', '960:14'], ['0:12']]);
@@ -52,7 +58,7 @@ same('aldri doble fortegn', made(a).data.bars.flatMap(chords).every(c => !/##|bb
 // a tie goes into the next bar with its chord
 a = start();
 write(a, 'C');
-a.plus();
+onBeat(a);
 write(a, 'F');
 a.renderVals().bindOver();
 let out = made(a);
@@ -212,7 +218,7 @@ same('jazz: m(maj9) i fila', made(a).data.bars[0].chords[0].parts.n, 'm^9');
 // a fermata is put on a chord, goes into the file at its beat, and is taken away the same way
 a = start();
 write(a, 'C');
-a.plus();
+onBeat(a);
 write(a, 'F');
 const held = () => { a.set({ menu: { p: 0, b: a.d().cur.b, sub: null, root: null, pad: false } }); a.renderVals().marks.find(x => x.label === 'Fermate').pick(); };
 held();
@@ -242,22 +248,78 @@ same('D/F♯ står i ny toneart', names(a)[0], 'D/F♯');
 
 // after «Bind over», «+ Samme takt» adds in the bar the chord was tied into
 a = start();
-write(a, 'C'); a.plus(); write(a, 'F');
+write(a, 'C'); onBeat(a); write(a, 'F');
 a.bindOver();
-a.plus();
+onBeat(a);
 write(a, 'G');
 same('bindebuen blir, og G kommer etter F', [names(a).slice(0, 2), !!a.d().parts[0].bars[0].tie], [['C F', 'F G'], true]);
 
-// an empty place for a chord goes when you go on, and is not saved
+// an empty beat that is tapped waits for a chord, and is forgotten when you go elsewhere
 a = start();
 write(a, 'C', 'F');
 a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
-a.plus();
-same('plass til en til', a.d().parts[0].bars[0].c.length, 2);
+a.pickSlot(4);
+same('ingenting legges til før akkorden velges', a.d().parts[0].bars[0].c.length, 1);
+same('og ingenting er valgt å endre', [a.chosen(), a.renderVals().beatHint], [null, 'Ny akkord på slag 3']);
 a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false });
-same('tom plass tas bort', a.d().parts[0].bars[0].c.length, 1);
-a.plus();
-same('og tas ikke med i fila', S.trim(a.d()).parts[0].bars.map(x => x.c.length), [1, 1]);
+same('plassen glemmes', a.d().slot, null);
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.pickSlot(4);
+write(a, 'G');
+same('akkorden kommer på slaget', chords(made(a).data.bars[0]), ['0:14', '960:15']);
+// between two chords, and in a bar that is not the last, the new one is the chosen one
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.pickSlot(2);
+write(a, 'Am');
+same('mellom to akkorder', [names(a)[0], a.d().cur.h, a.d().adv], ['C Am G', 1, false]);
+// «Fjern» leaves the others where they stand
+a.removeChord();
+same('de andre blir stående', [names(a)[0], a.places(a.d().parts[0].bars[0])], ['C G', [0, 4]]);
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.pickSlot(6);
+write(a, 'Dm');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.removeChord();
+same('den første står alltid på slag 1', [names(a)[0], a.places(a.d().parts[0].bars[0])], ['G Dm', [0, 6]]);
+
+// sixteenths: a place between two eighths is half an eighth, 120 in the file
+a = start();
+write(a, 'C');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+same('åttedeler til vanlig', a.renderVals().beats.length, 8);
+a.toggleSix();
+same('16 plasser med 16-deler', a.renderVals().beats.map(b => b.num).slice(0, 5), ['1', 'e', 'og', 'a', '2']);
+a.pickSlot(3.5);
+same('plassen heter', a.renderVals().beatHint, 'Ny akkord på slag 2-a');
+write(a, 'F');
+let v = made(a);
+same('F på 2-a', chords(v.data.bars[0]), ['0:14', '840:13']);
+same('rytmen under', v.data.bars[0].rhythm.map(r => `${r.at} ${r.type}${r.dots ? '.' : ''}${r.tie ? '~' : ''}`),
+  ['0 quarter', '480 eighth.', '840 16th', '960 half']);
+same('bundet over slagene', v.data.bars[0].rhythm.map(r => !!r.to), [true, false, true, false]);
+same('rytmen står på skjermen', a.renderVals().lines[0].bars[0].hasRhythm, true);
+a.toggleSix();
+same('16-delene blir stående når takta har dem', [a.renderVals().beats.length, a.renderVals().sixPressed], [16, 'true']);
+// a sixteenth that is dragged back to an eighth: the toggle can be turned off again
+a.dragChord(1, 4);
+a.toggleSix();
+same('flyttet til slag 3', [a.places(a.d().parts[0].bars[0]), a.renderVals().beats.length], [[0, 4], 8]);
+// in 3/4 the two lines break between beats
+a = start({ meter: '3/4' });
+write(a, 'C');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.toggleSix();
+same('3/4 med 16-deler', [a.renderVals().beats.length, a.renderVals().beatGrid.includes('repeat(8,')], [12, true]);
+// a rest of a sixteenth
+a = start();
+write(a, 'C');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.toggleSix();
+a.pickSlot(.5);
+write(a, 'F');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.pause();
+same('pause på en 16-del', made(a).data.bars[0].rhythm[0], { at: 0, type: '16th', dots: 0, rest: true, tie: false });
 
 // the composer goes into the file, and nothing does when it is blank
 a = start({ composer: 'Ola Nordmann ' });
@@ -384,13 +446,13 @@ same('angre gir tonearten tilbake', [sounding(a), a.d().key], ['–: C | F / Ref
 
 // a tie does not follow a bar away from its chord
 a = start();
-write(a, 'C'); a.plus(); write(a, 'F'); a.bindOver(); write(a, 'G');
+write(a, 'C'); onBeat(a); write(a, 'F'); a.bindOver(); write(a, 'G');
 a.moveBars(1, 1, 2, true);
 same('buen løses når taktene skilles', a.d().parts[0].bars.map(b => [!!b.tie, !!(b.c[0] && b.c[0].carried)]), [[false, false], [false, false], [false, false]]);
 
 // a chord dragged to another beat goes as far as there is room
 a = start();
-write(a, 'C'); a.plus(); write(a, 'F'); a.plus(); write(a, 'G');
+write(a, 'C'); onBeat(a); write(a, 'F'); onBeat(a); write(a, 'G');
 a.dragChord(2, 7);
 same('siste akkord dras til 4-og', a.places(a.d().parts[0].bars[0]), [0, a.places(a.d().parts[0].bars[0])[1], 7]);
 a.dragChord(1, 7);

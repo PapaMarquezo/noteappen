@@ -74,8 +74,10 @@
     };
     // a backup is only downloaded: there is nothing to choose
     if(direct){save();return;}
-    // the share sheet opens only straight from a touch, so the finished file gets its own button
-    if(navigator.canShare?.({files:[file]})){
+    // the share sheet opens only straight from a touch, so the finished file gets its own button. Chrome and Edge
+    // (they have userAgentData) say yes to any file but pass on only some kinds: there, «Del …» would just download.
+    const passedOn=!navigator.userAgentData||/\.pdf$/i.test(filename);
+    if(passedOn&&navigator.canShare?.({files:[file]})){
       card.append(button('Del …',async()=>{
         try{await navigator.share({files:[file]});close();done({status:'saved'});}
         catch(e){if(e.name!=='AbortError'){console.error(e);save();}}

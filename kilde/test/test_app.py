@@ -337,6 +337,45 @@ async def playing(browser, url, songs, shots):
         return{same:times(plain)===times(paused),notes:plain.melody.length};}""")
     check('pustetegn og pauser ved nytt avsnitt forskyver ikke melodien', held['same'] and held['notes'] > 0, held)
 
+    # a way out that is always there: «Avslutt» in the box and in the small bar, and Esc
+    async def opened():
+        if await page.evaluate('browsing()'):
+            await page.click('#back')
+        await page.click('#play-open')
+        await page.wait_for_function("play.tune&&!/Gjør klar/.test(document.querySelector('#pl-note').textContent)", timeout=60000)
+
+    gone = "!play.open&&!play.run&&document.querySelector('#player').hidden&&!document.querySelector('#tools').hidden"
+    await page.evaluate('closePlayer()')
+    await opened()
+    await page.click('#pl-end')
+    check('«Avslutt» i boksen lukker', await page.evaluate(gone))
+    await opened()
+    await page.click('#pl-go')
+    await started()
+    check('«Avslutt» står i den lille linja mens det spiller', await page.locator('#pl-quit').is_visible())
+    await page.click('#pl-quit')
+    check('og stopper og lukker', await page.evaluate(gone) and await page.locator('.now').count() == 0)
+    await opened()
+    await tap(2)
+    await page.click('#pl-set')
+    await page.keyboard.press('Escape')
+    check('Esc lukker avspillingen', await page.evaluate(gone))
+    await opened()
+    await page.click('#pl-tabs [data-tab=click]')
+    await page.click('#pl-go')
+    await page.wait_for_timeout(600)
+    for width, height, name in [(390, 844, 'telefon'), (834, 1110, 'ipad')]:
+        await page.set_viewport_size({'width': width, 'height': height})
+        await page.wait_for_timeout(500)
+        box = await page.locator('#player').bounding_box()
+        end = await page.locator('#pl-quit, #pl-end').filter(visible=True).bounding_box()
+        check(f'«Avslutt» er på skjermen ({name})', box['x'] >= 0 and box['x'] + box['width'] <= width + 1
+              and end['x'] >= 0 and end['x'] + end['width'] <= width + 1, (box, end))
+        await page.screenshot(path=str(shots / f'39-avslutt-{name}.png'))
+    await page.keyboard.press('Escape')
+    check('Esc avslutter metronomen også', await page.evaluate(gone))
+    await page.evaluate("try{localStorage.setItem('noteapp-tab','play')}catch(e){};play.tab='play'")
+
     await page.click('#back')
     check('tilbake til lista: stille', await page.evaluate('!play.run&&!play.open'))
     check('ingen feil i konsollen under avspilling', not errors, errors[:5])
@@ -970,6 +1009,44 @@ async def arranging(browser, url, songs, shots):
     await page.evaluate("remove(songs.find(s=>s.title==='Midt'))")
     await page.wait_for_timeout(900)
 
+    print('Velg slag og 16-deler')
+    await new('Slag', 'C', 'F')
+    beat = lambda name: editor.get_by_label(name, exact=True)
+    first = "Skjema.build(Skjema.state(),hb).data.bars[0]"
+    onsets = lambda: page.evaluate(first + '.chords.map(c=>c.at)')
+    check('«+ Samme takt» og «Ny takt»-valget er borte', await editor.get_by_text('Samme takt').count() == 0)
+    await editor.locator('[aria-label="Takt 1"]').click()
+    await beat('Slag 3').click()
+    check('et tomt slag venter på en akkord', await editor.get_by_text('Ny akkord på slag 3').count() == 1 and await onsets() == [0])
+    await chart_press(page, 'G')
+    check('og akkorden havner der', await onsets() == [0, 960], await onsets())
+    async def drag(a, b):
+        await carry(await middle(f'#chart-editor [aria-label="{a}"]'), await middle(f'#chart-editor [aria-label="{b}"]'))
+    await drag('Slag 3', 'Slag 4')
+    check('en akkord kan dras til et annet slag', await onsets() == [0, 1440], await onsets())
+    await chart_press(page, '16-deler')
+    check('«16-deler» gir 16 plasser', await editor.locator('[data-beat]').count() == 16)
+    await beat('Slag 2-a').click()
+    await chart_press(page, 'Am')
+    check('en akkord på en 16-del', await onsets() == [0, 840, 1440], await onsets())
+    check('rytmen står under akkordene, med 16-del', await page.evaluate(first + ".rhythm.some(n=>n.type==='16th')"))
+    await page.screenshot(path=str(shots / '95-16-deler.png'))
+    await page.set_viewport_size({'width': 1180, 'height': 820})
+    await page.wait_for_timeout(600)
+    await page.screenshot(path=str(shots / '96-16-liggende.png'))
+    await page.set_viewport_size({'width': 390, 'height': 844})
+    await page.wait_for_timeout(600)
+    await page.screenshot(path=str(shots / '97-16-telefon.png'))
+    await page.set_viewport_size({'width': 834, 'height': 1110})
+    await page.wait_for_timeout(600)
+    await done()
+    await settled(page)
+    await page.screenshot(path=str(shots / '98-16-arket.png'))
+    xml = await page.evaluate("async()=>(await(await JSZip.loadAsync(view.song.rec.z,{base64:true})).file('score.xml').async('string'))")
+    check('16-delen er med i fila', '<type>16th</type>' in xml)
+    await page.evaluate("remove(songs.find(s=>s.title==='Slag'))")
+    await page.wait_for_timeout(900)
+
     print('Uten tittel')
     await new('', 'C')
     check('et skjema uten tittel heter «Ny låt»', await editor.get_by_text('Ny låt', exact=True).count() >= 1)
@@ -1516,16 +1593,23 @@ async def practice(browser, url, songs, shots):
     # where the device can share, both files can go straight to another app (Logic, forScore)
     await page.evaluate("window.shared=[];navigator.canShare=d=>!!d?.files?.length;"
                         "navigator.share=async d=>{window.shared.push([d.files[0].name.split('.').pop(),d.files[0].type])};true")
+    # Chrome and Edge pass on a PDF, but not a MIDI file: there «Del …» would do the same as «Last ned»
+    for selector, wanted in [('#pdf', ['Del …', 'Last ned']), ('#midi', ['Last ned'])]:
+        await beside(lambda: press(selector))
+        offered = await page.locator('.filesheet button').all_inner_texts()
+        check(f'i Chrome: {" og ".join(wanted)} for {selector[1:].upper()}', offered == wanted, offered)
+        await page.keyboard.press('Escape')
+    await page.evaluate("Object.defineProperty(navigator,'userAgentData',{value:undefined,configurable:true});true")
     for selector in ['#pdf', '#midi']:
         await beside(lambda: press(selector))
         offered = await page.locator('.filesheet button').all_inner_texts()
-        check(f'«Del …» står over «Last ned» for {selector[1:].upper()}', offered == ['Del …', 'Last ned'], offered)
+        check(f'på iPad: «Del …» står over «Last ned» for {selector[1:].upper()}', offered == ['Del …', 'Last ned'], offered)
         await page.locator('.filesheet button', has_text='Del').click()
         await page.wait_for_timeout(300)
     shared = await page.evaluate('window.shared')
     check('og fila gis videre med riktig type', shared == [['pdf', 'application/pdf'], ['mid', 'audio/midi']]
           and await page.locator('.filesheet').count() == 0, shared)
-    await page.evaluate('delete navigator.canShare;delete navigator.share')
+    await page.evaluate('delete navigator.canShare;delete navigator.share;delete navigator.userAgentData')
     await settings(page)
     async with page.expect_download() as wait:
         await page.click('#backup')
@@ -1915,6 +1999,47 @@ async def correcting(browser, url, songs, shots):
         await page.wait_for_function('!drawing', timeout=60000)
         await page.evaluate("document.getElementById('edit').click()")
         await page.wait_for_timeout(1000)
+
+    # on a wide screen the sheet stays in the middle, and the next chord can be touched while the keys are up
+    for width, height in [(1440, 900), (1180, 820)]:
+        print(f'Mac og liggende {width}×{height}')
+        await page.set_viewport_size({'width': width, 'height': height})
+        await page.wait_for_timeout(600)
+        for mode, button in [('notes', '#m-notes'), ('chords', '#m-chords')]:
+            await page.click(button)
+            await settled(page)
+            if not await page.evaluate('view.editing'):
+                await page.evaluate("$('edit').click()")
+            await page.wait_for_timeout(1500)
+            off = "(()=>{const s=$('stage').getBoundingClientRect(),p=[...$('spread').children].filter(x=>x.offsetWidth),a=p[0].getBoundingClientRect(),z=p.at(-1).getBoundingClientRect();return Math.round((a.left+z.right)/2-(s.left+s.right)/2)})()"
+            spot = lambda n: page.evaluate('''n=>{const info=infoNow(),all=info.hits[0].flatMap(h=>h.chords.map(c=>({h,c}))),{h,c}=all[n],fit=fitOf(info.page),
+                r=view.pages[0].getBoundingClientRect();return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}''', n)
+            check(f'{mode}: arket står midt på før man trykker', abs(await page.evaluate(off)) <= 2, await page.evaluate(off))
+            seen = []
+            for n in (0, 1, 0):
+                await page.mouse.click(*await spot(n))
+                await page.wait_for_timeout(400)
+                seen.append(await page.locator('#editor').is_visible() and await page.locator('.mark').count() == 1
+                            and await page.evaluate('spot.pos===infoNow().hits[0].flatMap(h=>h.chords)[%d].pos' % n))
+            check(f'{mode}: tre akkorder etter hverandre, tastaturet blir stående', all(seen), seen)
+            place = await page.evaluate("(()=>{const a=$('editor').getBoundingClientRect(),p=[...$('spread').children].filter(x=>x.offsetWidth).at(-1).getBoundingClientRect();return[Math.round(a.left-p.right),Math.round(innerWidth-a.right)]})()")
+            check(f'{mode}: tastaturet står ved siden av arket', place[0] >= 0 and place[1] >= 0, place)
+            moved = await page.evaluate(off)
+            # with room on both sides the sheet does not move at all
+            room = await page.evaluate("$('stage').clientWidth-view.pages[0].getBoundingClientRect().width*view.per")
+            if room >= 830:
+                check(f'{mode}: og arket står fremdeles midt på', abs(moved) <= 2, (moved, room))
+            else:
+                check(f'{mode}: arket gir bare plassen tastaturet trenger', moved <= 0 and -moved <= (816 - room) / 2 + 12, (moved, room))
+            lines = await page.evaluate("(()=>{const s=$('ed-where');return Math.round(s.getBoundingClientRect().height/parseFloat(getComputedStyle(s).fontSize))})()")
+            check(f'{mode}: «Takt …, slag …» står på én linje', lines <= 1, lines)
+            await page.screenshot(path=str(shots / f'c-mac-{mode}-{width}.png'))
+            await page.keyboard.press('Escape')
+            await page.wait_for_timeout(400)
+            check(f'{mode}: Esc lukker tastaturet', await page.locator('#editor').is_hidden() and await page.evaluate('view.editing'))
+            await page.evaluate("document.getElementById('edit').click()")
+            await page.wait_for_timeout(800)
+            check(f'{mode}: etterpå står arket midt på igjen', abs(await page.evaluate(off)) <= 2, await page.evaluate(off))
     check('ingen feil i konsollen', not errors, errors[:5])
     await context.close()
 

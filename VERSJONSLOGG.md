@@ -13,6 +13,12 @@ Lettere å finne fram i listene, og samme tastatur overalt.
 - Tonearten i setlisten er en tydelig knapp. ★ viser låtas egen toneart.
 - Ny «i» ved tittelen (og «Info» når du holder inne en låt): endre tittel og komponist, velg setlister eller slett låta.
 - «Rettelser» heter nå «Endringer».
+- «Velg slag»: trykk på et tomt slag og velg akkord, eller dra en akkord til et annet slag. «+ Samme takt» er borte.
+- «16-deler» under «Velg slag», med rytmen under akkordene, i avspillingen og i eksporten.
+- «Avslutt» stopper og lukker avspillingen og metronomen. Esc gjør det samme, og lukker også tastaturet.
+- Når du retter akkorder på en stor skjerm, blir arket stående, og du kan trykke på neste akkord med en gang.
+- «Del …» vises bare der den virker.
+- «sept» heter nå «septim».
 - Med knappene skjult fyller arket hele skjermen, uten grå kanter, og tegnene blir litt større.
 
 ## v.11 – 30.12.2026

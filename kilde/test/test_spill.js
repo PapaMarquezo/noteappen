@@ -201,6 +201,10 @@ same('metronomen teller slagene i takta', [[4, 4], [3, 4], [2, 4], [6, 8], [12, 
   .map(([n, d]) => S.meterOf({ n, d }).beats), [4, 3, 2, 2, 4, 4, 3]);
 same('og i 6/8 er slaget en punktert firedel', [S.meterOf({ n: 6, d: 8 }).main, S.meterOf({ n: 4, d: 4 }).main], [720, 480]);
 
+// a chord written on a sixteenth is struck there
+const sixteenth = S.arrange({ bars: [{ len: 1920, sig, carry: null, chords: [{ pos: 0, ...C }, { pos: 840, ...G7 }] }], order: [0] });
+for (const part of ['piano', 'bass']) same(`${part} slår til på 16-delen`, [...new Set(sixteenth.events.filter(e => e.part === part).map(e => e.t))], [0, 840]);
+
 // every sound the player asks for is in lyd/
 const fs = require('fs'), path = require('path');
 same('alle lydfilene finnes', S.files().filter(f => !fs.existsSync(path.join(__dirname, '../../lyd', f + '.mp3'))), []);
