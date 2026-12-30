@@ -2,6 +2,19 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.12.1 – 30.12.2026
+Rettingen ser ut som akkordskjemaet, og noen feil er rettet.
+- I liggende format står tastaturet for retting på samme plass og er like stort som i akkordskjemaet, og arket flytter
+  seg til venstre. Esc avslutter rettingen.
+- «Ferdig» står øverst til høyre. «Fjern», «Fra fila» og «Endringer» er knapper med bilde.
+- Zoom inn på arket med to fingre mens du retter. Tastaturet står i ro.
+- Akkorden du trykker på, høres når lyden er på.
+- Dur og Moll velges nå der du velger toneart, som ser ut som valget i setlisten.
+- Et trykk utenfor en sveipet rad lukker den bare.
+- En slettet låt tas også ut av setlistene. «Angre» setter den tilbake.
+- Avspillingen spiller riktig når haken over «1.» er kortere enn veien til repetisjonstegnet.
+- Retting som skal få Apple Pencil til å virke i setlistene igjen.
+
 ## v.12 – 30.12.2026
 Lettere å finne fram i listene, og samme tastatur overalt.
 - Retting av akkorder i innlagte låter har samme tastatur som akkordskjemaet. I liggende format står det ved siden

@@ -55,7 +55,7 @@ li .swipe button.up{background:var(--desk);color:var(--ink)}
 li .swipe button svg{flex:none;width:21px;height:21px}
 #song{max-width:none;display:flex;flex-direction:column;height:100vh;height:100dvh;gap:8px}
 #stage{flex:1;min-height:0;position:relative;overflow:auto}
-#spread{display:flex;gap:10px;justify-content:center;align-items:flex-start;user-select:none;-webkit-user-select:none}
+#spread{position:relative;transform-origin:0 0;display:flex;gap:10px;justify-content:center;align-items:flex-start;user-select:none;-webkit-user-select:none}
 .slot{overflow:hidden;background:var(--paper);box-shadow:0 1px 6px rgba(0,0,0,.18);flex:none}
 .paper{width:794px;height:1123px;background:var(--paper);overflow:hidden;transform-origin:0 0}
 .paper img{display:block;width:100%;height:100%}
@@ -172,10 +172,8 @@ button.icon svg{display:block}
 .pitch .big{width:68px;padding:0;font-size:34px;font-weight:700;background:var(--desk)}
 .pitch .oct{width:56px;padding:0;font-size:20px;line-height:1.1}
 .pitch small{display:block;font-size:13px;color:var(--soft);line-height:1.1}
-.keybox{position:relative;width:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.pitch .keybox{width:112px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent}
 .keybox b{font:400 29px/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
-.keybox select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
-.keybox:focus-within{outline:3px solid var(--blue);outline-offset:-3px}
 #tools .edge{padding:0 16px;border-radius:24px;font-size:16px;box-shadow:0 2px 10px rgba(17,19,22,.14)}
 #reads{font-size:13px}
 .pages{min-height:0}
@@ -183,6 +181,18 @@ button.icon svg{display:block}
 .pages button.song{color:var(--blue);background:#e3e9f6}
 #pno{font-size:15px;color:var(--soft);white-space:nowrap;padding:0 2px}
 #edit-row .note{flex:1 1 14em}
+/* while correcting: «Ferdig» at the top, and no transposing. Beside the sheet the keys have a place of their own, as in the chart editor */
+#done-edit{height:48px;padding:0 18px;border-radius:24px;background:var(--blue);color:#fff;font-weight:700}
+#song.editing #tools :is(.pitch,.left){display:none}
+#song.editing #tools>.right{grid-column:-2/-1}
+#song.editing:not(.paged) #tools{display:none}
+#song.dock :is(#stage,#tools){margin-left:var(--dock-l);margin-right:var(--dock-r)}
+#song.dock #edit-row{display:none}
+.panel.pad.dock{max-width:none;border-radius:22px}
+/* two fingers on the sheet make the sheet alone larger: the page is never zoomed, so the keys stay where they are */
+#song.editing #stage,#song.editing #stage *{touch-action:none}
+#song.editing #stage.zoomed{overflow:hidden}
+#song.editing .panel,#song.editing .panel *{touch-action:pan-y}
 @media (max-width:1000px){#tools.oct #orig .long{display:none}#pno .long{display:none}}
 @media (max-width:800px){.pages .long{display:none}}
 @media (max-width:620px){
@@ -196,7 +206,7 @@ button.icon svg{display:block}
 .pitch{grid-column:1/-1;grid-row:1;justify-self:center}
 #tools>.left{grid-column:1;grid-row:2}
 #tools>.right{grid-column:2;grid-row:2}
-.pitch .big{width:56px}.pitch .oct{width:46px}.keybox{width:92px}
+.pitch .big{width:56px}.pitch .oct{width:46px}.pitch .keybox{width:92px}
 #player.mini{flex-wrap:wrap;justify-content:center}
 #player.mini #pl-where{min-width:0}
 #player.mini #pl-beats{gap:8px;padding:0 4px}#player.mini #pl-beats b{width:11px;height:11px}
@@ -248,24 +258,25 @@ button.icon svg{display:block}
 .pad button{background:var(--desk);border-radius:12px;padding:0 12px;white-space:nowrap}
 .pad-top #ed-prev,.pad-top #ed-next{width:56px;padding:0;font-size:24px}
 .pad-where{flex:1;min-width:0;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
-/* beside the sheet the keys are narrow: the chord and where it is have a line of their own */
-.pad.side .pad-top{flex-wrap:wrap}
-.pad.side .pad-where{order:-1;flex-basis:100%}
-.pad.side #ed-undo{margin-left:auto}
-.pad.side .pad-top{gap:6px}
-.pad.side #ed-prev,.pad.side #ed-next,.pad.side #ed-sound{width:48px}
-.pad.side .pad-top #ed-close{padding:0 14px}
+#editor>.pad-where{flex:none;min-height:32px;padding:0 2px}
+#editor .pad-top #ed-undo{margin-left:auto}
+/* beside the sheet the keys are narrow, and stand in three lines: signs, endings, and the rest */
+.pad.side #ed-mods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.pad.side #ed-mods .seg{grid-column:span 4}
+.pad.side #ed-mods>button:nth-child(n+4){grid-column:span 2}
+.pad.side #ed-mods>button.wide{grid-column:span 3}
 /* the list of changes has its name and «Ferdig» on one line */
 #fixes.pad .pad-top{flex-wrap:nowrap}
 #fixes.pad .pad-top .pad-where{order:0;flex-basis:auto}
 .pad-where b{font:400 26px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad-where span{font-size:15px;color:var(--soft)}
 .pad-top #ed-sound{width:56px;padding:0;display:flex;align-items:center;justify-content:center}
-.pad-top #ed-close,.pad-top #fx-close{flex:none;padding:0 18px;border-radius:24px;background:var(--blue);color:#fff;font-weight:700}
+.pad-top #fx-close{flex:none;padding:0 18px;border-radius:24px;background:var(--blue);color:#fff;font-weight:700}
+.pad-top #fx-close.plain{background:var(--desk);color:inherit}
 /* the keys lie over the row under the sheet: nothing of it sticks out beside them */
 body:has(:is(#editor,#fixes):not([hidden]):not(.side)) :is(#edit-row,#tools){visibility:hidden}
-/* a phone: the chord and where it is have a line of their own, and the long names fit their keys */
-@media(max-width:599px){#ed-beats>div{flex-basis:calc(50% - 3px)}.pad .pad-top{flex-wrap:wrap}.pad .pad-top .pad-where{order:-1;flex-basis:100%}.pad .pad-top{gap:6px}.pad .pad-top #ed-prev,.pad .pad-top #ed-next,.pad .pad-top #ed-sound{width:48px}.pad .pad-top #ed-undo{margin-left:auto}.pad .pad-top #ed-close{padding:0 16px}.pad #ed-keys button{font-size:20px !important;letter-spacing:-.3px}}
+/* a phone: the beats in two rows, and the long names fit their keys */
+@media(max-width:599px){#ed-beats>div{flex-basis:calc(50% - 3px)}.pad .pad-top{gap:6px}.pad .pad-top #ed-prev,.pad .pad-top #ed-next,.pad .pad-top #ed-sound{width:48px}.panel.pad #ed-keys button{height:52px;font-size:20px !important;letter-spacing:-.3px}.panel.pad #ed-beats button{height:46px}.panel.pad #ed-acts button{height:56px}.pad #ed-mods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}.pad #ed-mods .seg{grid-column:span 4}.pad #ed-mods>button:nth-child(n+4){grid-column:span 2}.pad #ed-mods>button.wide{grid-column:span 3}}
 .pad button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
 #ed-keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .pad #ed-keys button{min-width:0;height:64px;padding:0;border-radius:14px;background:#eef0f3;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
@@ -290,8 +301,8 @@ body:has(:is(#editor,#fixes):not([hidden]):not(.side)) :is(#edit-row,#tools){vis
 #ed-mods .seg{flex:2 0 132px;border-radius:14px}
 .pad #ed-mods .seg button{flex:1;min-width:0;padding:0;border-radius:11px;background:transparent}
 .pad #ed-mods .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
-#ed-acts{display:flex;gap:8px;border-top:1px solid var(--desk);padding-top:10px}
-.pad #ed-acts button{flex:1;min-width:0;background:#f4f5f7;padding:0 4px}
+#ed-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--desk);padding-top:10px}
+.pad #ed-acts button{height:66px;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;font-size:15px}
 #fx-list{margin:0}
 #fx-list li{flex:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;margin:0 0 6px;border:0;border-radius:14px;background:#f4f5f7}
 #fx-list li span{flex:1;min-width:0}
@@ -348,6 +359,10 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
 #about .box #about-sets button[aria-pressed]{background:transparent;box-shadow:none;color:var(--ink);font-weight:400}
 #about #about-del{background:#fff;color:#a11;box-shadow:inset 0 0 0 1.5px #a11;font-weight:700;min-height:52px}
 #keys-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#keys-mode[hidden]{display:none}
+.box #keys-mode{border-radius:14px;padding:3px}
+.box #keys-mode button{flex:1;border-radius:11px;background:transparent}
+.box #keys-mode button[aria-pressed="true"]{background:#fff}
 .box #keys-grid button{min-width:0;height:56px;padding:0;background:#eef0f3;font:400 22px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .box #keys-grid button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
 #set-reset{display:block;min-height:44px;margin:14px 4px 0;padding:0 18px;border-radius:22px;font-size:16px}
@@ -364,7 +379,9 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
 /* the lists: a panel from the side, under the buttons at the top, over the song or the first screen */
 :where(#lib) button,:where(#lib) select{background:var(--desk)}
 #lib{position:fixed;left:0;top:var(--under,76px);bottom:0;width:min(440px,100%);max-width:none;margin:0;padding:0;background:#fff;display:flex;flex-direction:column;overflow:hidden;z-index:20;border-radius:0 22px 0 0;box-shadow:6px 0 28px rgba(17,19,22,.24);animation:slide .2s ease-out}
-#lib-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px 96px}
+#lib-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px 96px;touch-action:pan-y}
+#scrim,#lib{touch-action:none}
+#lib-scroll.still{touch-action:none}
 @keyframes slide{from{transform:translateX(-100%)}}
 @media (prefers-reduced-motion:reduce){#lib{animation:none}}
 #scrim{position:fixed;left:0;right:0;top:var(--under,76px);bottom:0;z-index:19;width:100%;padding:0;border-radius:0;background:rgba(17,19,22,.34)}
@@ -438,7 +455,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
   <button class="fab" id="set-more" aria-label="Legg til låter" title="Legg til låter" hidden><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
 </div>
 
-<div class="over" id="keys" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="keys-title"><div class="head"><b id="keys-title"></b><button id="keys-close" aria-label="Lukk">✕</button></div><div id="keys-grid"></div><p class="note">★ er låtas egen toneart. Byttet gjelder bare denne setlisten.</p></div></div>
+<div class="over" id="keys" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="keys-title"><div class="head"><b id="keys-title"></b><button id="keys-close" aria-label="Lukk">✕</button></div><div class="seg" id="keys-mode" role="group" aria-label="Dur eller moll" hidden><button data-minor="">Dur</button><button data-minor="1">Moll</button></div><div id="keys-grid"></div><p class="note">★ er låtas egen toneart.<span id="keys-only"> Byttet gjelder bare denne setlisten.</span></p></div></div>
 <div class="over" id="about" hidden><div class="box" role="dialog" aria-modal="true" aria-label="Om låta"><div class="head"><b>Om låta</b><button id="about-done" class="primary">Ferdig</button></div>
   <label>Tittel<input id="about-title" maxlength="200" autocomplete="off" enterkeyhint="done"></label>
   <label>Komponist<input id="about-composer" maxlength="300" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label>
@@ -454,6 +471,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <div class="seg"><button id="m-notes">Noter</button><button id="m-chords">Akkorder</button></div>
       <button class="icon" id="play-open" aria-label="Avspilling" title="Avspilling" aria-pressed="false" hidden><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><path d="M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"></path></svg></button>
       <button class="icon" id="more-open" aria-label="Flere valg" title="Flere valg" aria-expanded="false" aria-controls="more"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+      <button id="done-edit" hidden>Ferdig</button>
     </div>
   </div>
   <div id="stage"><div class="msg" id="busy" hidden></div><div id="spread"></div>
@@ -471,14 +489,13 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
   </div>
   <div class="bar" id="edit-row" hidden>
     <span class="note" id="hint">Trykk på en akkord eller en ring.</span>
-    <span id="mode-group" class="group" hidden><button id="as-major">Dur</button><button id="as-minor">Moll</button></span>
   </div>
   <div class="bar" id="tools">
     <div class="left"><button class="edge" id="orig" hidden></button><span class="note" id="reads" hidden></span></div>
     <div class="pitch">
       <button class="oct" id="oct-down" aria-label="Oktav ned"><small>oktav</small>↓</button>
       <button class="big" id="down" aria-label="Ned en halvtone">−</button>
-      <label class="keybox"><small id="key-label">Toneart</small><b id="key-shown"></b><select id="key" aria-label="Toneart"></select></label>
+      <button class="keybox" id="key" aria-haspopup="dialog" title="Velg toneart"><small id="key-label">Toneart</small><b id="key-shown"></b></button>
       <button class="big" id="up" aria-label="Opp en halvtone">+</button>
       <button class="oct" id="oct-up" aria-label="Oktav opp"><small>oktav</small>↑</button>
     </div>
@@ -521,11 +538,9 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
     </div>
   </div>
   <div class="panel pad" id="editor" hidden>
-    <div class="pad-top"><button id="ed-prev" aria-label="Slaget før">‹</button><button id="ed-next" aria-label="Slaget etter">›</button>
-      <div class="pad-where"><b id="ed-chord"></b><span id="ed-where"></span></div>
-      <button id="ed-sound" aria-label="Lyd på akkordene" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path id="ed-waves"></path></svg></button>
-      <button id="ed-undo">↶ Angre</button><button id="ed-close">Ferdig</button></div>
+    <div class="pad-where"><b id="ed-chord"></b><span id="ed-where"></span></div>
     <div id="ed-beats" role="group" aria-label="Velg slag"></div>
+    <div class="pad-top"><button id="ed-sound" aria-label="Lyd på akkordene" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path id="ed-waves"></path></svg></button><button id="ed-prev" aria-label="Slaget før">‹</button><button id="ed-next" aria-label="Slaget etter">›</button><button id="ed-undo">↶ Angre</button></div>
     <div id="ed-bassline" hidden><b id="ed-basstitle"></b><button id="ed-nobass">Uten bass</button></div>
     <div id="ed-keys"></div>
     <div id="ed-basskeys" hidden></div>
@@ -533,7 +548,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
     <form id="ed-type" hidden><input id="ed-text" aria-label="Skriv akkord" placeholder="Skriv akkord, f.eks. C7♭9♯11" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="ed-use">Bruk</button></form>
     <div class="note" id="ed-msg" role="status" hidden></div>
     <div id="ed-mods"></div>
-    <div id="ed-acts"><button id="ed-del">Fjern akkord</button><button id="ed-reset">Tilbake til fila</button><button id="ed-list">Endringer</button></div>
+    <div id="ed-acts"><button id="ed-del" aria-label="Fjern akkord"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="12" r="9.5"></circle><path d="M10.5 12h9"></path></svg><span>Fjern</span></button><button id="ed-reset" aria-label="Tilbake til fila"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9H5V3M5.5 9a9.5 9.5 0 1 1 0 6"></path></svg><span>Fra fila</span></button><button id="ed-list"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h13M11 12h13M11 18h13M6 6h.01M6 12h.01M6 18h.01"></path></svg><span id="ed-count">Endringer</span></button></div>
   </div>
   <div class="panel pad" id="fixes" hidden>
     <div class="pad-top"><div class="pad-where"><b>Endringer</b><span>Fila di endres ikke.</span></div><button id="fx-close">Ferdig</button></div>
@@ -3154,6 +3169,7 @@ function layout(){
   document.querySelector('meta[name=theme-color]')?.setAttribute('content',full?'#ffffff':'#e4e6ea');
   // on the whole screen the empty margins are left outside it, so what is on each page must be known first
   if(full&&view.pages.some(p=>!p.ink)){const pages=view.pages;Promise.all(pages.map(measure)).then(()=>{if(pages===view.pages)layout();});return;}
+  $('song').classList.toggle('paged',n>1);
   const W=$('stage').clientWidth-(full?0:2),H=Math.max(420,$('stage').clientHeight-(full?0:4)),ratio=794/1123;
   view.per=n>1&&W>=2*H*ratio+10?2:1;
   const width=Math.floor(Math.min(H*ratio,W/view.per-(view.per>1?5:0)));
@@ -3177,6 +3193,7 @@ function layout(){
   $('next').classList.toggle('song',after);$('next').setAttribute('aria-label',after?'Neste låt':'Neste side');
   $('prev').classList.toggle('song',before);$('prev').setAttribute('aria-label',before?'Forrige låt':'Forrige side');
   $('prev').disabled=!view.page&&neighbour(-1)==null;$('next').disabled=last>=n&&neighbour(1)==null;
+  fillDock();
 }
 // how far out the signs of a page reach, in the 794×1123 of the page (read from a small copy of it)
 async function measure(paper){
@@ -3205,7 +3222,7 @@ const turn=d=>{
   if(!view.song){if(!$('guide').hidden)hint('Velg en låt først');return;}
   if(!view.pages.length){if(view.failed)move(d);return;}
   const n=view.page+d*view.per;
-  if(n>=0&&n<view.pages.length){closePanels();view.page=n;layout();$('stage').scrollTop=0;}
+  if(n>=0&&n<view.pages.length){closePanels();unzoom();view.page=n;layout();$('stage').scrollTop=0;}
   else move(d);
 };
 const move=d=>{const i=neighbour(d);if(i!=null)openItem(view.set.id,i,d<0);};
@@ -3228,12 +3245,11 @@ function sync(){
   $('oct-down').hidden=$('oct-up').hidden=!octaves;$('tools').classList.toggle('oct',octaves);
   $('key-label').textContent=instrument==='C'?'Toneart':'Klinger';
   $('reads').hidden=instrument==='C';$('reads').textContent=`${INSTRUMENT_NAME[instrument]}-instr. leser ${keyName(written(),view.song.minor)}`;
-  keyOptions(view.song.minor);
   // away from the key of the song, one tap leads back
   const home=view.song.orig;$('orig').hidden=view.key===home;$('orig').innerHTML=`↺ <span class="long">Tilbake til </span>${esc(keyName(home,view.song.minor))}`;
   $('oct-down').disabled=view.octave<0;$('oct-up').disabled=view.octave>0;
   $('m-chords').hidden=!view.song.views.includes('chords');$('play-open').hidden=!(window.Spill&&Sound);
-  $('key').value=view.key;$('key-shown').textContent=keyName(view.key,view.song.minor);$('easy').setAttribute('aria-pressed',view.easy);$('full').setAttribute('aria-pressed',!view.easy);
+  $('key').disabled=false;$('key-shown').textContent=keyName(view.key,view.song.minor);$('easy').setAttribute('aria-pressed',view.easy);$('full').setAttribute('aria-pressed',!view.easy);
   $('m-notes').setAttribute('aria-pressed',view.mode==='notes'||view.mode==='score');$('m-chords').setAttribute('aria-pressed',view.mode==='chords');
   for(const g of document.querySelectorAll('.chordonly'))g.hidden=view.mode==='notes'||view.mode==='score';
   const zoom=view.song.zoom||0;$('size-group').hidden=view.mode!=='chords';
@@ -3249,12 +3265,12 @@ function sync(){
   const fixed=view.mode==='sheet'||view.mode==='score'&&!view.song.pdfData;
   const editing=view.editing&&!fixed,count=fixCount();
   // while editing, what belongs to it is out on a line of its own; otherwise it is kept under «⋯»
-  if(editing)$('edit-row').append($('fx-open'),$('edit'));else $('edit-group').lastElementChild.prepend($('edit'),$('fx-open'));
+  if(editing)$('edit-row').append($('fx-open'));else $('edit').after($('fx-open'));
   $('edit-row').hidden=!editing;$('edit').hidden=fixed;
-  $('edit').textContent=editing?'Ferdig':'Rediger akkorder';$('edit').setAttribute('aria-pressed',editing);
-  $('mode-group').hidden=!editing||!canEdit;
-  $('as-major').setAttribute('aria-pressed',!view.song.minor);$('as-minor').setAttribute('aria-pressed',!!view.song.minor);
+  $('done-edit').hidden=!editing;$('more-open').hidden=editing;
   $('song').classList.toggle('editing',editing);
+  if(!editing)unzoom();
+  docking();
   $('play-open').hidden=editing||!(window.Spill&&Sound);
   $('fx-open').hidden=!count;$('fx-open').textContent=`Endringer (${count})`;
   nameLine();
@@ -3314,8 +3330,7 @@ async function setMinor(minor){
   if(db)try{await db.doc('songs/'+rec.id).set(slim(rec));}catch(e){console.error(e);busy('Ikke lagret. Gjelder til du lukker siden.');}
 }
 $('orig').onclick=()=>setKey(view.song.orig);
-$('as-major').onclick=()=>setMinor(false);$('as-minor').onclick=()=>setMinor(true);
-const setMode=m=>{if(view.mode===m)return;closePanels();closeMenu();view.mode=m;view.page=0;$('spread').textContent='';busy('');sync();render();};
+const setMode=m=>{if(view.mode===m)return;closePanels();unzoom();closeMenu();view.mode=m;view.page=0;$('spread').textContent='';busy('');sync();render();};
 // the last few songs opened are kept ready, so that going back and forth in a setlist is immediate
 const opened=new Map();
 const stampOf=rec=>JSON.stringify([rec.added,rec.updated,rec.orig,rec.z?.length,rec.m?.length,rec.pdf?.length,rec.parts,rec.edits,rec.minor]);
@@ -3386,7 +3401,7 @@ function openSong(rec,at){
   loadSong(rec).then(song=>{
     if(mine!==view.opening)return;
     view.song=song;
-    Object.assign(view,{key:at?.key??song.orig,octave:at?.octave??0,mode:modeFor(rec,song,at),page:at?.end?1e9:0,easy:easyFor(rec.id,at?.easy),editing:false,pages:[]});closePanels();closeMenu();
+    Object.assign(view,{key:at?.key??song.orig,octave:at?.octave??0,mode:modeFor(rec,song,at),page:at?.end?1e9:0,easy:easyFor(rec.id,at?.easy),editing:false,pages:[]});closePanels();unzoom();closeMenu();
     $('spread').textContent='';$('pno').textContent='';busy('');
     scrollTo(0,0);if(!awake||awake.released)stayAwake();
     sync();render();
@@ -3407,19 +3422,20 @@ function redraw(){
 // Nothing open: the buttons are there as they will be, and the first screen is where the sheet will be.
 function blank(){
   $('song-title').textContent='Noteappen';$('setpos').textContent='Velg en låt eller en setliste';$('about-open').hidden=true;
-  $('key-label').textContent=instrument==='C'?'Toneart':'Klinger';$('key-shown').textContent='–';$('key').innerHTML='';
+  $('key-label').textContent=instrument==='C'?'Toneart':'Klinger';$('key-shown').textContent='–';$('key').disabled=true;
   $('down').disabled=$('up').disabled=true;
   $('orig').hidden=$('reads').hidden=$('oct-down').hidden=$('oct-up').hidden=$('paging').hidden=$('edit-row').hidden=$('chord-group').hidden=true;
   $('tools').classList.remove('oct');$('tools').hidden=false;
   $('m-notes').hidden=$('m-chords').hidden=$('play-open').hidden=false;$('m-notes').parentElement.hidden=false;
   $('m-notes').setAttribute('aria-pressed',true);$('m-chords').setAttribute('aria-pressed',false);
+  $('done-edit').hidden=true;$('more-open').hidden=false;
   toolsButton();
 }
 // no song on the screen any more
 function noSong(){
   view.token++;view.opening=(view.opening||0)+1;closePlayer();closePanels();closeMenu();busy('');sleep();
-  Object.assign(view,{song:null,set:null,pages:[],failed:false,editing:false});
-  $('spread').textContent='';$('pno').textContent='';$('song').classList.remove('focus','editing');
+  Object.assign(view,{song:null,set:null,pages:[],failed:false,editing:false});unzoom();
+  $('spread').textContent='';$('pno').textContent='';$('song').classList.remove('focus','editing','dock','paged');
   document.querySelector('meta[name=theme-color]')?.setAttribute('content','#e4e6ea');
   blank();guide();
 }
@@ -3508,12 +3524,40 @@ function keepCharts(rec){
     if(charts.length)saveSet({id:OWN,kind:'setlist',name:'Egne akkordskjemaer',items:charts.map(ownItem)});
   }else if(rec&&!list.gone&&!list.items.some(x=>x.song===rec.id)){list.items.push(ownItem(rec));saveSet(list);}
 }
-// a chart that is deleted is taken out of its own list, and «Angre» puts it back where it stood
-function dropFromOwn(id){
-  const list=setById(OWN),at=list?list.items.findIndex(x=>x.song===id):-1;
-  if(at<0)return()=>{};
-  const[item]=list.items.splice(at,1);saveSet(list);
-  return()=>{const now=setById(OWN);if(now&&!now.items.some(x=>x.song===id)){now.items.splice(Math.min(at,now.items.length),0,item);saveSet(now);}};
+// A song that is deleted is out of every setlist, and «Angre» puts it back where it stood.
+function dropFromSets(id){
+  const out=[];
+  for(const set of lists()){
+    const gone=set.items.map((item,at)=>({item,at})).filter(x=>x.item.song===id);if(!gone.length)continue;
+    set.items=set.items.filter(x=>x.song!==id);out.push({set:set.id,gone});saveSet(set);
+  }
+  stands();
+  return()=>{
+    for(const{set,gone}of out){
+      const now=setById(set);if(!now||now.items.some(x=>x.song===id))continue;
+      for(const{item,at}of gone)now.items.splice(Math.min(at,now.items.length),0,item);
+      saveSet(now);
+    }
+    stands();
+  };
+}
+// where the song on the screen stands in the setlist it was opened from, after the list has changed
+function stands(){
+  if(!view.set||!view.song)return;
+  const i=setById(view.set.id)?.items.findIndex(x=>x.song===view.song.rec.id)??-1;
+  if(i<0)view.set=null;else view.set.index=i;
+  nameLine();
+}
+// Rows left from songs deleted earlier («Slettet låt») are cleared away: by the owner, and only from a library that
+// has been read as a whole.
+function sweepSets(){
+  if(!canEdit||window.NOTEAPP_VIEWER||!settled()||!songs.length)return;
+  const have=new Set(songs.map(x=>x.id));
+  for(const set of lists()){
+    const left=set.items.filter(x=>have.has(x.song));
+    if(left.length<set.items.length){set.items=left;saveSet(set);}
+  }
+  stands();
 }
 // once, when the library has been read from where it is kept (a copy on the device may not be the newest)
 let listed=false;
@@ -3690,18 +3734,29 @@ function swipes(li,acts){
     moved=false;
   },true);
 }
-document.addEventListener('pointerdown',e=>{if(swiped&&!swiped.contains(e.target))shut();},true);
-// The lists lie over the sheet. A drag on them that the list itself has no use for (it is short, or at its end) goes
-// nowhere: an iPad would else move what is behind.
-let panY=0;
+// The first tap outside an open row only shuts it: what is under the finger is not chosen until the next one.
+let shutting=false;
+document.addEventListener('pointerdown',e=>{shutting=!!swiped&&!swiped.contains(e.target);if(shutting)shut();},true);
+document.addEventListener('click',e=>{if(shutting){shutting=false;e.stopPropagation();e.preventDefault();}},true);
+// The lists lie over the sheet, and a drag on them that the list has no use for (it is short, or at its end) goes
+// nowhere. The styles see to that; the script only steps in for a finger that has really moved, so that a tap with a
+// finger or a pencil is never held back.
+let pan=null;
 for(const id of['lib','scrim']){
-  $(id).addEventListener('touchstart',e=>{panY=e.touches[0].clientY;},{passive:true});
+  $(id).addEventListener('touchstart',e=>{const t=e.touches[0];pan={x:t.clientX,y:t.clientY,last:t.clientY,moved:false};},{passive:true});
   $(id).addEventListener('touchmove',e=>{
-    const box=$('lib-scroll'),down=e.touches[0].clientY-panY;panY=e.touches[0].clientY;
+    if(!pan)return;
+    const t=e.touches[0],box=$('lib-scroll'),down=t.clientY-pan.last;pan.last=t.clientY;
+    if(!pan.moved&&Math.hypot(t.clientX-pan.x,t.clientY-pan.y)<10)return;
+    pan.moved=true;
     const scrolls=box.contains(e.target)&&(down>0?box.scrollTop>0:box.scrollTop+box.clientHeight<box.scrollHeight-1);
     if(!scrolls&&e.cancelable)e.preventDefault();
   },{passive:false});
 }
+// a list that has nothing to scroll takes no drag at all
+const still=()=>{const box=$('lib-scroll');box.classList.toggle('still',box.scrollHeight<=box.clientHeight+1);};
+new MutationObserver(still).observe($('lib-scroll'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style']});
+new ResizeObserver(still).observe($('lib-scroll'));
 // out of a setlist, not out of the library; it can be put back where it was
 async function takeOut(id,song,title,li){
   await leave(li);
@@ -3808,27 +3863,42 @@ function renderItems(set){
   else if(!items.children.length)empty(items,'Ingen treff.');
 }
 // The keys to choose from for one song of a setlist: the twelve, with the song's own marked
-function pickKey(id,i){
-  const set=setById(id),item=set?.items[i],rec=item&&songById(item.song);if(!rec||!canEdit)return;
-  shut();
-  const minor=minorOf(rec),orig=item.orig??rec.orig,now=item.key??orig;
+// the twelve keys of a mode, with ★ on the song's own: for a song in a setlist, and for the song on the screen
+function keyGrid(title,minor,orig,now,choose){
   const twelve=minor?PREF.map((f,n)=>{const k=PREF[(n+3)%12];return k===6?-6:k;}):PREF;
   const grid=$('keys-grid');grid.textContent='';
-  $('keys-title').textContent=rec.title;
+  $('keys-title').textContent=title;
   for(const f of twelve){
     // written the way this song has it, where one key has two names
     const k=[orig,now].find(x=>x!=null&&x!==f&&Math.abs(x-f)===12)??f;
-    button(grid,keyName(k,minor)+(k===orig?' ★':''),'',()=>{
-      $('keys').hidden=true;
-      const s=setById(id),it=s?.items[i];if(!it||it.song!==rec.id)return;
-      // the key of the song itself is not stored: the setlist follows the song
-      it.key=k===orig?null:k;saveSet(s);
-      // the song on the screen changes with it
-      if(view.song?.rec.id===rec.id&&view.set?.id===id&&view.set.index===i){const where=browsing()?libView:null;openSong(rec,choice(id,it));if(where)openLib(where);}
-    }).setAttribute('aria-pressed',k===now);
+    button(grid,keyName(k,minor)+(k===orig?' ★':''),'',()=>{$('keys').hidden=true;choose(k);}).setAttribute('aria-pressed',k===now);
   }
   $('keys').hidden=false;
 }
+function pickKey(id,i){
+  const set=setById(id),item=set?.items[i],rec=item&&songById(item.song);if(!rec||!canEdit)return;
+  shut();
+  const orig=item.orig??rec.orig;
+  $('keys-mode').hidden=true;$('keys-only').hidden=false;
+  keyGrid(rec.title,minorOf(rec),orig,item.key??orig,k=>{
+    const s=setById(id),it=s?.items[i];if(!it||it.song!==rec.id)return;
+    // the key of the song itself is not stored: the setlist follows the song
+    it.key=k===orig?null:k;saveSet(s);
+    // the song on the screen changes with it
+    if(view.song?.rec.id===rec.id&&view.set?.id===id&&view.set.index===i){const where=browsing()?libView:null;openSong(rec,choice(id,it));if(where)openLib(where);}
+  });
+}
+// The key under the sheet: the same keys as in the setlist, and for the owner whether the song is in major or minor
+function pickSongKey(){
+  if(!view.song)return;
+  closeMenu();
+  const minor=!!view.song.minor;
+  $('keys-mode').hidden=!canEdit;$('keys-only').hidden=true;
+  for(const b of document.querySelectorAll('#keys-mode button'))b.setAttribute('aria-pressed',!!b.dataset.minor===minor);
+  keyGrid(view.song.title,minor,view.song.orig,view.key,k=>{if(k!==view.key)setKey(k);});
+}
+$('key').onclick=pickSongKey;
+for(const b of document.querySelectorAll('#keys-mode button'))b.onclick=async()=>{const done=setMinor(!!b.dataset.minor);pickSongKey();await done;};
 $('keys-close').onclick=()=>{$('keys').hidden=true;};
 $('keys').onclick=e=>{if(e.target===$('keys'))$('keys').hidden=true;};
 for(const b of document.querySelectorAll('#set-order button'))b.onclick=()=>setOrder(libView,b.dataset.order==='alpha');
@@ -4117,6 +4187,14 @@ document.addEventListener('keydown',e=>{
   // Esc gets you out: of the playing and the metronome first, then of the chord keys
   if(e.key==='Escape'&&view.song&&!browsing()){
     if(play.open){e.preventDefault();closePlayer();return;}
+    // beside the sheet the keys stay: Esc takes away what is opened over them, and then ends the correcting
+    if(docked()){
+      e.preventDefault();
+      if(!$('fixes').hidden)backToKeys();
+      else if(spot&&(spot.more||spot.bass)){spot.more=spot.bass=false;padDraw();}
+      else $('edit').click();
+      return;
+    }
     if(!$('editor').hidden||!$('fixes').hidden){e.preventDefault();closePanels();return;}
   }
   if(!view.song||browsing()||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||!$('editor').hidden||!$('fixes').hidden)return;
@@ -4133,9 +4211,6 @@ let awake=null;
 async function stayAwake(){try{awake=await navigator.wakeLock?.request('screen');}catch(e){}}
 function sleep(){awake?.release().catch(()=>{});awake=null;}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view.song)stayAwake();});
-// ★ marks the key the song is written in
-const keyOptions=minor=>{$('key').innerHTML=NAMES.map((n,i)=>`<option value="${i-7}">${keyName(i-7,minor)}${i-7===view.song?.orig?' ★':''}</option>`).join('');};
-$('key').onchange=e=>setKey(Number(e.target.value));
 $('down').onclick=()=>step(-1);$('up').onclick=()=>step(1);
 // «Mitt instrument» and the names of the notes are chosen under «⋯» (the instrument on the first screen too)
 function shownChoices(){
@@ -4214,6 +4289,22 @@ const Sound=window.AudioContext||window.webkitAudioContext;
 const canPlay=song=>!!window.Spill&&!!Sound&&(!song.kind||song.kind==='score'&&!!song.pdfData&&song.views.includes('chords'));
 // the melody and the order of the bars, asked of the note engine: the notes of the first instrument only,
 // and no sound from chord signs or rhythm slashes
+// A «1.» bracket that stops before the repeat sign: the engine would jump over the bars under the bracket only, and
+// play the rest of the ending once more. A player reads the first ending as going to the repeat sign.
+function longEndings(score){
+  const bars=kids(kids(score,'Staff')[0],'Measure');
+  const starts=bars.flatMap((m,i)=>[...m.querySelectorAll('Spanner[type="Volta"]')].filter(x=>kid(x,'next')).map(x=>({x,i})));
+  for(const{x,i}of starts){
+    const count=x.querySelector('next measures'),n=Number(count?.textContent);
+    const r=bars.findIndex((m,j)=>j>=i&&kid(m,'endRepeat'));
+    // only where the next ending starts right after the repeat sign
+    if(!n||r<i+n||!starts.some(s=>s.i===r+1)||starts.some(s=>s.i>i&&s.i<=r))continue;
+    const stop=[...(bars[i+n]?.querySelectorAll('Spanner[type="Volta"]')??[])].find(y=>kid(y,'prev')),to=bars[r+1]&&kid(bars[r+1],'voice');
+    if(!stop||!to)continue;
+    count.textContent=r+1-i;const back=stop.querySelector('prev measures');if(back)back.textContent=i-r-1;
+    to.prepend(stop);
+  }
+}
 async function engineTune(files,name){
   const copy={...files},doc=new DOMParser().parseFromString(files[name],'application/xml'),score=kid(doc.documentElement,'Score');
   const parts=kids(score,'Part'),mine=parts.find(p=>!isDrums(p))??parts[0],own=stavesOf(score,p=>p===mine);
@@ -4221,6 +4312,7 @@ async function engineTune(files,name){
     if(!own.has(staff.getAttribute('id'))||txt(note,'head')==='slash'){const off=doc.createElement('play');off.textContent='0';note.append(off);}
   // swing set in the file is noted and taken out: the engine plays straight, and the feel is made by the player
   const swung=Object.entries(copy).filter(([n])=>/\.ms[sc]x?$/.test(n)).map(([,s])=>s.match(/<swingUnit>([^<]+)<\/swingUnit>/)?.[1]).find(Boolean);
+  longEndings(score);
   for(const h of score.querySelectorAll('Harmony,FretDiagram,swing'))h.remove();
   for(const u of score.querySelectorAll('swingUnit'))u.textContent='';
   // A breath mark, a caesura and a section break make the engine stop the clock. The accompaniment counts the bars,
@@ -4656,7 +4748,7 @@ const infoNow=()=>(view.mode==='chords'?view.song.info.get(chartId()):view.mode=
   :view.mode==='score'?view.song.scoreInfo.get(written()):null)??(stale&&stale.song===view.song.rec.id&&stale.mode===view.mode?stale.info:null);
 const fixCount=()=>view.song?Object.keys(view.song.edits.full).length+Object.keys(view.song.edits.easy).length:0;
 function closePanels(){
-  spot=null;$('editor').hidden=true;$('fixes').hidden=true;$('spread').style.transform='';
+  spot=null;$('editor').hidden=true;$('fixes').hidden=true;shift=0;place();
   for(const m of document.querySelectorAll('.mark'))m.remove();
   for(const p of view.pages)p.querySelector('.mark')?.remove();
 }
@@ -4665,20 +4757,22 @@ const spotsIn=hit=>{const all=[...hit.chords.map(c=>c.pos),...hit.gone];for(let 
 const atIn=hit=>hit.xAt??(p=>hit.from+p/hit.len*hit.space);
 function editAt(e){
   const paper=e.target.closest('.paper'),info=infoNow();
-  if(!paper||!info){closePanels();return;}
+  // beside the sheet the keys stay where they are when the tap is not on a chord or in a bar
+  if(!paper||!info){if(!docked())closePanels();return;}
   // where the finger is on the page is read before anything moves
   const fit=fitOf(info.page),r=paper.getBoundingClientRect(),x=((e.clientX-r.left)/r.width*794-fit.left)/fit.k,y=(e.clientY-r.top)/r.height*1123/fit.k;
-  closePanels();
   const here=info.hits[view.pages.indexOf(paper)]??[];
   // a chord is picked by touching the symbol itself, even where it reaches into the next bar
   const off=(h,c)=>Math.hypot(Math.max(c.x-x,0,x-c.x-c.w),Math.max((c.y0??h.base-h.sp*2.4)-y,0,y-(c.y1??h.base+h.sp*.2)));
   const near=here.flatMap(h=>h.chords.map(c=>({h,pos:c.pos,d:off(h,c)}))).filter(n=>n.d<=n.h.sp*.4).sort((a,b)=>a.d-b.d)[0];
-  if(near){openSpot(near.h,near.pos);return;}
+  if(near){closePanels();openSpot(near.h,near.pos);heard(spot.now);return;}
   // anywhere else picks the nearest ring in the bar; where two lines overlap, the one nearest the finger
   const hit=here.filter(h=>x>=h.l&&x<h.r&&y>=h.top&&y<h.bottom).sort((a,b)=>Math.abs(y-a.base)-Math.abs(y-b.base))[0];
-  if(!hit)return;
+  if(!hit){if(!docked())closePanels();return;}
+  closePanels();
   const ring=p=>atIn(hit)(p)+hit.sp*.8;
   openSpot(hit,spotsIn(hit).reduce((a,b)=>Math.abs(x-ring(b))<Math.abs(x-ring(a))?b:a));
+  heard(spot.now);
 }
 // the places in order through the whole piece, to step between with the buttons
 function step1(d){
@@ -4690,7 +4784,7 @@ function step1(d){
     i=(next<0?all.length:next)-(d>0?1:0);
   }
   const to=all[i+d];
-  if(to){closePanels();openSpot(...to);}
+  if(to){closePanels();openSpot(...to);heard(spot.now);}
 }
 function openSpot(hit,pos){
   const info=infoNow(),page=info.hits.findIndex(list=>list.includes(hit));
@@ -4702,23 +4796,150 @@ function openSpot(hit,pos){
   holds(chord);
   $('ed-text').value='';padSay('');
   padDraw();
-  stand($('editor'),r.top+hit.base*fit.k/1123*r.height>innerHeight*.5?' top':'');
+  stand($('editor'),zoom.k===1&&r.top+hit.base*fit.k/1123*r.height>innerHeight*.5?' top':'');
   spot.hit=hit;spot.stands=$('editor').className; // where it stands when the keyboard of the iPad is away
   markSpot();
 }
 // The keys go where they do not cover the chord: beside the sheet if there is room, else above or below. The sheet
 // stays in the middle of the screen, and only gives way as far as the keys need. narrow: ' top' or '' (at the foot)
 function stand(panel,narrow){
+  if(docked()){dockPanel(panel);return;}
   const sheets=[...$('spread').children].filter(x=>x.offsetWidth);
-  const wide=sheets.length?sheets.at(-1).getBoundingClientRect().right-sheets[0].getBoundingClientRect().left:0;
+  const wide=sheets.length?sheets.at(-1).offsetLeft+sheets.at(-1).offsetWidth-sheets[0].offsetLeft:0; // without the zoom
   const stage=$('stage').getBoundingClientRect(),free=stage.width-wide-8,side=free>=400;
   panel.className='panel pad'+(side?' side':narrow);
-  const shift=side?Math.max(0,Math.min(free,816-free))/2:0,room=(stage.width-wide)/2+shift;
-  $('spread').style.transform=shift?'translateX(-'+shift+'px)':'';
-  panel.style.width=side?Math.min(room-20,460)+'px':'';
+  const give=side?Math.max(0,Math.min(free,816-free))/2:0,room=(stage.width-wide)/2+give;
+  shift=-give;place();
+  panel.style.width=side?Math.min(room-20,460)+'px':'';panel.style.right='';
   const song=$('song').getBoundingClientRect();
-  panel.style.top=side?stage.top-song.top+'px':'';panel.style.bottom=side?song.bottom-stage.bottom+'px':'';
+  // at the top it stands under the buttons, so that «Ferdig» is always to be had
+  panel.style.top=side||narrow?stage.top-song.top+'px':'';panel.style.bottom=side?song.bottom-stage.bottom+'px':'';
+  // over the foot of the sheet it never reaches up over the buttons
+  panel.style.maxHeight=side?'':Math.min(song.height*.88,song.bottom-stage.top-8)+'px';
   panel.hidden=false;
+}
+/* ---------- zooming the sheet alone while correcting ---------- */
+// Two fingers make the sheet larger while the keys stand still, and then one finger moves it. «shift» is how far the
+// sheet has given way to the keys; «zoom» comes on top of that.
+let shift=0,zoom={k:1,x:0,y:0};
+function place(){
+  const{k,x,y}=zoom;
+  $('spread').style.transform=k>1?`translate(${shift+x}px,${y}px) scale(${k})`:shift?`translateX(${shift}px)`:'';
+  $('stage').classList.toggle('zoomed',k>1);
+  if(k>1)$('stage').scrollTop=0;
+}
+function unzoom(){zoom={k:1,x:0,y:0};place();}
+// what of the stage is not under the keys
+function inView(){
+  const stage=$('stage').getBoundingClientRect(),panel=[$('editor'),$('fixes')].find(p=>!p.hidden&&!p.classList.contains('side'));
+  let top=0,foot=stage.height;
+  if(panel){const r=panel.getBoundingClientRect();if(panel.classList.contains('top'))top=Math.max(0,r.bottom-stage.top);else foot=Math.min(foot,r.top-stage.top);}
+  return{width:stage.width,top,foot:Math.max(top+80,foot)};
+}
+// the sheet never leaves the room it has
+function zoomTo(k,x,y){
+  const slots=[...$('spread').children].filter(s=>s.offsetWidth);
+  k=Math.min(4,k);
+  if(!(k>1.02)||!slots.length){unzoom();return;}
+  const left=slots[0].offsetLeft,right=slots.at(-1).offsetLeft+slots.at(-1).offsetWidth,tall=Math.max(...slots.map(s=>s.offsetHeight));
+  const room=inView(),within=(v,a,b)=>Math.min(Math.max(a,b),Math.max(Math.min(a,b),v));
+  zoom={k,x:within(x,-shift-k*left,room.width-k*right-shift),y:within(y,room.top,room.foot-k*tall)};
+  place();
+}
+// a place on the stage, from a place on the screen
+const onStage=(x,y)=>{const r=$('stage').getBoundingClientRect();return{x:x-r.left,y:y-r.top};};
+// what was at «at» with the zoom «from» is at «to» with the zoom k
+function zoomAt(k,at,from=zoom,to=at){
+  const x=(at.x-shift-from.x)/from.k,y=(at.y-from.y)/from.k;
+  k=Math.min(4,Math.max(1,k));
+  zoomTo(k,to.x-shift-k*x,to.y-k*y);
+}
+// zoomed in, the sheet follows the chosen chord when it is outside what is seen
+function follow(mark){
+  if(zoom.k===1)return;
+  const stage=$('stage').getBoundingClientRect(),m=mark.getBoundingClientRect(),room=inView(),x=m.left-stage.left,y=m.top-stage.top;
+  if(x>=0&&x+m.width<=room.width&&y>=room.top&&y+m.height<=room.foot)return;
+  zoomTo(zoom.k,zoom.x+room.width/2-(x+m.width/2),zoom.y+(room.top+room.foot)/2-(y+m.height/2));
+}
+// the fingers on the sheet, and where they started from
+const fingers=new Map();let pinch=null,pinched=false;
+function hold(){
+  const[a,b]=[...fingers.values()],moved=!!pinch?.moved||!!b;
+  pinch={moved,k:zoom.k,x:zoom.x,y:zoom.y,at:b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2}:a,apart:b?Math.hypot(a.x-b.x,a.y-b.y):0};
+}
+$('stage').addEventListener('pointerdown',e=>{
+  if(e.isPrimary){fingers.clear();pinch=null;pinched=false;}
+  if(!view.editing||fingers.size>1||e.button>0)return;
+  $('stage').scrollTop=zoom.k>1?0:$('stage').scrollTop;
+  fingers.set(e.pointerId,onStage(e.clientX,e.clientY));hold();
+});
+addEventListener('pointermove',e=>{
+  if(!fingers.has(e.pointerId))return;
+  fingers.set(e.pointerId,onStage(e.clientX,e.clientY));
+  const[a,b]=[...fingers.values()];
+  if(b){
+    $('stage').scrollTop=0;
+    zoomAt(pinch.k*Math.hypot(a.x-b.x,a.y-b.y)/(pinch.apart||1),pinch.at,pinch,{x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+  }else if(zoom.k>1){
+    const dx=a.x-pinch.at.x,dy=a.y-pinch.at.y;
+    if(!pinch.moved&&Math.hypot(dx,dy)<8)return;
+    pinch.moved=true;zoomTo(zoom.k,pinch.x+dx,pinch.y+dy);
+  }
+});
+const liftFinger=e=>{
+  if(!fingers.delete(e.pointerId))return;
+  if(pinch.moved)pinched=true;
+  if(fingers.size)hold();else pinch=null;
+};
+addEventListener('pointerup',liftFinger);addEventListener('pointercancel',liftFinger);
+// a pinch or a move is not a tap on a chord
+$('stage').addEventListener('click',e=>{if(pinched){pinched=false;e.stopImmediatePropagation();}},true);
+// a Mac: the trackpad pinches (Chrome as a wheel with Ctrl, Safari with gestures of its own), and two fingers move
+$('stage').addEventListener('wheel',e=>{
+  if(!view.editing)return;
+  if(e.ctrlKey){e.preventDefault();zoomAt(zoom.k*Math.exp(-e.deltaY/100),onStage(e.clientX,e.clientY));}
+  else if(zoom.k>1){e.preventDefault();zoomTo(zoom.k,zoom.x-e.deltaX,zoom.y-e.deltaY);}
+},{passive:false});
+let spread0=1;
+for(const type of['gesturestart','gesturechange'])document.addEventListener(type,e=>{
+  // a page that is already zoomed can still be zoomed back
+  if(!view.editing||!e.target.closest?.('#stage,.panel')||(window.visualViewport?.scale??1)>1.01)return;
+  e.preventDefault();
+  if(fingers.size||!e.target.closest('#stage'))return; // on the iPad the fingers are followed above
+  if(type==='gesturestart')spread0=zoom.k;else zoomAt(spread0*e.scale,onStage(e.clientX,e.clientY));
+},{passive:false});
+
+/* ---------- the keys beside the sheet ---------- */
+// In landscape the keys have the place they have in the chart editor (the same measures as «fit» there): full height
+// under the buttons at the top, and the sheet in the room to the left of them.
+function dockGeo(){
+  const vw=innerWidth,vh=innerHeight;
+  if(vw<900||vw<=vh*1.1)return null;
+  const small=matchMedia('(hover:hover) and (pointer:fine)').matches?.84:1,scale=small*Math.min(vw/1180,vh/800,1.3);
+  const x=Math.max(10,(vw/scale-1160)/2)*scale;
+  return{x,width:Math.max(344,Math.round(vw-2*x-750*scale)),foot:10*scale};
+}
+const docked=()=>$('song').classList.contains('dock');
+function docking(){
+  const song=$('song'),geo=song.classList.contains('editing')?dockGeo():null;
+  song.classList.toggle('dock',!!geo);
+  if(!geo)return;
+  song.style.setProperty('--dock-l',Math.max(0,geo.x-10)+'px');song.style.setProperty('--dock-r',Math.round(geo.x+geo.width)+'px');
+}
+function dockPanel(panel){
+  const geo=dockGeo(),stage=$('stage').getBoundingClientRect(),song=$('song').getBoundingClientRect();
+  if(!geo)return;
+  panel.className='panel pad side dock';shift=0;place();
+  Object.assign(panel.style,{width:geo.width+'px',right:geo.x+'px',top:stage.top-song.top+'px',bottom:geo.foot+'px',maxHeight:''});
+  panel.hidden=false;
+}
+// beside the sheet the keys are there as soon as one corrects, on the first chord of the page that shows
+function fillDock(){
+  if(!docked()||spot||!$('fixes').hidden||!view.pages.length)return;
+  const info=infoNow();if(!info)return;
+  const bars=info.hits.slice(view.page,view.page+view.per).flatMap(list=>[...(list??[])].sort((a,b)=>a.at-b.at));
+  const hit=bars.find(h=>h.chords.length)??bars[0];
+  if(hit)openSpot(hit,hit.chords.length?Math.min(...hit.chords.map(c=>c.pos)):spotsIn(hit)[0]);
 }
 // what stands at the place
 function holds(chord){
@@ -4744,7 +4965,7 @@ function markSpot(){
   if(chord?.y0!=null){top=chord.y0-hit.sp*.4;tall=chord.y1-chord.y0+hit.sp*.8;}
   else if(!chord&&hit.xAt){top=hit.dotY-hit.sp*1.2;tall=hit.sp*2.4;}
   Object.assign(mark.style,{left:(fit.left+left*fit.k)/7.94+'%',width:wide*fit.k/7.94+'%',top:top*fit.k/11.23+'%',height:tall*fit.k/11.23+'%'});
-  paper.append(mark);
+  paper.append(mark);follow(mark);
   if(!drawing){spot.info=info;spot.hit=hit;spot.no=hit.no;spot.beat=hit.beat;holds(chord);padDraw();}
 }
 /* ---------- the chord keys (the same as in the chords you write yourself) ---------- */
@@ -4841,7 +5062,7 @@ function padDraw(){
   on(make(mods,'Flere …',()=>{spot.more=!spot.more;spot.bass=false;$('ed-text').value='';padSay('');padDraw();},'wide'),spot.more);
   $('ed-del').disabled=!spot.has;
   $('ed-reset').disabled=!view.song.edits[spot.layer][spot.k];
-  const n=fixCount();$('ed-list').textContent=n?`Endringer (${n})`:'Endringer';$('ed-list').disabled=!n;
+  const n=fixCount();$('ed-count').textContent=n?`Endringer (${n})`:'Endringer';$('ed-list').disabled=!n;
 }
 // The count at a place in a bar, as in the chords you write yourself: «1», «og», and «e», «a» for what the file has
 // between those. In 6/8 and the like the eighths are counted one by one.
@@ -4883,7 +5104,7 @@ function beatRow(jazz,german){
 function pickPlace(pos){
   if(!spot||pos===spot.pos)return;
   const hit=(infoNow()??spot.info).hits.flat().find(h=>h.at===spot.at);
-  if(hit){closePanels();openSpot(hit,pos);}
+  if(hit){closePanels();openSpot(hit,pos);heard(spot.now);}
 }
 // A change is on the sheet and saved at once; «Angre» takes back one at a time.
 function put(to){
@@ -4895,8 +5116,10 @@ function put(to){
   spot.now=to;spot.has=!!to;spot.carried=false;
   correct(to);
   padDraw();
-  if(chordSound&&to&&to.r!=null&&window.Spill&&Sound)soundChord({root:pitchOf(to.r),bass:to.b==null?null:pitchOf(to.b),name:spell(to.n)});
+  heard(to);
 }
+// with the sound on, a chord is heard when it is chosen, as in the chart editor
+function heard(c){if(chordSound&&c&&c.r!=null&&window.Spill&&Sound)soundChord({root:pitchOf(c.r),bass:c.b==null?null:pitchOf(c.b),name:spell(c.n)});}
 // remembers what stands at the place, before it is changed
 const noteStep=()=>steps().push({k:spot.k,at:spot.at,pos:spot.pos,layer:spot.layer,no:spot.no,beat:spot.beat,entry:view.song.edits[spot.layer][spot.k],now:spot.now,has:spot.has,carried:spot.carried});
 function takeBack(){
@@ -4968,9 +5191,19 @@ function showFixes(){
   $('fx-none').hidden=!!all.length;$('fx-all').hidden=!all.length;
   // on a narrow screen it stands where the keys stood
   const from=$('fixes').hidden?$('editor'):$('fixes'),narrow=!from.hidden&&from.classList.contains('top')?' top':'';
+  if(spot)keysAt={at:spot.at,pos:spot.pos};
+  // while correcting, the list leads back to the keys; opened from «⋯» it is closed
+  $('fx-close').textContent=view.editing?'Tilbake':'Ferdig';$('fx-close').classList.toggle('plain',view.editing);
   spot=null;$('editor').hidden=true;
   for(const m of document.querySelectorAll('.mark'))m.remove();
   stand($('fixes'),narrow);
+}
+// from the list of changes back to the keys, at the chord they stood on
+let keysAt=null;
+function backToKeys(){
+  const at=keysAt;closePanels();
+  const hit=at&&infoNow()?.hits.flat().find(h=>h.at===at.at);
+  if(hit)openSpot(hit,at.pos);else fillDock();
 }
 // every change of the song at once; the line that says so can put them back
 function dropFixes(){
@@ -4992,10 +5225,10 @@ function putBackFixes(id,was){
   const back={...rec,edits:merged(rec.edits)};songs=songs.map(x=>x.id===id?back:x);list();
   if(db)db.doc('songs/'+id).set(slim(back)).catch(e=>{console.error(e);busy('Endringene kunne ikke lagres.');});
 }
-$('edit').onclick=()=>{if(view.song?.rec.chart){openChart();return;}closePlayer();view.editing=!view.editing;history_={song:null,steps:[]};closePanels();closeMenu();sync();if(view.mode==='score'&&view.editing)render();else layout();};
+$('edit').onclick=()=>{if(view.song?.rec.chart){openChart();return;}closePlayer();view.editing=!view.editing;history_={song:null,steps:[]};keysAt=null;closePanels();closeMenu();if(view.editing)$('song').classList.remove('focus');sync();if(view.mode==='score'&&view.editing)render();else layout();};
+$('done-edit').onclick=()=>{if(view.editing)$('edit').click();};
 $('ed-prev').onclick=()=>step1(-1);$('ed-next').onclick=()=>step1(1);
-// «Ferdig» on the keys (and on the list of changes) ends the correcting, so that one does not have to find the way out
-$('ed-close').onclick=$('fx-close').onclick=()=>{if(view.editing)$('edit').click();else closePanels();};
+$('fx-close').onclick=()=>{if(view.editing)backToKeys();else closePanels();};
 $('fx-open').onclick=()=>{closeMenu();closePanels();showFixes();};
 $('fx-all').onclick=dropFixes;
 $('ed-list').onclick=()=>showFixes();
@@ -5011,7 +5244,7 @@ $('ed-type').onsubmit=e=>{
   put({r:c.r,n:notate(c.n,spot.info.jazz),b:c.b});
 };
 // the keyboard of the iPad comes up from below
-$('ed-text').onfocus=()=>{if(!$('editor').classList.contains('side'))$('editor').classList.add('top');};
+$('ed-text').onfocus=()=>{const p=$('editor');if(p.classList.contains('side'))return;p.classList.add('top');p.style.top=$('stage').getBoundingClientRect().top-$('song').getBoundingClientRect().top+'px';};
 $('ed-del').onclick=()=>put(null);
 $('ed-reset').onclick=()=>{
   noteStep();
@@ -5021,7 +5254,12 @@ $('ed-reset').onclick=()=>{
 let wait,sized=autoSize();addEventListener('resize',()=>{clearTimeout(wait);wait=setTimeout(()=>{
   // a phone turned on its side is no longer narrow: the chords are drawn anew
   if(sized!==autoSize()){sized=autoSize();if(view.song&&view.mode==='chords'){view.page=0;sync();render();}}
-  if(view.song)layout();under();labels();},150);});
+  if(view.song){
+    unzoom();docking();layout();
+    // the keys move with the screen: beside the sheet, or over its foot
+    if(!$('editor').hidden&&spot){stand($('editor'),'');markSpot();}else if(!$('fixes').hidden)stand($('fixes'),'');
+  }
+  under();labels();},150);});
 
 /* ---------- library ---------- */
 let songs=[],setlists=[],db=null,downloads=null;
@@ -5031,7 +5269,7 @@ function role(){
   canEdit=!window.NOTEAPP_VIEWER;
   document.body.classList.toggle('viewer',!canEdit);
   list();
-  if(listed)keepCharts();
+  if(listed){keepCharts();sweepSets();}
   if(!view.song&&!$('guide').hidden)homeHint();
   // no code, so there is nothing to wait for
   if(window.NOTEAPP_LOADING===false&&!songs.length&&last){last=null;busy('');blank();guide();}
@@ -5298,7 +5536,7 @@ async function remove(rec,li){
   let back=()=>{};
   try{
     if(db){await db.doc('songs/'+rec.id).delete();for(let i=0;i<(rec.parts||0);i++)await db.doc('songs/'+rec.id+'-p'+i).delete();}
-    songs=songs.filter(x=>x.id!==rec.id);back=dropFromOwn(rec.id);list();
+    songs=songs.filter(x=>x.id!==rec.id);back=dropFromSets(rec.id);list();
   }catch(err){say('Kunne ikke slette.');$('list').dataset.reads='';list();return;}
   offerUndo(`«${rec.title}» er slettet.`,async()=>{
     await bringBack([copy],'');
@@ -5595,7 +5833,7 @@ setTimeout(warmNow,20000);
     // a setlist still on its way to the database is newer here than there
     setlists=all.filter(d=>d.kind==='setlist'&&Array.isArray(d.items)).map(d=>unsaved.get(d.id)?.set??d);
     for(const[id,job]of unsaved)if(!setlists.some(x=>x.id===id))setlists.push(job.set);
-    if(settled()&&!listed){listed=true;keepCharts();}
+    if(settled()&&!listed){listed=true;keepCharts();sweepSets();}
     list();openWanted();reopen();restoreChart();setTimeout(warmNow,300);
   },()=>say('Kunne ikke hente låtene.'));
 })();

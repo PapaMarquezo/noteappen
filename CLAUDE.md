@@ -9,6 +9,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - The repository is public: never commit songs, PDFs, backup files or passwords. The one exception is the example songs
   of the test address: old and free tunes written out in `kilde/demo/lag_demo.py`, none of the owner's songs.
 - Readability comes first. The note view should look like the owner's MuseScore files.
+- Things that do the same look the same everywhere in the app (the keys of a chord in the chart editor and in the
+  correcting, the choice of key in a setlist and under a song). Change one, and look at the others.
 - Feedback on one song applies to all of them: find what is wrong in general, fix it as a rule (never by hand for
   that song), and add a check in `kilde/test/` so it does not come back.
 - Chord sheet: takes about as much of the page as the notes of the same song do. A bar with many chords may be
@@ -68,8 +70,10 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   of the page are left outside the screen (`measure`, `filled`), so the signs are as large as they can be with nothing
   cut off. A page higher than the screen allows is still seen whole (landscape), with white at the sides.
 - Transposing is what the bottom row is for: − key + in the middle and big, «Tilbake til» to the left, two arrows
-  to the right (blue when one goes to another song of the setlist). Everything else is under ⋯. What belongs to editing stands on a line of its
-  own while editing.
+  to the right (blue when one goes to another song of the setlist). Everything else is under ⋯. While the chords are
+  corrected this row is gone.
+- «Toneart» (the key in the middle) opens the same choice as the key button of a setlist: the twelve keys as tiles, ★
+  on the song's own. The owner has «Dur|Moll» over the tiles there, and nowhere else.
 - There is one place for settings: «Innstillinger» at the bottom of «⋯» (instrument, note names, backup, the shared
   library, «Klar uten nett», version). «⋯» is always there, for readers too. Think about how often a thing is used
   before it gets a place on the screen: «Klar uten nett» is only said for a few seconds under the title.
@@ -99,7 +103,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   count-in.
   A tap on a bar marks where it starts (and jumps there when it is playing). The chords give piano, bass and drums, the
   notes give the melody (text sheets are not played). It plays what the sheet says (repeats, endings, D.S., coda) in the
-  sounding key shown. The logic is in `kilde/src/spill.js` (`node kilde/test/test_spill.js`); the sounds in `lyd/` are
+  sounding key shown. A «1.» ending that is shorter than the way to its repeat sign (with «2.» right after the sign)
+  counts all the way to the sign (`longEndings`), in playing and in MIDI. The logic is in `kilde/src/spill.js` (`node kilde/test/test_spill.js`); the sounds in `lyd/` are
   made by `kilde/lyd/lag_lyder.py`, except the piano: a sampled grand (Salamander, CC BY 3.0) in `kilde/lyd/`, made by
   `lag_piano.py` and laid into `lyd/` by `bygg.py`.
 - Feel: «Straight», «Swing» (ride cymbal) or «Shuffle», in 8ths or 16ths. It is read from the words of the notes (or swing
@@ -120,6 +125,10 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   afterwards, and dragging in a setlist scrolls the list near its top and bottom. The tiles begin at the edge of their
   box, with a soft fade left of them, and under a list stands «Sveip eller hold inne for flere valg.». A drag on a list
   or on the dimmed page never moves the sheet behind (also when the list is too short to scroll).
+  While a row is swiped open, the next tap outside it only closes it: nothing under the finger is chosen.
+  Dragging a list must not stop taps from a pencil: `preventDefault` on `touchmove` only when the finger has moved.
+- A deleted song is taken out of every setlist, and «Angre» puts it back in the same places. A setlist never shows
+  «Slettet låt»: old ones are swept away when the whole library has been read (never from the cache alone).
 - The «Metronom» tab is the metronome by itself: it goes until it is stopped. The small bar shows the beats of the bar
   as dots, never numbers (the first ringed, the one that sounds filled; 6/8 has two); the box itself shows none. The
   time signature is the one of the bar you start at. «Tap tempo her» is a large field, and the tempo can be typed. The
@@ -145,17 +154,21 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   its mode, with ★ on the song's own, and changes only that setlist.
 - «Om låta» (the «i» by the title, «Info» in the hold/swipe/right-click menu; owner only): title, composer, which
   setlists it is in, «Slett låta». A new title or composer is written on the sheet too, and «Erstatt» keeps it.
-- Correcting the chords of an imported song uses the same keyboard as the chart editor, with the same words and places.
-  On a wide screen it stands beside the sheet: the sheet stays in the middle and gives only the room the keys need, the
-  next chord can be tapped while they are up, and Esc puts them away. A rest is not added there: the notes come from the file.
+- Correcting the chords of an imported song is set up like the chart editor, with the same keyboard, words and places.
+  On a wide screen (900 px or more, landscape) the keys stand in the panel of the chart editor, in the same place and as
+  wide, for as long as one is correcting (the first chord is chosen at once), and the sheet moves to the left of them.
+  Nothing stands under the sheet, and Esc ends the correcting. A rest is not added there: the notes come from the file.
 - One thing at a time: «Rediger akkorder» closes the playing and the metronome, and the headphones are gone until the
-  correcting is done. «Ferdig» stands on the keys and ends the correcting in one tap.
-  Nothing of the row under the sheet shows beside the keys.
+  correcting is done. «Ferdig» stands at the top right, where «⋯» stands otherwise, and ends the correcting in one tap;
+  the keys never cover it. «Fjern», «Fra fila» and «Endringer» are tiles with picture and name at the foot of the keys.
+- While correcting, two fingers make the sheet alone larger (`zoom`): the keys and buttons stand still, one finger
+  moves the sheet, the sheet follows the chosen chord, and «Ferdig», a page turn or a turn of the screen ends the zoom.
+- A chord that is tapped or stepped to sounds, when the sound is on, in the correcting as in the chart editor.
 - Over the keys of the correcting is the «Velg slag» row: every eighth of the bar (and whatever else the file has a
   chord on), the whole beats grey. A tap chooses the place. The rings on the sheet stand on whole beats only, and
   there are no 16-deler here.
-- «Endringer» looks like the keys and stands where they stand. No line is left after its «Angre». «Fjern alle
-  endringer» (light red) takes them all, and can be undone.
+- «Endringer» looks like the keys and stands where they stand; «Tilbake» goes back to them. No line is left after its
+  «Angre». «Fjern alle endringer» (light red) takes them all, and can be undone.
 - «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting.
 - An iPad can leave the sound engine (AudioContext) dead after the app has been in the background. It is replaced by a
   new one at the next tap, and a start that sees the clock stand still takes a new one too (`wake`, `clockRuns`).
