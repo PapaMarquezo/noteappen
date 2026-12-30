@@ -19,6 +19,12 @@ Lettere å finne fram i listene, og samme tastatur overalt.
 - «Avslutt» stopper og lukker avspillingen og metronomen. Esc gjør det samme, og lukker også tastaturet.
 - «Ferdig» står på tastaturet når du retter akkorder. Avspillingen lukkes imens.
 - Sveipeknappene i listene ser ut som resten av appen. «Flytt øverst» heter «Øverst», og «Ta ut» heter «Fjern».
+  Tittelen tones mykt ut foran dem.
+- Når du drar i en liste, blir noten bak stående.
+- Retting av akkorder: «Velg slag» viser nå åttedelene, så en akkord kan settes mellom to slag.
+- «Endringer» ser ut som tastaturet, og har «Fjern alle endringer» (kan angres).
+- Lyd på iPad: hvis lyden har stoppet opp, for eksempel etter at appen har ligget i bakgrunnen, startes den på nytt av
+  seg selv.
 - Når du retter akkorder på en stor skjerm, blir arket stående, og du kan trykke på neste akkord med en gang.
 - «Del …» vises bare der den virker.
 - «sept» heter nå «septim».

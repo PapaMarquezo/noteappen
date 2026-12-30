@@ -117,7 +117,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   «Info» and «Fjern») in over the right end of the row; the title stays. They are tiles like the rest of the app: a
   small picture over the name, rounded, with air between; only what removes is light red. Whole setlists are removed the same way. It can always
   be undone. Readers cannot do it. No other buttons stand in the rows but the handle and the key. What moves in a list is seen to move (not with reduced motion), nothing is coloured
-  afterwards, and dragging in a setlist scrolls the list near its top and bottom.
+  afterwards, and dragging in a setlist scrolls the list near its top and bottom. The tiles begin at the edge of their
+  box, with a soft fade left of them, and under a list stands «Sveip eller hold inne for flere valg.». A drag on a list
+  or on the dimmed page never moves the sheet behind (also when the list is too short to scroll).
 - The «Metronom» tab is the metronome by itself: it goes until it is stopped. The small bar shows the beats of the bar
   as dots, never numbers (the first ringed, the one that sounds filled; 6/8 has two); the box itself shows none. The
   time signature is the one of the bar you start at. «Tap tempo her» is a large field, and the tempo can be typed. The
@@ -149,7 +151,14 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - One thing at a time: «Rediger akkorder» closes the playing and the metronome, and the headphones are gone until the
   correcting is done. «Ferdig» stands on the keys and ends the correcting in one tap.
   Nothing of the row under the sheet shows beside the keys.
+- Over the keys of the correcting is the «Velg slag» row: every eighth of the bar (and whatever else the file has a
+  chord on), the whole beats grey. A tap chooses the place. The rings on the sheet stand on whole beats only, and
+  there are no 16-deler here.
+- «Endringer» looks like the keys and stands where they stand. No line is left after its «Angre». «Fjern alle
+  endringer» (light red) takes them all, and can be undone.
 - «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting.
+- An iPad can leave the sound engine (AudioContext) dead after the app has been in the background. It is replaced by a
+  new one at the next tap, and a start that sees the clock stand still takes a new one too (`wake`, `clockRuns`).
 - A file with chord symbols has notes and chords, also when its staff has only rests.
 - All text in the app is short and precise: say what a thing is or does. No explanatory sentences, and no bar numbers
   in menus or messages (the sheet has none).
