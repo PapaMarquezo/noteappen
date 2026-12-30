@@ -46,7 +46,7 @@ const MAL=`<div style="{{ rootStyle }}">
       <button aria-label="Låter" onClick="{{ toSongs }}" style="width:48px;height:48px;background:transparent;display:flex;align-items:center;justify-content:center;padding:0"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V5l11-2v12"></path><circle cx="6.5" cy="17" r="2.5"></circle><circle cx="17.5" cy="15" r="2.5"></circle></svg></button>
       <button aria-label="Setlister" onClick="{{ toSets }}" style="width:48px;height:48px;background:transparent;display:flex;align-items:center;justify-content:center;padding:0"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg></button>
     </div>
-    <div style="flex:1;background:#fff;border-radius:31px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;box-shadow:0 2px 10px rgba(17,19,22,.12);position:relative">{{ heading }}
+    <div style="flex:1;background:#fff;border-radius:31px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;box-shadow:0 2px 10px rgba(17,19,22,.12);position:relative;min-width:0;{{ headRoom }}"><span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0">{{ heading }}</span>
       <sc-if value="{{ editing }}"><button onClick="{{ openSetup }}" style="position:absolute;right:9px;top:9px;height:44px;padding:0 16px;border-radius:22px;background:#e4e6ea;font-size:16px;font-weight:400">✎ Endre låt</button></sc-if>
     </div>
     <sc-if value="{{ topRight }}"><div style="background:#fff;border-radius:31px;display:flex;align-items:center;gap:6px;padding:0 8px;box-shadow:0 2px 10px rgba(17,19,22,.12)">
@@ -842,8 +842,11 @@ class Arket {
     const d = this.d();
     const parts = this.copy(d.parts);
     const c = parts[d.cur.p].bars[d.cur.b].c[d.cur.h];
-    if (!c || c.nc || c.rest) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
+    // on an empty place there is no chord to change: only «Flere …», where one can be typed for that place
+    const empty = d.slot !== null;
+    if (!empty && (!c || c.nc || c.rest)) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
     if (kind === 'other') { this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: 'other', pad: true }, typedChord: '', toast: '', other: null }); return; }
+    if (empty) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
     if (kind === '/') { this.set({ bass: !d.bass, other: null }); return; }
     if (kind === 'm') { this.mode(this.modeOf(c.q) === 'moll' ? 'dur' : 'moll'); return; }
     // the other keys put the ending on and take it off again, and a minor chord stays minor
@@ -874,6 +877,11 @@ class Arket {
     const d = this.d(), K = this.keyAt(d.parts, menu.p, menu.b), chord = this.parsed(text, K);
     if (!String(text || '').trim()) return;
     if (!chord) { this.set({ toast: 'Ukjent akkord. Eksempel: Am7, F♯m, G/H.', canUndo: false }); return; }
+    if (d.slot !== null) {
+      this.insert(chord);
+      this.set({ menu: null, typedChord: '' });
+      return;
+    }
     const parts = this.copy(d.parts), c = parts[menu.p].bars[menu.b].c[d.cur.h];
     if (!c || c.nc || c.rest) { this.set({ menu: null }); return; }
     delete c.bs; delete c.carried;
@@ -1627,7 +1635,7 @@ class Arket {
     const mods = [['m', 'm'], ['7', '7'], ['maj7', d.look === 'jazz' ? '△7' : 'maj7'], ['sus4', 'sus4'], ['6', '6'], ['add9', 'add9'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
       label: x[1], on: !!lit[x[0]],
       pick: () => this.modify(x[0]),
-      style: 'min-width:0;width:100%;height:48px;border-radius:12px;padding:0;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (lit[x[0]] ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel ? '#111316' : '#a9afb9'))
+      style: 'min-width:0;width:100%;height:48px;border-radius:12px;padding:0;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (lit[x[0]] ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel || (x[0] === 'other' && d.slot !== null) ? '#111316' : '#a9afb9'))
     }));
 
     const menu = d.menu;
@@ -1668,10 +1676,11 @@ class Arket {
     const goSub = (sub) => () => this.set({ menu: Object.assign({}, menu, { sub: sub }) });
     if (menu && menu.sub === 'other') {
       // every choice is shown as the whole chord it gives
-      const now = d.parts[menu.p].bars[menu.b].c[d.cur.h], there = !!now && !now.nc && !now.rest;
+      // (none on an empty place: there is only the field)
+      const now = d.parts[menu.p].bars[menu.b].c[d.cur.h], there = !!now && !now.nc && !now.rest && d.slot === null;
       const root = there ? this.noteName(now.i, this.keyAt(d.parts, menu.p, menu.b), now.s) : '';
       const minor = there && this.modeOf(now.q) === 'moll';
-      choices = SUFFIXES.flatMap((row) => {
+      choices = d.slot !== null ? [] : SUFFIXES.flatMap((row) => {
         const mine = [...new Set(row.map((q) => (minor && q in MINOR ? MINOR[q] : q)))];
         return mine.map((q, n) => ({
           label: root + this.qText(q),
@@ -1926,6 +1935,8 @@ class Arket {
       dropLabel: this.ctx.base !== undefined && this.ctx.base !== null ? 'Forkast' : 'Slett',
       askStyle: 'position:absolute;left:' + (g.w - 360) / 2 + 'px;top:' + Math.max(90, g.h / 2 - 160) + 'px;width:360px;box-sizing:border-box;background:#fff;border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:20px;display:flex;flex-direction:column;gap:18px',
       heading: d.title || this.ctx.untitled || 'Ny låt',
+      // the title ends before «Endre låt»
+      headRoom: 'padding:0 ' + (editing ? '138px' : '16px') + ' 0 16px',
       sheetTitle: d.title || this.ctx.untitled || 'Ny låt',
       untitled: this.ctx.untitled || 'Ny låt',
       title: d.title,

@@ -88,7 +88,7 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   bar while it plays or counts, and closes when it is silent. The metronome is the same.
 - «Enkel»/«Vanlig» is kept for each song on the device.
 - One file added opens that song. Several at once, or one with a warning, leave the list.
-- A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt», and replacing can be
+- A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt» («Hopp over» when several files are added), and replacing can be
   undone, like removing a song or a setlist.
 - «Del lenken» on a setlist gives the library link with `&liste=<id>`; a fixed link a reader has is not given up.
 - A reader's address keeps the code, so the Home Screen app starts with it; a code that a pasted one has taken the
@@ -235,6 +235,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   of four). «m» is on/off: tap it again for the major chord. It takes the place of Dur|Moll; ♭ and ♯ are in «Annen tone».
   A key with no chord to work on is grey. A minor chord stays minor when 7, maj7, 9 and the like are chosen, and
   «Flere …» shows whole chord names. A long chord name is made smaller to fit its key, never wider than it.
+- On an empty beat that is chosen, the keys for endings are grey and change nothing; «Flere …» has only the field,
+  and what is typed goes on that beat.
 - N.C. shares its place with «Annen tone», which turns the keys into the black and white keys of a piano, with ♭|♯ and
   «Tilbake». Another tone keeps the ending of the chord. «Pause» stands beside «Som forrige».
 - A chart with no title is «Ny låt», «Ny låt 2» …; the composer is marked «(valgfritt)».

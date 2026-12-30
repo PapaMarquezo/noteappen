@@ -313,7 +313,10 @@ html.typing-chord #chart-editor [data-toast]{position:fixed!important;bottom:aut
 html.typing-chord #chart-editor [data-where]{display:block!important}
 html.typing-chord #chart-editor [data-menu]>:first-child,html.typing-chord #chart-editor [data-menu] [data-choices]{display:none!important}
 #ed-type{display:flex;gap:8px}
-#ed-type input{flex:1;min-width:0}
+#ed-type input{flex:1;min-width:0;height:48px;box-sizing:border-box;border:2px solid #8b919c;border-radius:12px;padding:0 12px;font-size:17px}
+/* beside the sheet «Flere …» is a little tighter, so that the tiles at the foot are seen */
+.pad.side #ed-suffix{gap:5px}
+.panel.pad.side #ed-suffix button{height:40px;min-height:40px}
 .pad #ed-use{background:var(--blue);color:#fff;font-weight:700;padding:0 22px}
 #ed-mods{display:flex;flex-wrap:wrap;gap:8px}
 .pad #ed-mods button{flex:1 1 0;min-width:0;padding:0}
@@ -2122,7 +2125,8 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,b
       const b=m.bar,at=edges[j]+sp*.2;
       const word=b.pickup&&sign(PICKUP);
       if(word)place(b.sigW?at+b.sigW:at,word.w*s,sp*2,plain(word));
-      for(const t of b.texts){
+      // the tempo is placed last, so that it stands highest, as over the notes
+      for(const t of[...b.texts].sort((x,y)=>!!x.tempo-!!y.tempo)){
         if(t.below||t.heading)continue;
         if(t.jump||t.marker){
           const{signs,words:say,after}=markParts(t),tall=Math.max(sp*3.2,90);
@@ -2498,7 +2502,7 @@ async function drawChart(song,key,easy,plain){
   // a part written out in a simpler way has its own lines
   const plan=chart.section&&easy?'easyPlan':'plan';
   if(!song[plan]&&key!==song.orig)await drawChart(song,song.orig,easy);
-  const finish=r=>{if(!plain)song.info.set(key+chartTag(song,easy),{hits:r.hits,jazz,german,keys:chart.keys,nums:chart.nums,page:{w:PAGE.w,h:PAGE.h}});return r.svgs;};
+  const finish=r=>{if(!plain)song.info.set(key+chartTag(song,easy),{hits:r.hits,sheet:r.svgs,jazz,german,keys:chart.keys,nums:chart.nums,page:{w:PAGE.w,h:PAGE.h}});return r.svgs;};
   const sizes={title:styleNumber(mss,'titleFontSize',22),subtitle:styleNumber(mss,'subTitleFontSize',13),composer:styleNumber(mss,'composerFontSize',10),
     poet:styleNumber(mss,'lyricistFontSize',10),lyricist:styleNumber(mss,'lyricistFontSize',10)};
   // the footer you have in the file
@@ -2726,6 +2730,23 @@ function inkOf(svg){
   }
   return out;
 }
+// the same for a chord sheet, where the signs are placed by transforms: each one is measured where it stands
+function inkOfSheet(svg){
+  const box=document.createElement('div');
+  box.style.cssText=`position:absolute;left:-9999px;top:0;width:${PAGE.w}px;height:${PAGE.h}px;visibility:hidden`;
+  box.innerHTML=svg;document.body.append(box);
+  const root=box.firstElementChild,back=root.getScreenCTM().inverse(),out=[];
+  for(const el of root.querySelectorAll('path,circle,rect,ellipse,polyline')){
+    if(el.getAttribute('width')==='100%')continue;
+    const b=el.getBBox(),m=back.multiply(el.getScreenCTM());
+    const x=[b.x,b.x+b.width].map(v=>v*m.a+m.e),y=[b.y,b.y+b.height].map(v=>v*m.d+m.f);
+    // a bar line is no more in the way here than in the notes
+    if(x[1]-x[0]<3&&y[1]-y[0]>15)continue;
+    out.push([Math.min(...x),Math.max(...x),Math.min(...y),Math.max(...y)]);
+  }
+  box.remove();
+  return out;
+}
 /* Where the rings of a page stand: just above the staff, level along a line. Where something is printed there, the
    line of rings is nudged a little up or down. Where that does not free them all, a ring that is in the way looks for
    its own place, smaller if need be, and where there is none it is left out: it never lies over notes or words. It does
@@ -2758,7 +2779,7 @@ function ringPlaces(hits,ink){
 // the rings that show where a chord can be written
 function addDots(paper,info,n){
   const hits=info.hits[n]??[],page=info.page;
-  if(hits.length&&!hits[0].rings)ringPlaces(hits,info.svgs?.[n]?inkOf(info.svgs[n]):[]);
+  if(hits.length&&!hits[0].rings)ringPlaces(hits,info.svgs?.[n]?inkOf(info.svgs[n]):info.sheet?.[n]?inkOfSheet(info.sheet[n]):[]);
   const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
   svg.setAttribute('class','dots');svg.setAttribute('viewBox',`0 0 ${page.w} ${page.h}`);svg.setAttribute('preserveAspectRatio','xMidYMin meet');
   for(const h of hits)for(const{x,y,r}of h.rings.values()){
@@ -5530,7 +5551,7 @@ const corrections=rec=>Object.keys(rec.edits?.full||{}).length+Object.keys(rec.e
 // A file that would take the place of a song asks first. False: it is not to be added at all.
 // idOf: the id a song of this kind gets from a title.
 const taken=[]; // the songs that were replaced, so that they can be brought back
-let toCome=0,rest=null; // the files still to come, and what was chosen for those that are there already
+let toCome=0,many=false,rest=null; // the files still to come, and what was chosen for those that are there already
 async function placed(rec,file,idOf){
   // a song that has been given a new title is known by that too
   const old=songs.find(x=>x.id===rec.id)??songs.find(x=>x.renamed&&x.title===rec.title&&x.kind===rec.kind);
@@ -5546,7 +5567,7 @@ async function placed(rec,file,idOf){
       part('song','Den nye fila',[rec.composer,file.name].filter(Boolean).join(' · ')),
       ...n?[part('','','Endringene følger bare med ved «Erstatt».')]:[],
       ...toCome?[tick]:[]
-    ],[['Erstatt','replace',true],['Behold begge','both',true],['Hopp over','']]);
+    ],[['Erstatt','replace',true],['Behold begge','both'],[many?'Hopp over':'Avbryt','']]);
     if(all.checked)rest=answer;
   }
   if(!answer)return false;
@@ -5576,7 +5597,7 @@ async function bringBack(copies,done){
 }
 async function addFiles(files){
   const done=[],bad=[],skipped=[];
-  say('Leser …');warnings.length=0;taken.length=0;rest=null;added=null;
+  say('Leser …');warnings.length=0;taken.length=0;rest=null;added=null;many=files.length>1;
   for(const[i,f]of files.entries()){toCome=files.length-i-1;try{
     const head=new Uint8Array(await f.slice(0,5).arrayBuffer());
     if(head[0]===0x7b||/\.json$/i.test(f.name)){warnings.push(await addBundle(f));continue;}

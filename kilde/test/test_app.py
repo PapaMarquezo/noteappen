@@ -2690,6 +2690,20 @@ async def new_in_13(browser, url, songs, shots):
     check('på 8-deler kan klikket svinge', await page.get_attribute('[data-click-feel="swing"]', 'aria-pressed') == 'true'
           and await page.evaluate('feelNow().style') == 'swing')
     await page.screenshot(path=str(shots / 'n-metronom.png'))
+    # on a chord sheet the rings keep clear of the names of the parts
+    await page.click('#pl-end')
+    await page.set_input_files('#file', str(songs / 'deler.mscz'))
+    await page.wait_for_function("songs.length==4&&view.song&&view.song.rec.title==='Vise med deler'", timeout=120000)
+    await settled(page)
+    await page.click('#m-chords')
+    await settled(page)
+    await tool(page, '#edit')
+    await page.wait_for_timeout(1500)
+    marked = await page.evaluate("""(()=>{const info=infoNow(),d=new DOMParser().parseFromString(info.sheet[0],'image/svg+xml');
+        const marks=[...d.querySelectorAll('rect.Mark')].map(r=>['x','y','width','height'].map(a=>+r.getAttribute(a)));
+        let rings=0,bad=0;for(const h of info.hits[0])for(const{x,y,r}of h.rings?.values()??[]){rings++;
+        if(marks.some(([mx,my,w,t])=>Math.hypot(Math.max(mx-x,0,x-mx-w),Math.max(my-y,0,y-my-t))<r))bad++;}return[marks.length,rings,bad]})()""")
+    check('på akkordarket ligger ingen ring over navnet på en del', marked[0] >= 3 and marked[1] > 20 and marked[2] == 0, marked)
     check('ingen feil i konsollen', not errors, errors[:5])
     await context.close()
 
@@ -3385,7 +3399,7 @@ async def main(shots):
             async def again(choice):
                 await page.set_input_files('#file', str(songs / 'dur.mscz'))
                 await page.locator('.ask').wait_for(timeout=120000)
-                if choice == 'Hopp over':
+                if choice == 'Avbryt':
                     await shot('22-samme-tittel')
                 await page.locator('.ask button', has_text=choice).click()
                 await page.wait_for_function("document.getElementById('msg').textContent!=='Leser …'", timeout=120000)
@@ -3394,8 +3408,8 @@ async def main(shots):
                 return sorted(await page.evaluate("songs.filter(s=>s.title.startsWith('Testvise i F')).map(s=>[s.title,s.added,s.id])"))
 
             was = await held()
-            await again('Hopp over')
-            check('«Hopp over» endrer ingenting', await held() == was, await held())
+            await again('Avbryt')
+            check('«Avbryt» endrer ingenting', await held() == was, await held())
             check('og sier hvilken fil', 'Hoppet over: dur.mscz' in await page.locator('#msg').text_content())
             await again('Behold begge')
             both = await held()

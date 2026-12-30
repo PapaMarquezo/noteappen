@@ -492,6 +492,19 @@ same('fra første takt: låtas taktart', [a.d().meter, sigs(a)], ['2/2', ['2/2',
 const old = S.resume({ ...S.kept(start().d()), parts: [{ name: '', bars: [{ c: [{ i: 0, q: '', s: 0, bs: null, bass: null }] }, { c: [{ i: 5, q: '', s: 3, bs: null, bass: null }], odd: true }] }] });
 same('en «2/4-takt» fra før er fortsatt 2/4', sigs(new S.Arket(old, {})), ['4/4', '2/4']);
 
+// on an empty place the keys for endings change nothing, and a chord typed under «Flere …» goes there
+a = start();
+write(a, 'C');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.pickSlot(4);
+for (const label of ['m', '7', 'maj7', 'sus4', '6', 'add9', '/ bass']) a.renderVals().endings.concat(a.renderVals().extras).find(m => m.label === label).pick();
+same('tastene rører ikke akkorden på slag 1', [names(a)[0], a.d().bass, a.d().slot, a.d().toast], ['C', false, 4, 'Velg en akkord først']);
+a.renderVals().extras.find(x => x.label === 'Flere …').pick();
+same('«Flere …» har bare feltet der', [!!a.d().menu, a.renderVals().choices.length], [true, 0]);
+a.renderVals().typeChord({ target: { value: 'F#m7' } });
+a.renderVals().useChord();
+same('den skrevne kommer på slaget', [chords(made(a).data.bars[0]).length, names(a)[0], !!a.d().menu, a.d().slot], [2, 'C F♯m7', false, null]);
+
 // «Flere …»: a chord written with letters
 a = start();   // in C
 const read = (t, hb) => { const x = new S.Arket(a.d(), { hb }); const c = x.parsed(t, { key: 0, minor: false }); return c && x.chordName(c, { key: 0, minor: false }); };

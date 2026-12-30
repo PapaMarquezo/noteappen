@@ -2,7 +2,7 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
-## v.13 – 30.12.2026
+## v.13 – 31.12.2026
 Enklere å skrive akkorder, og feel på metronomen.
 - Ny rad under akkordtonene: m, 7, maj7, sus4, 6, add9, / bass og Flere. «m» slår moll av og på.
 - «Annen tone» ved siden av N.C.: velg blant de svarte og hvite tangentene, med ♭ eller ♯.
@@ -13,6 +13,11 @@ Enklere å skrive akkorder, og feel på metronomen.
 - Lange akkordnavn får plass på tastene.
 - Du ser når du sist lastet ned en sikkerhetskopi.
 - Forsøk på å rette at lyden kunne bli borte etter at du hadde vært ute av appen.
+- Rettet: valgte du et tomt slag i akkordskjemaet og trykket 7 eller lignende, ble akkorden på slag 1 endret.
+  Nå kommer en akkord du skriver, på slaget du valgte.
+- Ringene dekker heller ikke navnene på delene på akkordarket.
+- Tempoet står over «Swing» på akkordarket, som i notene.
+- En lang tittel går ikke lenger under «Endre låt».
 
 ## v.12.1 – 30.12.2026
 Rettingen ser ut som akkordskjemaet, og noen feil er rettet.
