@@ -400,10 +400,12 @@ function clickSounds(ctx){
 let loaded=null;
 const load=(ctx,base='lyd/')=>loaded??=(async()=>{
   const buffers={};
+  // decoded apart from the engine that plays them, which may be replaced while they load
+  const reader=typeof OfflineAudioContext!=='undefined'?new OfflineAudioContext(2,1,ctx.sampleRate):ctx;
   await Promise.all(files().map(async name=>{
     const r=await fetch(base+name+'.mp3');
     if(!r.ok)throw new Error('fant ikke lyden '+name);
-    buffers[name]=await ctx.decodeAudioData(await r.arrayBuffer());
+    buffers[name]=await reader.decodeAudioData(await r.arrayBuffer());
   }));
   Object.assign(buffers,clickSounds(ctx));
   return buffers;
@@ -539,9 +541,17 @@ function meterOf(sig){
   const beat=beatOf(sig),compound=beat===720,main=compound?720:Math.min(480,beat);
   return{compound,main,beats:Math.max(1,Math.round(fullOf(sig)/main))};
 }
+// Where click k of n stands in its beat, as a part of the beat. With swing or shuffle the off-beats come late, by the
+// same measure as in the playing; 6/8 and the like is in threes already.
+function clickAt(k,n,meter,feel){
+  const at=k/n,late=LATE[feel?.style]?.[feel.unit];
+  if(!late||meter.compound||!k)return at;
+  const s=feel.unit===16?120:240,x=at*meter.main,p=x%(2*s);
+  return(x-p+(p<s?p*(s+late)/s:s+late+(p-s)*(s-late)/s))/meter.main;
+}
 // The metronome by itself: it goes until it is stopped, and says which beat of the bar sounds. A new tempo,
-// division or time signature comes in on the next beat.
-function metronome(ctx,buffers,{bpm,rate=1,sub=4,sig={n:4,d:4},onBeat}){
+// division, feel or time signature comes in on the next beat.
+function metronome(ctx,buffers,{bpm,rate=1,sub=4,sig={n:4,d:4},feel=null,onBeat}){
   const mix=mixer(ctx,{}),sources=new Set(),coming=[];
   let at=ctx.currentTime+.15,now=bpm*rate,meter=meterOf(sig),beat=0,done=false;
   const pump=()=>{
@@ -551,7 +561,7 @@ function metronome(ctx,buffers,{bpm,rate=1,sub=4,sig={n:4,d:4},onBeat}){
       beat%=meter.beats;
       for(let k=0;k<n;k++){
         const drum=k?'klikk-u':beat?'klikk':'klikk-1';
-        const src=voice(ctx,buffers,mix,{part:'click',drum,v:k?.5:beat?.75:.95},at+length*k/n,0);
+        const src=voice(ctx,buffers,mix,{part:'click',drum,v:k?.5:beat?.75:.95},at+length*clickAt(k,n,meter,feel),0);
         sources.add(src);src.onended=()=>sources.delete(src);
       }
       coming.push({at,beat});
@@ -572,7 +582,7 @@ function metronome(ctx,buffers,{bpm,rate=1,sub=4,sig={n:4,d:4},onBeat}){
       for(const src of sources)try{src.stop(ctx.currentTime+.1);}catch(e){}
       setTimeout(mix.end,300);
     },
-    rate:r=>{now=bpm*r;},sub:s=>{sub=s;},meter:s=>{meter=meterOf(s);},mute(){},swap(){}
+    rate:r=>{now=bpm*r;},sub:s=>{sub=s;},feel:f=>{feel=f;},meter:s=>{meter=meterOf(s);},mute(){},swap(){}
   };
 }
 // the whole thing at once into an offline context, for tests and for listening to outside the app
@@ -582,6 +592,6 @@ function render(ctx,buffers,arr,{tempo,from=0,mute={},count=true}){
   return list.length;
 }
 
-const Spill={intervals,voicing,marksOf,playOrder,feelOf,arrange,countIn,clock,midiOf,midiFile,beatAfter,spliced,files,load,start,render,strike,clickSounds,meterOf,metronome};
+const Spill={intervals,voicing,marksOf,playOrder,feelOf,arrange,countIn,clock,midiOf,midiFile,beatAfter,spliced,files,load,start,render,strike,clickSounds,meterOf,metronome,clickAt};
 if(typeof module!=='undefined')module.exports=Spill;else window.Spill=Spill;
 })();

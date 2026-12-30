@@ -492,6 +492,12 @@ async def lists(browser, url, songs, shots):
     for i, name in enumerate(['dur', 'moll', 'opptakt', 'tett', 'med-h']):
         await page.set_input_files('#file', str(songs / f'{name}.mscz'))
         await page.wait_for_function(f'songs.length=={i + 1}', timeout=120000)
+    # each song is opened as it is added; the swiping is tried with no song open
+    await page.wait_for_timeout(600)
+    await page.evaluate("localStorage.removeItem('noteapp-last')")
+    await page.reload()
+    await page.wait_for_function('songs.length==5', timeout=120000)
+    await page.wait_for_timeout(800)
     await page.click('#back')
     await page.wait_for_timeout(400)
     closed = '!view.song&&!view.opening'
@@ -1102,7 +1108,7 @@ async def arranging(browser, url, songs, shots):
 
     print('«+» midt i, grå knapper og linjer i liggende')
     plus = editor.locator('[aria-label="Ny takt etter valgt"]')
-    grey = "()=>['7','maj7','sus4','/ bass','Flere …','Dur','Moll'].map(t=>getComputedStyle([...document.querySelectorAll('#chart-editor button')].find(b=>b.textContent.trim()===t)).color)"
+    grey = "()=>['m','7','maj7','sus4','6','add9','/ bass','Flere …'].map(t=>getComputedStyle([...document.querySelectorAll('#chart-editor button')].find(b=>b.textContent.trim()===t)).color)"
     await new('Midt')
     off = await page.evaluate(grey)
     idle = "()=>['Som forrige','Angre'].map(t=>getComputedStyle([...document.querySelectorAll('#chart-editor button')].find(b=>b.offsetParent&&b.textContent.includes(t))).color)"
@@ -1127,10 +1133,10 @@ async def arranging(browser, url, songs, shots):
     await page.set_viewport_size({'width': 1180, 'height': 820})
     await page.wait_for_timeout(600)
     tops = []
-    for row in (('♭', '♯', 'Dur', 'Moll'), ('7', 'maj7', 'sus4'), ('/ bass', 'Flere …')):
+    for row in (('m', '7', 'maj7', 'sus4'), ('6', 'add9', '/ bass', 'Flere …')):
         tops.append(await page.evaluate("t=>t.map(x=>{const b=[...document.querySelectorAll('#chart-editor button')].find(b=>b.textContent.trim()===x).getBoundingClientRect();return Math.round(b.y+b.height/2)})", list(row)))
-    check('i liggende står fortegn, endelser og resten på hver sin linje',
-          all(max(t) - min(t) <= 3 for t in tops) and tops[1][0] - tops[0][0] > 30 and tops[2][0] - tops[1][0] > 30, tops)
+    check('i liggende står endelsene på to linjer med fire i hver',
+          all(max(t) - min(t) <= 3 for t in tops) and tops[1][0] - tops[0][0] > 30, tops)
     await page.screenshot(path=str(shots / '94-liggende.png'))
     await page.set_viewport_size({'width': 834, 'height': 1110})
     await page.wait_for_timeout(600)
@@ -1504,6 +1510,7 @@ async def first_time(browser, url, songs, shots):
     check('«Klar uten nett» sies én gang under tittelen, og går bort',
           await page.evaluate("flashed.filter(t=>t==='✓ Klar uten nett').length===1&&$('flash').hidden"),
           await page.evaluate('flashed'))
+    await to_list(page)
     await page.locator('#list .open', has_text='Lang vise').click()
     await settled(page)
     check('en låt: førstesiden er borte', await page.locator('#guide').is_hidden())
@@ -2542,6 +2549,151 @@ async def example_songs(browser, url, songs, shots):
     await context.close()
 
 
+async def new_in_13(browser, url, songs, shots):
+    """v.13: ny låt åpnes, dato for kopien, rettetastaturet, ringene, skrivefeltet, feel på metronomen og ny lydmotor"""
+    context = await browser.new_context(viewport={'width': 820, 'height': 1180}, has_touch=True, service_workers='block', accept_downloads=True)
+    await context.add_init_script("""window.__made=0;const Real=window.AudioContext||window.webkitAudioContext;
+        window.AudioContext=window.webkitAudioContext=class extends Real{constructor(...a){super(...a);window.__made++;}};""")
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(1000)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1&&view.song', timeout=120000)
+    await settled(page)
+    check('én ny låt åpnes når den legges til', await page.evaluate("view.song.rec.id===songs[0].id&&!browsing()"))
+    await page.evaluate('noSong()')
+    await page.set_input_files('#file', [str(songs / 'moll.mscz'), str(songs / 'tett.mscz')])
+    await page.wait_for_function('songs.length==3', timeout=120000)
+    await page.wait_for_timeout(1500)
+    check('flere på en gang: ingen av dem åpnes', await page.evaluate('!view.song'))
+
+    await settings(page)
+    check('uten kopi står det ingen dato', await page.locator('#backup-when').is_hidden())
+    async with page.expect_download():
+        await page.click('#backup')
+    today = await page.evaluate("(d=>d.getDate()+'.'+(d.getMonth()+1)+'.')(new Date())")
+    check('etter en kopi står datoen under knappen', await page.inner_text('#backup-when') == f'Sist lastet ned {today}',
+          await page.inner_text('#backup-when'))
+    await page.reload()
+    await page.wait_for_function('songs.length==3', timeout=120000)
+    await settings(page)
+    check('og den huskes', await page.inner_text('#backup-when') == f'Sist lastet ned {today}')
+    await page.keyboard.press('Escape')
+    await page.evaluate("closeLib()")
+    if await page.locator('#more').is_visible():
+        await page.click('#more-open')
+
+    await page.evaluate("openSong(songs.find(s=>s.title===$('list').querySelector('.open b')?.textContent)||songs[0])")
+    await settled(page)
+    await tool(page, '#edit')
+    await page.wait_for_timeout(1500)
+    where = """()=>{const info=infoNow(),h=info.hits.flat().find(x=>x.chords.length),c=h.chords[0],fit=fitOf(info.page),
+        r=view.pages[0].getBoundingClientRect();return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}"""
+    await page.mouse.click(*await page.evaluate(where))
+    await page.wait_for_timeout(700)
+    under = await texts(page, '#ed-mods button')
+    check('raden under tonene: m, 7, maj7, sus4, 6, add9, / bass og Flere …',
+          [t.replace('△7', 'maj7') for t in under] == ['m', '7', 'maj7', 'sus4', '6', 'add9', '/ bass', 'Flere …'], under)
+
+    async def mod(name):
+        await page.locator('#ed-mods button').filter(has_text=name).first.click()
+        await page.wait_for_function('!drawing', timeout=60000)
+        await page.wait_for_timeout(300)
+
+    await page.locator('#ed-keys button').first.click()
+    await page.wait_for_function('!drawing', timeout=60000)
+    root = await page.inner_text('#ed-chord')
+    await mod('m')
+    on = await page.inner_text('#ed-chord')
+    await mod('m')
+    other = root[:-1] if root.endswith('m') else root + 'm'
+    check('m slås av og på', on == other and await page.inner_text('#ed-chord') == root, (root, on))
+    await mod('6')
+    six = await page.inner_text('#ed-chord')
+    await mod('add9')
+    check('6 og add9', six == root + '6' and await page.inner_text('#ed-chord') == root + 'add9', (six, await page.inner_text('#ed-chord')))
+
+    await page.click('#ed-keys button.other')
+    await page.wait_for_timeout(300)
+    black = await texts(page, '#ed-keys button.black')
+    check('«Annen tone» viser fem svarte og sju hvite', len(black) == 5 and await page.locator('#ed-keys button').count() == 12, black)
+    flats = black
+    await page.locator('#ed-acc button').nth(1).click()
+    sharps = await texts(page, '#ed-keys button.black')
+    check('♭ eller ♯ kan velges', flats != sharps and all('♯' in t for t in sharps), (flats, sharps))
+    await page.screenshot(path=str(shots / 'n-toner.png'))
+    await page.locator('#ed-keys button', has_text='H').first.click()
+    await page.wait_for_function('!drawing', timeout=60000)
+    await page.wait_for_timeout(300)
+    check('en annen tone beholder endelsen', await page.inner_text('#ed-chord') == 'H' + ('m' if root.endswith('m') else '') + 'add9', await page.inner_text('#ed-chord'))
+    if await page.locator('#ed-back').is_visible():
+        await page.click('#ed-back')
+
+    # a long name has room in its key
+    spill = """[...document.querySelectorAll('#ed-keys button,#ed-mods button')].filter(b=>b.offsetParent&&b.scrollWidth>b.clientWidth+1).map(b=>b.textContent)"""
+    await page.locator('#ed-mods button', has_text='Flere').click()
+    await page.fill('#ed-text', 'Am7b5')
+    await page.click('#ed-use')
+    await page.wait_for_function('!drawing', timeout=60000)
+    await page.wait_for_timeout(700)
+    check('lange akkordnavn får plass på tastene', not await page.evaluate(spill), await page.evaluate(spill))
+
+    # the rings: never over what is printed
+    over = """(()=>{const bad=[];view.pages.forEach(p=>{const n=view.pages.indexOf(p),info=infoNow();if(!info?.svgs?.[n])return;
+        const ink=inkOf(info.svgs[n]);for(const h of info.hits[n]??[])for(const{x,y,r}of h.rings?.values()??[])
+        if(ink.some(([x0,x1,y0,y1])=>Math.hypot(Math.max(x0-x,0,x-x1),Math.max(y0-y,0,y-y1))<r))bad.push([x,y])});return bad})()"""
+    check('det står ringer på arket, og ingen ligger over noe som er trykt',
+          await page.locator('.dots circle').count() > 0 and not await page.evaluate(over), await page.evaluate(over))
+
+    # the keyboard of the iPad: the screen is made lower, as the keyboard does
+    await page.locator('#ed-mods button', has_text='Flere').click()
+    await page.evaluate("""()=>{const v=visualViewport;Object.defineProperty(v,'height',{configurable:true,get:()=>innerHeight-420});
+        $('ed-text').focus();v.dispatchEvent(new Event('resize'))}""")
+    await page.wait_for_timeout(300)
+    box = await page.locator('#ed-text').bounding_box()
+    check('mens man skriver, står feltet rett over tastaturet', 1180 - 420 - 90 < box['y'] and box['y'] + box['height'] <= 1180 - 420, box)
+    await page.screenshot(path=str(shots / 'n-skriver.png'))
+    await page.fill('#ed-text', 'H7#11')
+    await page.click('#ed-use')
+    await page.wait_for_function('!drawing', timeout=60000)
+    await page.wait_for_timeout(600)
+    check('«Bruk» setter akkorden, og linja går bort', await page.inner_text('#ed-chord') == 'H7♯11'
+          and not await page.evaluate("document.documentElement.classList.contains('typing-chord')"), await page.inner_text('#ed-chord'))
+    await page.evaluate("delete visualViewport.height")
+    await page.click('#done-edit')
+    await page.wait_for_timeout(500)
+
+    # sound: a new engine at every start; the metronome's feel is the song's
+    await page.click('#play-open')
+    await page.click('#pl-tabs [data-tab="play"]')
+    before = await page.evaluate('__made')
+    await page.click('#pl-go')
+    await page.wait_for_timeout(1500)
+    await page.click('#pl-go')
+    await page.wait_for_timeout(600)
+    await page.click('#pl-go')
+    await page.wait_for_timeout(1500)
+    check('hver «Start» tar en ny lydmotor', await page.evaluate('__made') >= before + 2, (before, await page.evaluate('__made')))
+    await page.click('#pl-go')
+    await page.wait_for_timeout(500)
+    if await page.locator('#pl-tabs').is_hidden():
+        await page.click('#play-open')
+    await page.click('#pl-tabs [data-tab="click"]')
+    await page.click('#pl-sub [data-sub="4"]')
+    check('på firedeler er det ingen feel å velge', await page.locator('#pl-click-feel').is_hidden())
+    await page.click('#pl-sub [data-sub="8"]')
+    await page.click('[data-click-feel="swing"]')
+    await page.wait_for_timeout(300)
+    check('på 8-deler kan klikket svinge', await page.get_attribute('[data-click-feel="swing"]', 'aria-pressed') == 'true'
+          and await page.evaluate('feelNow().style') == 'swing')
+    await page.screenshot(path=str(shots / 'n-metronom.png'))
+    check('ingen feil i konsollen', not errors, errors[:5])
+    await context.close()
+
+
 async def main(shots):
     songs = lag_testlater.main(tempfile.mkdtemp())
     with site() as (url, _):
@@ -2650,6 +2802,8 @@ async def main(shots):
                   and await page.locator('#undo').is_visible())
             await shot('05-tatt-ut')
 
+            # the songs added above have been opened; forget which was last, for the first screen
+            await page.evaluate("localStorage.removeItem('noteapp-last')")
             await page.reload()
             await page.wait_for_timeout(2500)
             name = await page.evaluate('setlists[0].name')
@@ -3272,6 +3426,9 @@ async def main(shots):
 
             print('Første gang på en iPad')
             await first_time(browser, url, songs, shots)
+
+            print('Nytt i v.13')
+            await new_in_13(browser, url, songs, shots)
             print('Metronom, tonearter og eksport')
             await practice(browser, url, songs, shots)
 

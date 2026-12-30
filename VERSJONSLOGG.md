@@ -2,6 +2,18 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.13 – 30.12.2026
+Enklere å skrive akkorder, og feel på metronomen.
+- Ny rad under akkordtonene: m, 7, maj7, sus4, 6, add9, / bass og Flere. «m» slår moll av og på.
+- «Annen tone» ved siden av N.C.: velg blant de svarte og hvite tangentene, med ♭ eller ♯.
+- Når du skriver en akkord, står feltet rett over tastaturet på iPad.
+- Metronomen kan svinge og shuffle på 8-deler og 16-deler.
+- Legger du til én låt, åpnes den.
+- Ringene som viser hvor en akkord kan stå, dekker ikke lenger tempo eller noter.
+- Lange akkordnavn får plass på tastene.
+- Du ser når du sist lastet ned en sikkerhetskopi.
+- Forsøk på å rette at lyden kunne bli borte etter at du hadde vært ute av appen.
+
 ## v.12.1 – 30.12.2026
 Rettingen ser ut som akkordskjemaet, og noen feil er rettet.
 - I liggende format står tastaturet for retting på samme plass og er like stort som i akkordskjemaet, og arket flytter

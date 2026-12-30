@@ -136,12 +136,12 @@ const back = S.resume(JSON.parse(JSON.stringify(S.kept(a.d()))));
 same('utkastet', [back.screen, back.cur.b, back.parts[0].bars.length], ['edit', 2, 3]);
 same('det som lagres har bare skjemaet', Object.keys(S.kept(a.d())).includes('hist'), false);
 
-// ♭, ♯, Dur/Moll and the bass: secondary dominants can be written, and are spelled as chosen
+// sharps and flats, major and minor, and the bass: secondary dominants can be written, and are spelled as chosen
 const bass = (x, name) => { x.renderVals().modify; x.modify('/'); const k = x.renderVals().bassKeys.find(b => b.label === name); assert(k, `ingen bass ${name}`); k.pick(); };
 const mods = x => x.renderVals();
 a = start();
 write(a, 'Dm');
-mods(a).toMajor();
+a.mode('dur');
 same('Dm blir D', names(a)[0], 'D');
 bass(a, 'F♯');
 same('D/F♯', names(a)[0], 'D/F♯');
@@ -152,24 +152,24 @@ same('flyttet til F: G/H', names(a)[0], 'G/H');
 a.set({ key: -3 });
 same('flyttet til E♭: F/A', names(a)[0], 'F/A');
 a.set({ key: 0 });
-mods(a).toMinor();
+a.mode('moll');
 same('tilbake til moll med samme bass', names(a)[0], 'Dm/F♯');
 a.modify('/'); mods(a).noBass();
 same('uten bass', [names(a)[0], a.d().bass], ['Dm', false]);
 a = start();
 write(a, 'C');
 same('C kan heves, ikke senkes til C♭', [!!a.shifted(1), !!a.shifted(-1)], [true, false]);
-mods(a).sharp();
+a.accidental(1);
 same('C♯', names(a)[0], 'C♯');
-mods(a).sharp();
+a.accidental(1);
 same('aldri C dobbeltkryss', names(a)[0], 'C♯');
 write(a, 'Em');
-mods(a).flat();
+a.accidental(-1);
 same('E♭m, ikke D♯m', names(a)[1], 'E♭m');
 write(a, 'G');
 a.modify('sus4');
 same('sus er verken dur eller moll', a.modeOf('sus4'), '');
-mods(a).toMajor();
+a.mode('dur');
 same('Dur tar bort sus', names(a)[2], 'G');
 a = start();
 write(a, 'C');
@@ -184,9 +184,9 @@ write(a, 'Dm');
 same('«Flere …» viser hele akkorden, i moll', offered(a), ['Dm6', 'Dm6/9', 'Dm9', 'Dm(maj9)', 'Dm11', 'Dm13', 'Dmadd9', 'Dsus2', 'D7sus4', 'Dm7♭5', 'Ddim', 'Ddim7', 'Daug', 'D7♭9', 'D7♯9', 'D7♯5', 'D7♯11']);
 more(a, 'Dmadd9');
 same('Dmadd9', names(a)[0], 'Dmadd9');
-mods(a).toMajor();
+a.mode('dur');
 same('Dur beholder endelsen', names(a)[0], 'Dadd9');
-mods(a).toMinor();
+a.mode('moll');
 same('og Moll gjør det samme', names(a)[0], 'Dmadd9');
 a.modify('7');
 same('7 på moll gir m7', names(a)[0], 'Dm7');
@@ -196,9 +196,9 @@ a.modify('maj7');
 same('og av igjen gir moll', names(a)[0], 'Dm');
 for (const [from, to] of [['Cm6', 'C6'], ['Cm9', 'C9'], ['Cm11', 'C11'], ['Cm13', 'C13'], ['Cm(maj9)', 'Cmaj9'], ['Cm6/9', 'C6/9']]) {
   a = start();
-  write(a, 'C'); mods(a).toMinor(); more(a, from); mods(a).toMajor();
+  write(a, 'C'); a.mode('moll'); more(a, from); a.mode('dur');
   same(`${from} i dur`, names(a)[0], to);
-  mods(a).toMinor();
+  a.mode('moll');
   same(`og tilbake til ${from}`, names(a)[0], from);
 }
 a = start();
@@ -212,7 +212,7 @@ more(a, 'C7♯11');
 out = made(a);
 same('navnet i fila', out.data.bars[0].chords[0].parts.n, '7#11');
 a = start({ look: 'jazz' });
-write(a, 'C'); mods(a).toMinor(); more(a, 'Cm△9');
+write(a, 'C'); a.mode('moll'); more(a, 'Cm△9');
 same('jazz: m(maj9) i fila', made(a).data.bars[0].chords[0].parts.n, 'm^9');
 
 // a fermata is put on a chord, goes into the file at its beat, and is taken away the same way
@@ -242,7 +242,7 @@ same('stilprøven er én akkord', start().renderVals().lookSample, 'Cmaj7');
 
 // a new key keeps the sound and the spelling
 a = start();
-write(a, 'Dm'); mods(a).toMajor(); bass(a, 'F♯');
+write(a, 'Dm'); a.mode('dur'); bass(a, 'F♯');
 a.newKey({ p: 0, b: 0 }, { key: -1, minor: false }, false);
 same('D/F♯ står i ny toneart', names(a)[0], 'D/F♯');
 
@@ -530,5 +530,42 @@ for (let at = .5; at < 8; at += .5) { a.set({ cur: { p: 0, b: 1, h: 0 }, adv: fa
 a.set({ cur: { p: 0, b: 0, h: 1 }, adv: false });
 a.bindOver();
 same('ingen binding inn i en full takt', [a.d().toast, !!a.d().parts[0].bars[0].tie, a.d().parts[0].bars[1].c.length], ['Neste takt er full', false, 16]);
+
+// the keys «m», 6 and add9 put the ending on and take it off again, and are lit when the chord has it
+const keyOf = (x, label) => { const v = x.renderVals(), k = v.endings.concat(v.extras).find(m => m.label === label); assert(k, `ingen tast ${label}`); return k; };
+a = start();
+write(a, 'C');
+same('knappene i raden', a.renderVals().endings.concat(a.renderVals().extras).map(m => m.label), ['m', '7', 'maj7', 'sus4', '6', 'add9', '/ bass', 'Flere …']);
+keyOf(a, '6').pick();
+same('6', [names(a)[0], keyOf(a, '6').on], ['C6', true]);
+keyOf(a, 'm').pick();
+same('m på C6 gir Cm6', [names(a)[0], keyOf(a, 'm').on, keyOf(a, '6').on], ['Cm6', true, true]);
+keyOf(a, 'add9').pick();
+same('moll holder seg i moll med add9', names(a)[0], 'Cmadd9');
+keyOf(a, 'add9').pick(); keyOf(a, 'm').pick();
+same('av igjen', [names(a)[0], keyOf(a, 'm').on, keyOf(a, 'add9').on], ['C', false, false]);
+
+// «Annen tone»: the piano keys, named by ♭ or ♯, write a note the key does not have; an ending is kept
+const piano = x => x.renderVals().notes.map(k => k.label);
+const note = (x, label) => { const k = x.renderVals().notes.find(n => n.label === label); assert(k, `ingen tone ${label}: ${piano(x)}`); k.pick(); };
+a = start({ key: -2 });
+a.renderVals().otherNotes();
+same('tolv toner, b-er i en b-toneart', piano(a), ['D♭', 'E♭', 'G♭', 'A♭', 'B♭', 'C', 'D', 'E', 'F', 'G', 'A', 'H']);
+a.renderVals().useSharps();
+same('kryss', piano(a).slice(0, 5), ['C♯', 'D♯', 'F♯', 'G♯', 'A♯']);
+note(a, 'H');
+same('H skrives, og tonene går bort', [names(a)[0], a.renderVals().others, a.renderVals().notes.length], ['H', false, 0]);
+keyOf(a, '7').pick();
+a.set({ adv: false });
+a.renderVals().otherNotes();
+same('tonen i akkorden er merket', a.renderVals().notes.filter(k => k.on).map(k => k.label), ['H']);
+note(a, 'E');
+same('endelsen blir med til den nye tonen', names(a)[0], 'E7');
+a.renderVals().otherNotes();
+a.renderVals().otherBack();
+same('«Tilbake» lukker', a.renderVals().others, false);
+a.renderVals().otherNotes();
+keyOf(a, '/ bass').pick();
+same('«/ bass» lukker tonene', a.renderVals().others, false);
 
 console.log(`Alt gikk bra (${n} prøver).`);

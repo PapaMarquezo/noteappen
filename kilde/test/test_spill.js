@@ -197,6 +197,9 @@ same('6/8 telles i punkterte firedeler, og deles i åttendeler', [clicks([bar(14
 same('en opptakt er slutten av en takt', clicks([bar(720, 4, 4), bar(1920, 4, 4)], 4).slice(0, 3), [[240, 'slag'], [720, '1'], [1200, 'slag']]);
 same('klikket svinger med', clicks([bar(960, 2, 4)], 8, { feel: { style: 'swing', unit: 8 } }).map(e => e[0]), [0, 312, 480, 792]);
 
+same('metronomen alene svinger og shuffler på underdelingene, straight gjør det ikke', ['swing', 'shuffle', 'straight']
+  .map(style => +S.clickAt(1, 2, S.meterOf({ n: 4, d: 4 }), { style, unit: 8 }).toFixed(2)), [0.65, 0.67, 0.5]);
+same('6/8 har ingen feel', S.clickAt(1, 3, S.meterOf({ n: 6, d: 8 }), { style: 'swing', unit: 8 }), 1 / 3);
 same('metronomen teller slagene i takta', [[4, 4], [3, 4], [2, 4], [6, 8], [12, 8], [2, 2], [3, 8]]
   .map(([n, d]) => S.meterOf({ n, d }).beats), [4, 3, 2, 2, 4, 4, 3]);
 same('og i 6/8 er slaget en punktert firedel', [S.meterOf({ n: 6, d: 8 }).main, S.meterOf({ n: 4, d: 4 }).main], [720, 480]);

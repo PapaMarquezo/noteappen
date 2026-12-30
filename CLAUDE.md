@@ -87,6 +87,7 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   stops and closes, for the playing and the metronome alike; Esc does the same. It is a word, not a ✕. The headphones bring the box up (also from the small bar); an open box folds to the
   bar while it plays or counts, and closes when it is silent. The metronome is the same.
 - «Enkel»/«Vanlig» is kept for each song on the device.
+- One file added opens that song. Several at once, or one with a warning, leave the list.
 - A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt», and replacing can be
   undone, like removing a song or a setlist.
 - «Del lenken» on a setlist gives the library link with `&liste=<id>`; a fixed link a reader has is not given up.
@@ -110,6 +111,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Feel: «Straight», «Swing» (ride cymbal) or «Shuffle», in 8ths or 16ths. It is read from the words of the notes (or swing
   set in the file), can be changed, and is kept for each song on the device. The engine plays straight: the feel is made
   in `spill.js`, also for the melody and the MIDI file. 6/8 and the like has no choice.
+- The metronome on 8ths or 16ths has «Straight · Swing · Shuffle» under the subdivisions. It is the song's own feel
+  (the same choice as in «Avspilling», like the tempo). Not in 6/8 and the like.
 - A new feel or key while it plays comes in on the next beat (`swap` in `spill.js`): nothing starts over.
 - The engine must not stop its clock: breath marks, caesuras and the pause of a section break are taken out of the
   copy it plays (`engineTune`), or the melody comes after the chords.
@@ -143,7 +146,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   reader the keys of the setlist. It can be undone.
 - A finished file (PDF, MIDI) gives «Del …» and «Last ned» beside the button that made it («Del …» only where the file
   is really passed on: Chrome and Edge only download a MIDI or MusicXML file, so there it is not shown); a tap elsewhere
-  takes them away. There is no «Lukk». The backup is downloaded at once.
+  takes them away. There is no «Lukk». The backup is downloaded at once, and «Sist lastet ned d.m.» stands under its
+  button (kept on the device).
 - The library shows title, composer under it, and key; a setlist shows title and key. A list opens at the song that is
   on the screen. «Auto» stands to the left of A−, so that A− and A+ never move.
 - Letters: the library is always A–Å with a header for each letter (double a sorts under A, «Aa» is not «Å»), and a
@@ -169,7 +173,12 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   there are no 16-deler here.
 - «Endringer» looks like the keys and stands where they stand; «Tilbake» goes back to them. No line is left after its
   «Angre». «Fjern alle endringer» (light red) takes them all, and can be undone.
-- «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting.
+- «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting. When the
+  keyboard of the iPad comes up, one line with the field and «Bruk» stands right over it, and the chosen chord is moved
+  up if the line would cover it (`typingLine`).
+- A ring on the sheet never lies over notes, words or tempo (`ringPlaces`): the line of rings is nudged, a ring finds
+  its own place, or it is left out. The place is chosen with a tap all the same.
+- «Start», and the first chord after a pause, take a new AudioContext.
 - An iPad can leave the sound engine (AudioContext) dead after the app has been in the background. It is replaced by a
   new one at the next tap, and a start that sees the clock stand still takes a new one too (`wake`, `clockRuns`).
 - A file with chord symbols has notes and chords, also when its staff has only rests.
@@ -222,9 +231,12 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Som forrige» and «Angre» are grey when there is nothing to do, and a tap says why.
 - The round «+» stands at the chosen bar, on the foot of its bar line, and adds a bar right after it; it never covers a
   chord. Nothing to add before an empty bar, so it is not shown there.
-- On a wide screen the chord keys stand in three lines: signs (♭ ♯ Dur Moll), endings (7 maj7 sus4), and «/ bass»
-  with «Flere …». A key with no chord to work on is grey. A minor chord stays minor when 7, maj7, 9 and the like are
-  chosen, and «Flere …» shows whole chord names.
+- Under the seven tones stands one row: m, 7, maj7, sus4, 6, add9, «/ bass» and «Flere …» (on a wide screen two lines
+  of four). «m» is on/off: tap it again for the major chord. It takes the place of Dur|Moll; ♭ and ♯ are in «Annen tone».
+  A key with no chord to work on is grey. A minor chord stays minor when 7, maj7, 9 and the like are chosen, and
+  «Flere …» shows whole chord names. A long chord name is made smaller to fit its key, never wider than it.
+- N.C. shares its place with «Annen tone», which turns the keys into the black and white keys of a piano, with ♭|♯ and
+  «Tilbake». Another tone keeps the ending of the chord. «Pause» stands beside «Som forrige».
 - A chart with no title is «Ny låt», «Ny låt 2» …; the composer is marked «(valgfritt)».
 - «Avbryt» leaves at once when nothing is changed, and asks first otherwise.
 - «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or

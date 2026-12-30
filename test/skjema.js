@@ -173,7 +173,10 @@ const MAL=`<div style="{{ rootStyle }}">
         <sc-if value="{{ picking }}"><b style="color:#1f4b99">{{ bassTitle }}</b><button onClick="{{ noBass }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea">Uten bass</button></sc-if>
         <button aria-label="Lyd på akkordene" aria-pressed="{{ soundPressed }}" onClick="{{ toggleSound }}" style="{{ soundStyle }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="{{ soundWaves }}"></path></svg></button>
         <span style="flex:1"></span>
-        <sc-if value="{{ writing }}"><button onClick="{{ again }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;display:flex;align-items:center;gap:8px;color:{{ againInk }}"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 26 24"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg>Som forrige</button></sc-if>
+        <sc-if value="{{ others }}"><button onClick="{{ otherBack }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea">Tilbake</button>
+          <div role="group" aria-label="♭ eller ♯" style="display:flex;gap:3px;background:#e4e6ea;border-radius:14px;padding:3px"><button aria-pressed="{{ flatOn }}" onClick="{{ useFlats }}" style="{{ flatsStyle }}">♭</button><button aria-pressed="{{ sharpOn }}" onClick="{{ useSharps }}" style="{{ sharpsStyle }}">♯</button></div></sc-if>
+        <sc-if value="{{ plainPads }}"><button aria-label="Pause" onClick="{{ pause }}" style="{{ pauseStyle }}"><svg aria-hidden="true" width="12" height="26" viewBox="0 0 14 30"><path d="M3 3l7 8.5c-3 2.5 -3 5.5 .5 9.5c-4.5 -1.5 -7 1 -4 6c-5.5 -4 -5 -9 0 -9l-3 -4c3 -2.5 3 -5 -.5 -11z" fill="currentColor"></path></svg><sc-if value="{{ pauseWord }}"><span>Pause</span></sc-if></button></sc-if>
+        <sc-if value="{{ writing }}"><button onClick="{{ again }}" style="height:48px;padding:0 {{ againPad }}px;border-radius:12px;background:#e4e6ea;display:flex;align-items:center;gap:8px;white-space:nowrap;color:{{ againInk }}"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 26 24"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg>Som forrige</button></sc-if>
         <button onClick="{{ undo }}" style="height:48px;padding:0 14px;border-radius:12px;background:#e4e6ea;color:{{ undoInk }}">↶ Angre</button>
       </div>
       <sc-if value="{{ picking }}">
@@ -181,22 +184,19 @@ const MAL=`<div style="{{ rootStyle }}">
           <sc-for list="{{ bassKeys }}" as="bk"><button onClick="{{ bk.pick }}" style="{{ bk.style }}">{{ bk.label }}<span style="font:13px/1 'Atkinson Hyperlegible',system-ui,sans-serif;color:#1f4b99">{{ bk.ord }}</span></button></sc-for>
         </div>
       </sc-if>
-      <div style="{{ padsStyle }}">
-        <sc-for list="{{ pads }}" as="pad"><button onClick="{{ pad.pick }}" style="{{ pad.style }}">{{ pad.label }}</button></sc-for>
+      <div data-pads="1" style="{{ padsStyle }}">
+        <sc-for list="{{ pads }}" as="pad"><button onClick="{{ pad.pick }}" style="{{ pad.style }}"><span style="{{ pad.fit }}">{{ pad.label }}</span></button></sc-for>
         <button aria-label="N.C., ingen akkord" onClick="{{ noChord }}" style="grid-column:5;grid-row:1;height:66px;border-radius:14px;background:#e4e6ea;padding:0;font-family:{{ padFont }};font-size:{{ ncSize }}">N.C.</button>
-        <button onClick="{{ pause }}" style="grid-column:5;grid-row:2;height:66px;border-radius:14px;background:#e4e6ea;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:14px"><svg aria-hidden="true" width="14" height="30" viewBox="0 0 14 30"><path d="M3 3l7 8.5c-3 2.5 -3 5.5 .5 9.5c-4.5 -1.5 -7 1 -4 6c-5.5 -4 -5 -9 0 -9l-3 -4c3 -2.5 3 -5 -.5 -11z" fill="currentColor"></path></svg><span>Pause</span></button>
+        <button onClick="{{ otherNotes }}" style="grid-column:5;grid-row:2;height:66px;border-radius:14px;background:#e4e6ea;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 2px;font-size:14px;line-height:15px"><svg aria-hidden="true" width="30" height="22" viewBox="0 0 30 22"><rect x="1" y="1" width="28" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M10.3 1V21M19.7 1V21" stroke="currentColor" stroke-width="1.6"></path><path d="M7.6 1h5.4v11H7.6zM17 1h5.4v11H17z" fill="currentColor"></path></svg><span>Annen tone</span></button>
       </div>
-      <div style="{{ modsStyle }}">
-        <div style="{{ groupStyle }}">
-        <button aria-label="Senk et halvt trinn" onClick="{{ flat }}" style="{{ flatStyle }}">♭</button>
-        <button aria-label="Hev et halvt trinn" onClick="{{ sharp }}" style="{{ sharpStyle }}">♯</button>
-        <div style="flex:2 0 150px;display:flex;gap:3px;background:#e4e6ea;border-radius:14px;padding:3px">
-          <button onClick="{{ toMajor }}" style="{{ majorStyle }}">Dur</button>
-          <button onClick="{{ toMinor }}" style="{{ minorStyle }}">Moll</button>
+      <sc-if value="{{ others }}">
+        <div data-notes="1" style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));column-gap:4px;row-gap:10px">
+          <sc-for list="{{ notes }}" as="nk"><button aria-pressed="{{ nk.on }}" onClick="{{ nk.pick }}" style="{{ nk.style }}">{{ nk.label }}</button></sc-for>
         </div>
-        </div>
-        <div style="{{ groupStyle }}"><sc-for list="{{ endings }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
-        <div style="{{ groupStyle }}"><sc-for list="{{ extras }}" as="md"><button onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
+      </sc-if>
+      <div data-mods="1" style="{{ modsStyle }}">
+        <div style="{{ groupStyle }}"><sc-for list="{{ endings }}" as="md"><button aria-pressed="{{ md.on }}" onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
+        <div style="{{ groupStyle }}"><sc-for list="{{ extras }}" as="md"><button aria-pressed="{{ md.on }}" onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
       </div>
       <div style="{{ actsStyle }}">
         <button aria-label="Ny del" onClick="{{ padPart }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><b style="color:#1f4b99;font-size:21px">+</b><span style="{{ boxed }}">B</span></span><span>Ny del</span></button>
@@ -295,11 +295,12 @@ const MAL=`<div style="{{ rootStyle }}">
         <div style="display:flex;flex-direction:column;gap:6px">
           <sc-if value="{{ menuOther }}">
             <div style="display:flex;gap:6px">
+              <b data-where="1" style="display:none;align-self:center;white-space:nowrap;font-family:Trekant,Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;font-size:22px;font-weight:400">{{ typedFor }}</b>
               <input aria-label="Skriv akkord" placeholder="Skriv akkord, f.eks. C7♭9♯11" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="{{ typedChord }}" onChange="{{ typeChord }}" onKeyDown="{{ chordKey }}" style="flex:1;min-width:0;height:48px;box-sizing:border-box;border:2px solid #8b919c;border-radius:12px;padding:0 12px;font-size:17px">
-              <button onClick="{{ useChord }}" style="height:48px;padding:0 16px;border-radius:12px;background:#1f4b99;color:#fff;font-weight:700">Bruk</button>
+              <button data-use="1" onClick="{{ useChord }}" style="height:48px;padding:0 16px;border-radius:12px;background:#1f4b99;color:#fff;font-weight:700">Bruk</button>
             </div>
           </sc-if>
-          <div style="{{ choicesStyle }}">
+          <div data-choices="1" style="{{ choicesStyle }}">
             <sc-for list="{{ choices }}" as="ch"><button onClick="{{ ch.pick }}" style="{{ ch.style }}">{{ ch.label }}</button></sc-for>
           </div>
           <sc-if value="{{ canBack }}"><button onClick="{{ back }}" style="height:44px;background:transparent;color:#1f4b99">‹ Tilbake</button></sc-if>
@@ -339,7 +340,7 @@ const MAL=`<div style="{{ rootStyle }}">
   </sc-if>
 
   <sc-if value="{{ toast }}">
-    <div style="{{ toastStyle }}">
+    <div data-toast="1" style="{{ toastStyle }}">
       <span>{{ toast }}</span>
       <sc-if value="{{ canKeep }}"><button onClick="{{ moveToo }}" style="height:40px;padding:0 16px;border-radius:10px;background:#fff;font-weight:700;white-space:nowrap">Flytt akkordene</button></sc-if>
       <sc-if value="{{ canUndo }}"><button onClick="{{ undo }}" style="height:40px;padding:0 16px;border-radius:10px;background:#fff;font-weight:700">Angre</button></sc-if>
@@ -842,16 +843,31 @@ class Arket {
     const parts = this.copy(d.parts);
     const c = parts[d.cur.p].bars[d.cur.b].c[d.cur.h];
     if (!c || c.nc || c.rest) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
-    if (kind === 'other') { this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: 'other', pad: true }, typedChord: '', toast: '' }); return; }
-    if (kind === '/') { this.set({ bass: !d.bass }); return; }
-    // the keys 7 and maj7 put the ending on and take it off again, and a minor chord stays minor
+    if (kind === 'other') { this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: 'other', pad: true }, typedChord: '', toast: '', other: null }); return; }
+    if (kind === '/') { this.set({ bass: !d.bass, other: null }); return; }
+    if (kind === 'm') { this.mode(this.modeOf(c.q) === 'moll' ? 'dur' : 'moll'); return; }
+    // the other keys put the ending on and take it off again, and a minor chord stays minor
     const minor = this.modeOf(c.q) === 'moll';
     if (kind === '7') c.q = minor ? (c.q === 'm7' ? 'm' : 'm7') : ({ '7': '', sus4: '7sus4', '7sus4': 'sus4', 'm7♭5': 'm7♭5' }[c.q] ?? '7');
     if (kind === 'maj7') c.q = minor ? (c.q === 'm(maj7)' ? 'm' : 'm(maj7)') : (c.q === 'maj7' ? '' : 'maj7');
     if (kind === 'sus4') c.q = { sus4: '', '7': '7sus4', '7sus4': '7' }[c.q] ?? 'sus4';
+    if (kind === '6') c.q = minor ? (c.q === 'm6' ? 'm' : 'm6') : (c.q === '6' ? '' : '6');
+    if (kind === 'add9') c.q = minor ? (c.q === 'madd9' ? 'm' : 'madd9') : (c.q === 'add9' ? '' : 'add9');
     delete c.carried;
     this.commit({ parts: parts });
     this.hear();
+  }
+  // «Annen tone»: the twelve notes as on a piano. It belongs to the place it was opened at, and goes when that is left.
+  place() { const d = this.d(); return [d.cur.p, d.cur.b, d.cur.h, d.slot, d.adv].join(); }
+  otherShown() { const d = this.d(); return !d.bass && !!d.other && d.other.at === this.place(); }
+  openOther() { this.set({ other: { at: this.place(), acc: 0 }, toast: '' }); }
+  // a note from the piano is written like any other key; on a chord that is there, it keeps its ending
+  pickNote(i, s) {
+    const d = this.d();
+    this.set({ other: null });
+    if (d.slot === null && !d.adv && this.chosen()) {
+      this.changeChosen((c) => { if (c.i !== i || c.s !== s) { c.bass = null; delete c.bs; } c.i = i; c.s = s; });
+    } else this.put({ i: i, s: s, q: '', bass: null });
   }
   // the chord typed under «Flere …», in the place of the chosen one
   useTyped(menu, text) {
@@ -1572,23 +1588,46 @@ class Arket {
     const scale = padKey.minor
       ? [[0, 'm'], [2, 'm7♭5'], [3, ''], [5, 'm'], [7, 'm'], [7, ''], [8, ''], [10, '']]
       : [[0, ''], [2, 'm'], [4, 'm'], [5, ''], [7, ''], [9, 'm'], [11, 'm7♭5'], [10, '']];
-    const pads = scale.map((x) => ({
-      label: this.noteName(x[0] + this.off(padKey), padKey) + this.qText(x[1]),
-      pick: () => this.write(this.mod(x[0] + this.off(padKey), 12), x[1]),
-      style: 'min-width:0;white-space:nowrap;height:66px;border-radius:14px;font-family:' + keyFont + ';font-size:' + (g.wide ? 21 : 27) + 'px;background:#eef0f3;color:#111316'
-    }));
+    const pads = scale.map((x) => {
+      const label = this.noteName(x[0] + this.off(padKey), padKey) + this.qText(x[1]);
+      return {
+        label: label,
+        pick: () => this.write(this.mod(x[0] + this.off(padKey), 12), x[1]),
+        style: 'min-width:0;white-space:nowrap;height:66px;padding:0;border-radius:14px;container-type:inline-size;font-family:' + keyFont + ';font-size:' + (g.wide ? 21 : 27) + 'px;background:#eef0f3;color:#111316',
+        fit: 'display:block;white-space:nowrap;font-size:min(1em,calc((100cqi - 8px)/' + (label.length * .62).toFixed(2) + '))'
+      };
+    });
     const sel = editing && d.parts.length ? this.chosen() : null;
-    const half = (on) => 'flex:1;min-width:0;height:42px;border-radius:11px;font-weight:700;' + (on ? 'background:#fff;color:#111316;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:' + (sel ? '#4a505a' : '#a9afb9'));
-    const sign = (on) => 'flex:0 0 ' + (g.wide ? 42 : 56) + 'px;height:48px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1.5px #aab0ba;padding:0;font-size:26px;color:' + (on ? '#111316' : '#c3c8d0');
+    const others = editing && !!d.parts.length && this.otherShown();
+    // ♭ or ♯: as chosen here, else as the chosen chord is written, else as the key
+    const signHere = sel ? this.accOf(sel.c.i, this.mod(this.majorLetter(sel.K) + this.stepOf(sel.c.i, sel.K, sel.c.s), 7), sel.K) : 0;
+    const acc = others ? d.other.acc || signHere || (padKey.key > 0 ? 1 : -1) : 0;
+    const half = (on) => 'width:' + (g.wide ? 44 : 56) + 'px;height:42px;padding:0;border-radius:11px;font-family:Fortegn,' + '\'Atkinson Hyperlegible\',system-ui,sans-serif;font-size:24px;' + (on ? 'background:#fff;color:#111316;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:#4a505a');
+    const notes = [];
+    if (others) {
+      const tonic = this.majorLetter(padKey), there = d.slot === null && !d.adv && sel ? this.mod(this.pc(sel.K.key) + sel.c.i, 12) : null;
+      const note = (l, by, column, row) => {
+        const semi = [0, 2, 4, 5, 7, 9, 11][l] + by, i = this.mod(semi - this.pc(padKey.key), 12), on = there === this.mod(semi, 12);
+        notes.push({
+          label: this.spell([0, 2, 4, -1, 1, 3, 5][l] + 7 * by), on: on,
+          pick: () => this.pickNote(i, this.mod(l - tonic, 7)),
+          style: 'grid-column:' + column + ' / span 2;grid-row:' + row + ';height:66px;min-width:0;padding:0;white-space:nowrap;border-radius:14px;font-family:' + keyFont + ';font-size:' + (g.wide ? 21 : 27) + 'px;background:' + (row === 1 ? '#e4e6ea' : '#eef0f3') + ';color:' + (on ? '#1f4b99;box-shadow:inset 0 0 0 1.5px #1f4b99' : '#111316')
+        });
+      };
+      // C♯ D♯ F♯ G♯ A♯, or D♭ E♭ G♭ A♭ B♭, over C D E F G A H
+      (acc > 0 ? [0, 1, 3, 4, 5] : [1, 2, 4, 5, 6]).forEach((l, n) => note(l, acc > 0 ? 1 : -1, [2, 4, 8, 10, 12][n], 1));
+      for (let l = 0; l < 7; l += 1) note(l, 0, 2 * l + 1, 2);
+    }
     const bassKeys = editing && d.bass ? this.bassKeys().map((t) => ({
       label: t ? this.spell([0, 2, 4, -1, 1, 3, 5][t.l] + 7 * t.acc) : '', ord: t && t.ord ? t.ord : '',
       pick: () => { if (t) this.setBass(t); },
       style: 'height:44px;min-width:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;font-family:' + keyFont + ';font-size:' + (g.wide ? 19 : 24) + 'px;' + (!t ? 'visibility:hidden' : t.acc ? 'background:#e3e9f6' : 'background:#d3ddf2;font-weight:700') + (t && t.ord ? ';box-shadow:inset 0 0 0 2px #1f4b99' : '')
     })) : [];
-    const mods = [['7', '7'], ['maj7', d.look === 'jazz' ? '△7' : 'maj7'], ['sus4', 'sus4'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
-      label: x[1],
+    const q = sel ? sel.c.q : null, lit = sel ? { m: this.modeOf(q) === 'moll', '7': ['7', 'm7', '7sus4'].includes(q), maj7: q === 'maj7' || q === 'm(maj7)', sus4: /sus4/.test(q), '6': q === '6' || q === 'm6', add9: q === 'add9' || q === 'madd9', '/': d.bass || sel.c.bass !== null } : {};
+    const mods = [['m', 'm'], ['7', '7'], ['maj7', d.look === 'jazz' ? '△7' : 'maj7'], ['sus4', 'sus4'], ['6', '6'], ['add9', 'add9'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
+      label: x[1], on: !!lit[x[0]],
       pick: () => this.modify(x[0]),
-      style: 'flex:1 0 ' + (x[0] === '/' || x[0] === 'other' ? (g.wide ? 70 : 84) : (g.wide ? 52 : 60)) + 'px;height:48px;border-radius:12px;padding:0 4px;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (x[0] === '/' && d.bass ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel ? '#111316' : '#a9afb9'))
+      style: 'min-width:0;width:100%;height:48px;border-radius:12px;padding:0;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (lit[x[0]] ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel ? '#111316' : '#a9afb9'))
     }));
 
     const menu = d.menu;
@@ -1822,20 +1861,24 @@ class Arket {
       bassKeys: bassKeys,
       bassTitle: sel ? 'Velg bass til ' + this.noteName(sel.c.i, sel.K, sel.c.s) + this.qText(sel.c.q) : '',
       noBass: () => this.setBass(null),
-      padsStyle: d.bass ? 'display:none' : 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,.66fr);gap:10px',
+      padsStyle: d.bass || others ? 'display:none' : 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,.66fr);gap:10px',
       ncSize: (g.wide ? 17 : 24) + 'px',
-      flat: () => this.accidental(-1),
-      sharp: () => this.accidental(1),
-      flatStyle: sign(!!sel && !!this.shifted(-1)),
-      sharpStyle: sign(!!sel && !!this.shifted(1)),
-      toMajor: () => this.mode('dur'),
-      toMinor: () => this.mode('moll'),
-      majorStyle: half(!!sel && this.modeOf(sel.c.q) === 'dur'),
-      minorStyle: half(!!sel && this.modeOf(sel.c.q) === 'moll'),
+      others: others,
+      notes: notes,
+      otherNotes: () => this.openOther(),
+      otherBack: () => this.set({ other: null }),
+      useFlats: () => this.set({ other: Object.assign({}, d.other, { acc: -1 }) }),
+      useSharps: () => this.set({ other: Object.assign({}, d.other, { acc: 1 }) }),
+      flatOn: acc < 0, sharpOn: acc > 0, flatsStyle: half(acc < 0), sharpsStyle: half(acc > 0),
+      plainPads: !d.bass && !others,
+      pauseWord: !g.wide && g.w >= 600,
+      pauseStyle: 'height:48px;min-width:48px;padding:0 ' + (g.wide || g.w < 600 ? 0 : 14) + 'px;border-radius:12px;background:#e4e6ea;display:flex;align-items:center;justify-content:center;gap:8px',
+      againPad: g.wide || g.w < 600 ? 10 : 14,
       nextRow: 'display:flex;align-items:center;gap:10px;' + (g.wide ? 'flex-wrap:wrap' : 'height:52px'),
       // beside the sheet each group has its own line (signs, endings, the rest); below it they share one
-      modsStyle: g.wide ? 'display:flex;flex-direction:column;gap:8px' : 'display:flex;flex-wrap:wrap;gap:8px',
-      groupStyle: g.wide ? 'display:flex;gap:8px' : 'display:contents',
+      // m 7 maj7 sus4 · 6 add9 / bass Flere: one line, two on a phone and in the panel beside the sheet
+      modsStyle: g.wide ? 'display:flex;flex-direction:column;gap:8px' : 'display:grid;gap:8px;grid-template-columns:' + (g.w < 600 ? 'repeat(4,minmax(0,1fr))' : 'repeat(6,minmax(0,1fr)) repeat(2,minmax(0,1.3fr))'),
+      groupStyle: g.wide ? 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px' : 'display:contents',
       actsStyle: 'display:grid;grid-template-columns:repeat(' + (g.wide ? 3 : 5) + ',minmax(0,1fr));gap:8px;border-top:1px solid #e4e6ea;padding-top:10px',
       actStyle: 'height:66px;min-width:0;padding:0;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:15px;white-space:nowrap',
       iconRow: 'height:28px;display:flex;align-items:center;justify-content:center;gap:4px',
@@ -1936,15 +1979,15 @@ class Arket {
       toSongs: () => this.finish('songs'),
       toSets: () => this.finish('sets'),
       pads: pads,
-      endings: mods.slice(0, 3),
-      extras: mods.slice(3),
+      endings: mods.slice(0, 4),
+      extras: mods.slice(4),
       noChord: () => this.noChord(),
       pause: () => this.pause(),
       again: () => this.again(),
       againInk: editing && d.parts.length && this.canRepeat() ? '#111316' : '#a9afb9',
       undoInk: d.hist.length ? '#111316' : '#a9afb9',
       picking: d.bass,
-      writing: !d.bass,
+      writing: !d.bass && !others,
       undo: () => this.undo(),
       padPart: () => { const t = this.target(); this.openMenu(t.p, t.b, 'part', true); },
       barMenu: () => this.openMenu(d.cur.p, d.cur.b, null, false),
@@ -1994,6 +2037,8 @@ class Arket {
       menuStyle: menuStyle,
       menuTitle: !menu ? '' : menu.order ? (menu.order === 'mark' ? (d.parts[menu.mp] || {}).name || 'Del uten navn' : 'Gi navn') : isRef ? mpart.ref : menu.sub === 'other' ? 'Flere' : menu.sub === 'key' ? 'Ny toneart herfra' : menu.sub === 'meter' ? 'Ny taktart' : menu.sub === 'next' ? 'Neste takt' : menu.sub === 'part' || menu.sub === 'name' || menu.pad ? 'Ny del' : 'Takt',
       menuPart: mpart && !menu.pad && !menu.order ? mpart.name : '',
+      // the chord that a typed one takes the place of, said beside the field when the rest is under the keyboard
+      typedFor: menu && menu.sub === 'other' && this.chosen() ? this.chordName(this.chosen().c, this.chosen().K) : '',
       menuMain: !!menu && !menu.sub && !menu.ref,
       menuSub: !!menu && (menu.sub === 'part' || menu.sub === 'markmenu' || menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'other'),
       menuTop: menuTop,
