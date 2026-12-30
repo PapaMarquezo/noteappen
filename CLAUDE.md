@@ -113,8 +113,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Eksporter MIDI» (owner only, like the PDF) is `Spill.midiFile`: the song as played, in the sounding key and the chosen
   tempo. Markers are the section names, «Akkorder» is block chords with the bass lowest (Logic reads them into its
   chord track), «Melodi» the notes. Every bar starts on a bar line of the program.
-- In the lists a swipe to the left, holding a row or a right click brings «Info» and «Slett» (in a setlist «Flytt
-  øverst», «Info» and «Ta ut») in over the right end of the row; the title stays. Whole setlists are removed the same way. It can always
+- In the lists a swipe to the left, holding a row or a right click brings «Info» and «Slett» (in a setlist «Øverst»,
+  «Info» and «Fjern») in over the right end of the row; the title stays. They are tiles like the rest of the app: a
+  small picture over the name, rounded, with air between; only what removes is light red. Whole setlists are removed the same way. It can always
   be undone. Readers cannot do it. No other buttons stand in the rows but the handle and the key. What moves in a list is seen to move (not with reduced motion), nothing is coloured
   afterwards, and dragging in a setlist scrolls the list near its top and bottom.
 - The «Metronom» tab is the metronome by itself: it goes until it is stopped. The small bar shows the beats of the bar
@@ -145,6 +146,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Correcting the chords of an imported song uses the same keyboard as the chart editor, with the same words and places.
   On a wide screen it stands beside the sheet: the sheet stays in the middle and gives only the room the keys need, the
   next chord can be tapped while they are up, and Esc puts them away. A rest is not added there: the notes come from the file.
+- One thing at a time: «Rediger akkorder» closes the playing and the metronome, and the headphones are gone until the
+  correcting is done. «Ferdig» stands on the keys and ends the correcting in one tap.
+  Nothing of the row under the sheet shows beside the keys.
 - «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting.
 - A file with chord symbols has notes and chords, also when its staff has only rests.
 - All text in the app is short and precise: say what a thing is or does. No explanatory sentences, and no bar numbers
@@ -186,7 +190,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   `bar.own` the one bar's, and `bar._m` what is in force (derived, never saved).
 - «Velg slag» is always there above the chord keys. A tap on an empty beat and then a chord puts it there; a chord is
   dragged to another beat, and «✕ Fjern» takes it out without moving the others. The first chord is always on the first
-  beat, and a bar has at most four. «16-deler» is off until asked for (a bar that has them shows them), and the rhythm
+  beat. A bar takes a chord on every place it has (8 in 4/4, 16 with «16-deler»): a full bar gets the whole line,
+  and only then are its names smaller, never overlapping or off the sheet. «16-deler» is off until asked for (a bar that has them shows them), and the rhythm
   under the chords, the playing and the export follow.
 - The speaker button over the chord keys sounds the chosen chord on the piano, at concert pitch: off until
   asked for, kept on the device (`noteapp-akkordlyd`).

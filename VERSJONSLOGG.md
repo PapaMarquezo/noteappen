@@ -14,8 +14,11 @@ Lettere å finne fram i listene, og samme tastatur overalt.
 - Ny «i» ved tittelen (og «Info» når du holder inne en låt): endre tittel og komponist, velg setlister eller slett låta.
 - «Rettelser» heter nå «Endringer».
 - «Velg slag»: trykk på et tomt slag og velg akkord, eller dra en akkord til et annet slag. «+ Samme takt» er borte.
+- En takt kan ha så mange akkorder du trenger. Grensen på fire er borte.
 - «16-deler» under «Velg slag», med rytmen under akkordene, i avspillingen og i eksporten.
 - «Avslutt» stopper og lukker avspillingen og metronomen. Esc gjør det samme, og lukker også tastaturet.
+- «Ferdig» står på tastaturet når du retter akkorder. Avspillingen lukkes imens.
+- Sveipeknappene i listene ser ut som resten av appen. «Flytt øverst» heter «Øverst», og «Ta ut» heter «Fjern».
 - Når du retter akkorder på en stor skjerm, blir arket stående, og du kan trykke på neste akkord med en gang.
 - «Del …» vises bare der den virker.
 - «sept» heter nå «septim».

@@ -437,7 +437,9 @@ async def lists(browser, url, songs, shots):
           and await page.evaluate(closed))
     red = 'b=>getComputedStyle(b).backgroundColor'
     got = await erase.evaluate(red)
-    check('den er rød, og tittelen blir stående', got == 'rgb(170, 17, 17)' and await name.bounding_box() == stood, (got, stood))
+    check('den er lys rød, og tittelen blir stående', got == 'rgb(249, 228, 228)' and await name.bounding_box() == stood, (got, stood))
+    gap = await button.evaluate("b=>{const[a,z]=b.children,q=a.getBoundingClientRect(),w=z.getBoundingClientRect();return[w.left-q.right,q.height,getComputedStyle(a).borderRadius,!!a.querySelector('svg')]}")
+    check('knappene er avrundede, med ikon og luft mellom', gap[0] >= 6 and gap[1] >= 44 and gap[2] == '12px' and gap[3], gap)
     await page.screenshot(path=str(shots / '50-sveip.png'))
     await page.mouse.click(400, 900)
     await page.wait_for_timeout(300)
@@ -498,9 +500,9 @@ async def lists(browser, url, songs, shots):
     box = await page.locator('#set-items li').nth(1).locator('.open').bounding_box()
     await finger(page, [box['x'] + box['width'] * .9, box['y'] + 20], [box['x'] + box['width'] * .9 - 220, box['y'] + 20])
     row = page.locator('#set-items li').nth(1)
-    out = row.locator('.swipe button', has_text='Ta ut')
-    check('i setlisten viser sveipet «Flytt øverst», «Info» og en rød «Ta ut»', await out.is_visible()
-          and await row.locator('.swipe button').all_inner_texts() == ['Flytt øverst', 'Info', 'Ta ut'] and await out.evaluate(red) == 'rgb(170, 17, 17)',
+    out = row.locator('.swipe button', has_text='Fjern')
+    check('i setlisten viser sveipet «Øverst», «Info» og en rød «Fjern»', await out.is_visible()
+          and await row.locator('.swipe button').all_inner_texts() == ['Øverst', 'Info', 'Fjern'] and await out.evaluate(red) == 'rgb(249, 228, 228)',
           await out.evaluate(red))
     await page.screenshot(path=str(shots / '51-sveip-setliste.png'))
     await out.click()
@@ -542,10 +544,10 @@ async def lists(browser, url, songs, shots):
     tall = await page.evaluate("$('lib-scroll').scrollHeight")
     check('lista vokser ikke under den man drar', tall < 1000, tall)
 
-    await act(page, page.locator('#set-items li').last, 'Flytt øverst')
+    await act(page, page.locator('#set-items li').last, 'Øverst')
     await page.wait_for_timeout(100)
     moving = await page.evaluate("[...document.querySelectorAll('#set-items li')].filter(li=>li.getAnimations().length).length")
-    check('«Flytt øverst» viser radene som flytter seg', moving > 1, moving)
+    check('«Øverst» viser radene som flytter seg', moving > 1, moving)
     check('uten å farge noen av dem', await page.locator('#set-items li.landed').count() == 0)
     await page.wait_for_function("document.querySelector('#set-items li').getBoundingClientRect().top"
                                  ">=$('lib-scroll').getBoundingClientRect().top-1", timeout=4000)
@@ -814,7 +816,7 @@ async def charts(browser, url, songs, shots):
     await to_list(page, 'sets')
     await page.locator('#sets .open', has_text='Prøveliste').click()
     await page.wait_for_timeout(300)
-    await act(page, page.locator('#set-items li', has_text='Nytt navn'), 'Ta ut')
+    await act(page, page.locator('#set-items li', has_text='Nytt navn'), 'Fjern')
     await page.wait_for_timeout(900)
     check('tatt ut av setlisten, ikke av biblioteket', first not in await page.evaluate("setById('proveliste').items.map(x=>x.song)")
           and len(await charts_now()) == 2)
@@ -1045,6 +1047,51 @@ async def arranging(browser, url, songs, shots):
     xml = await page.evaluate("async()=>(await(await JSZip.loadAsync(view.song.rec.z,{base64:true})).file('score.xml').async('string'))")
     check('16-delen er med i fila', '<type>16th</type>' in xml)
     await page.evaluate("remove(songs.find(s=>s.title==='Slag'))")
+    await page.wait_for_timeout(900)
+
+    print('Fulle takter')
+    await new('Full', 'C', 'F')
+    await editor.locator('[aria-label="Takt 1"]').click()
+    bar = "Skjema.build(Skjema.state(),hb).data.bars[0]"
+    cells = editor.locator('[data-beat]')
+    async def fill(places, chords):
+        for i, (key, ending) in zip(places, chords):
+            await cells.nth(i).click()
+            await chart_press(page, key)
+            await chart_press(page, ending)
+    crowded = '''(()=>{const info=infoNow(),h=info.hits.flat().find(h=>h.chords.length>4),c=h.chords.slice().sort((a,b)=>a.x-b.x);
+        return[c.length,Math.min(...c.slice(1).map((x,i)=>x.x-(c[i].x+c[i].w))),c[0].x,c.at(-1).x+c.at(-1).w,h.r,info.page.w]})()'''
+    fits = lambda got, n: got[0] == n and got[1] >= 0 and got[2] >= 0 and got[3] <= got[4] <= got[5]
+    async def sheet(n, name):
+        await done()
+        await settled(page)
+        await page.wait_for_timeout(600)
+        got = await page.evaluate(crowded)
+        check(f'på arket står {n} akkorder etter hverandre, inne i takta', fits(got, n), got)
+        await page.screenshot(path=str(shots / name))
+    eight = [('F', 'maj7'), ('Am', '7'), ('Dm', '7'), ('G', 'sus4'), ('C', 'maj7'), ('F', 'maj7'), ('B♭', 'maj7')]
+    await fill(range(1, 8), eight)
+    check('åtte akkorder i en takt, uten melding om maks', await page.evaluate(bar + '.chords.length') == 8
+          and await editor.get_by_text('Maks').count() == 0, await page.evaluate(bar + '.chords.length'))
+    await page.screenshot(path=str(shots / '99-full-takt.png'))
+    await sheet(8, '99-full-takt-arket.png')
+    await page.evaluate("$('edit').click()")
+    await page.wait_for_timeout(900)
+    await editor.locator('[aria-label="Takt 1"]').click()
+    await chart_press(page, '16-deler')
+    await fill(range(1, 16, 2), eight + [('G', '7')])
+    check('16 akkorder med 16-deler', await page.evaluate(bar + '.chords.length') == 16, await page.evaluate(bar + '.chords.length'))
+    over = '''[...document.querySelectorAll('#chart-editor [aria-label="Takt 1"]')].map(e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.right),e.scrollWidth-e.clientWidth,innerWidth]})[0]'''
+    got = await page.evaluate(over)
+    check('takta holder seg på arket mens man skriver', got[0] >= 0 and got[1] <= got[3] and got[2] <= 1, got)
+    await page.screenshot(path=str(shots / '99-full-takt-16.png'))
+    await sheet(16, '99-full-takt-16-arket.png')
+    await page.set_viewport_size({'width': 390, 'height': 844})
+    await page.wait_for_timeout(1200)
+    await page.screenshot(path=str(shots / '99-full-takt-16-telefon.png'))
+    await page.set_viewport_size({'width': 834, 'height': 1110})
+    await page.wait_for_timeout(600)
+    await page.evaluate("remove(songs.find(s=>s.title==='Full'))")
     await page.wait_for_timeout(900)
 
     print('Uten tittel')
@@ -2000,6 +2047,49 @@ async def correcting(browser, url, songs, shots):
         await page.evaluate("document.getElementById('edit').click()")
         await page.wait_for_timeout(1000)
 
+    # one thing at a time: the correcting puts the playing away, and «Ferdig» on the keys ends it
+    await page.click('#m-chords')
+    await settled(page)
+    if await page.evaluate('view.editing'):
+        await page.evaluate("$('edit').click()")
+        await page.wait_for_timeout(800)
+    await page.click('#play-open')
+    await page.wait_for_timeout(500)
+    await page.evaluate("$('edit').click()")
+    await page.wait_for_timeout(1200)
+    check('«Rediger akkorder» lukker avspillingen, og hodetelefonene er borte så lenge man retter',
+          await page.evaluate('view.editing&&!play.open&&!play.run') and await page.locator('#player').is_hidden()
+          and await page.locator('#play-open').is_hidden())
+    at = await page.evaluate('''()=>{const info=infoNow(),h=info.hits[0][0],c=h.chords[0],fit=fitOf(info.page),r=view.pages[0].getBoundingClientRect();
+        return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}''')
+    await page.mouse.click(*at)
+    await page.wait_for_timeout(400)
+    check('«Ferdig» står på tastaturet', await page.inner_text('#ed-close') == 'Ferdig' and await page.locator('#ed-close').is_visible())
+    await page.screenshot(path=str(shots / 'c-ferdig.png'))
+    size = page.viewport_size
+    await page.set_viewport_size({'width': 390, 'height': 844})
+    await page.wait_for_timeout(900)
+    if await page.locator('#editor').is_hidden():
+        await page.mouse.click(*await page.evaluate('''()=>{const info=infoNow(),h=info.hits[0][0],c=h.chords[0],fit=fitOf(info.page),r=view.pages[0].getBoundingClientRect();
+            return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}'''))
+        await page.wait_for_timeout(500)
+    head = await page.evaluate("[...document.querySelectorAll('#editor .pad-top>*')].map(e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.right),Math.round(r.top),Math.round(r.height)]})")
+    check('«Ferdig» får plass på telefonen', await page.locator('#ed-close').is_visible() and all(a >= 0 and b <= 390 for a, b, _, _ in head)
+          and len({t for _, _, t, h in head[0:2] + head[3:]}) == 1, head)
+    await page.screenshot(path=str(shots / 'c-ferdig-telefon.png'))
+    await page.set_viewport_size(size)
+    await page.wait_for_timeout(900)
+    if await page.locator('#editor').is_hidden():
+        await page.mouse.click(*await page.evaluate('''()=>{const info=infoNow(),h=info.hits[0][0],c=h.chords[0],fit=fitOf(info.page),r=view.pages[0].getBoundingClientRect();
+            return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}'''))
+        await page.wait_for_timeout(500)
+    await page.click('#ed-close')
+    await page.wait_for_timeout(1000)
+    check('og avslutter rettingen med ett trykk', await page.evaluate('!view.editing') and await page.locator('#editor').is_hidden()
+          and await page.locator('#play-open').is_visible())
+    await page.click('#m-notes')
+    await settled(page)
+
     # on a wide screen the sheet stays in the middle, and the next chord can be touched while the keys are up
     for width, height in [(1440, 900), (1180, 820)]:
         print(f'Mac og liggende {width}×{height}')
@@ -2210,11 +2300,11 @@ async def main(shots):
                   and len(options) == 12 and sum('★' in o for o in options) == 1, options)
             await page.click('#keys-close')
 
-            check('den øverste kan ikke flyttes opp', await page.locator('#set-items li').first.locator('.swipe button', has_text='Flytt øverst').count() == 0)
-            await act(page, page.locator('#set-items li').nth(2), 'Flytt øverst')
+            check('den øverste kan ikke flyttes opp', await page.locator('#set-items li').first.locator('.swipe button', has_text='Øverst').count() == 0)
+            await act(page, page.locator('#set-items li').nth(2), 'Øverst')
             await page.wait_for_timeout(300)
             got = await titles(page, '#set-items')
-            check('«Flytt øverst» flytter låta øverst', got == ['Mollvise', 'Testvise i F', 'Prøvelåt i G'], got)
+            check('«Øverst» flytter låta øverst', got == ['Mollvise', 'Testvise i F', 'Prøvelåt i G'], got)
             await drag(page, '#set-items', 0, 2, touch=False)
             await shot('04-setliste')
 
@@ -2239,7 +2329,7 @@ async def main(shots):
             await page.click('#set-rename')
             await page.fill('#set-name', was)
             await page.click('#set-name-ok')
-            await act(page, page.locator('#set-items li').first, 'Ta ut')
+            await act(page, page.locator('#set-items li').first, 'Fjern')
             await page.wait_for_timeout(900)
             check('låta tas ut, med en angreknapp', await titles(page, '#set-items') == ['Prøvelåt i G', 'Mollvise']
                   and await page.locator('#undo').is_visible())

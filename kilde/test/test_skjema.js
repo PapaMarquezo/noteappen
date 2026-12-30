@@ -507,4 +507,28 @@ same('den skrevne tar plassen til den valgte', [names(a)[0], !!a.d().menu], ['A7
 a.undo();
 same('og angres', names(a)[0], 'C');
 
+// no limit at four: a bar takes a chord on every place it has
+a = start();
+write(a, 'C');
+for (let at = 1; at < 8; at += 1) { a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false }); a.pickSlot(at); write(a, at % 2 ? 'F' : 'G'); }
+same('åtte akkorder i en takt', [a.d().parts[0].bars[0].c.length, chords(made(a).data.bars[0]).length, a.d().toast || ''], [8, 8, '']);
+same('en på hver åttedel', made(a).data.bars[0].rhythm.map(r => r.type), Array(8).fill('eighth'));
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.toggleSix();
+for (let at = .5; at < 8; at += 1) { a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false }); a.pickSlot(at); write(a, 'Am'); }
+same('og 16 med 16-deler', [chords(made(a).data.bars[0]).length, chords(made(a).data.bars[0]).map(c => Number(c.split(':')[0]))],
+  [16, Array.from({ length: 16 }, (_, i) => i * 120)]);
+// a tie into a bar with no room left is refused
+a = start();
+write(a, 'C'); onBeat(a); write(a, 'F');
+a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
+a.addBar();
+write(a, 'G');
+a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false });
+a.toggleSix();
+for (let at = .5; at < 8; at += .5) { a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false }); a.pickSlot(at); write(a, 'Am'); }
+a.set({ cur: { p: 0, b: 0, h: 1 }, adv: false });
+a.bindOver();
+same('ingen binding inn i en full takt', [a.d().toast, !!a.d().parts[0].bars[0].tie, a.d().parts[0].bars[1].c.length], ['Neste takt er full', false, 16]);
+
 console.log(`Alt gikk bra (${n} prøver).`);

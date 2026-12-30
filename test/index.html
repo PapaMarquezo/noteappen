@@ -52,11 +52,12 @@ li .open .inkey{float:right;margin-left:12px;font:400 20px/26px Fortegn,'Atkinso
 li{position:relative}
 li.can-swipe{touch-action:pan-y}
 li.can-swipe .open{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-li.can-swipe>.swipe{position:absolute;top:0;bottom:0;left:calc(100% + var(--dx,0px));width:var(--wide,80px);display:flex;box-shadow:-10px 0 18px rgba(0,0,0,.14);visibility:hidden;transition:left .18s ease-out,visibility 0s .18s}
+li.can-swipe>.swipe{position:absolute;top:0;bottom:0;left:calc(100% + var(--dx,0px));width:var(--wide,88px);display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;background:inherit;visibility:hidden;transition:left .18s ease-out,visibility 0s .18s}
 li.can-swipe.swiped>.swipe,li.can-swipe.sliding>.swipe{visibility:visible;transition:left .18s ease-out}
 li.can-swipe.sliding>.swipe{transition:none}
-li .swipe button{flex:none;width:80px;padding:0;border-radius:0;background:#a11;color:#fff;font-weight:700;font-size:16px}
-li .swipe button.up{background:var(--blue)}
+li .swipe button{flex:none;width:66px;height:54px;max-height:calc(100% - 6px);min-height:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;background:#f9e4e4;color:#9b1c1c;font-size:13px;line-height:15px;white-space:nowrap}
+li .swipe button.up{background:var(--desk);color:var(--ink)}
+li .swipe button svg{flex:none;width:21px;height:21px}
 #song{max-width:none;display:flex;flex-direction:column;height:100vh;height:100dvh;gap:8px}
 #stage{flex:1;min-height:0;position:relative;overflow:auto}
 #spread{display:flex;gap:10px;justify-content:center;align-items:flex-start;user-select:none;-webkit-user-select:none}
@@ -259,7 +260,11 @@ button.icon svg{display:block}
 .pad-where b{font:400 26px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad-where span{font-size:15px;color:var(--soft)}
 .pad-top #ed-sound{width:56px;padding:0;display:flex;align-items:center;justify-content:center}
-.pad-top #ed-close{width:48px;padding:0;background:transparent}
+.pad-top #ed-close{flex:none;padding:0 18px;border-radius:24px;background:var(--blue);color:#fff;font-weight:700}
+/* the keys lie over the row under the sheet: nothing of it sticks out beside them */
+body:has(#editor:not([hidden]):not(.side)) :is(#edit-row,#tools){visibility:hidden}
+/* a phone: the chord and where it is have a line of their own, and the long names fit their keys */
+@media(max-width:599px){.pad .pad-top{flex-wrap:wrap}.pad .pad-top .pad-where{order:-1;flex-basis:100%}.pad .pad-top{gap:6px}.pad .pad-top #ed-prev,.pad .pad-top #ed-next,.pad .pad-top #ed-sound{width:48px}.pad .pad-top #ed-undo{margin-left:auto}.pad .pad-top #ed-close{padding:0 16px}.pad #ed-keys button{font-size:20px !important;letter-spacing:-.3px}}
 .pad button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
 #ed-keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .pad #ed-keys button{min-width:0;height:64px;padding:0;border-radius:14px;background:#eef0f3;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
@@ -306,7 +311,6 @@ button.icon svg{display:block}
 .find{font:inherit;flex:1;min-width:0;width:100%;min-height:48px;border:0;border-radius:12px;padding:0 14px;background:#f1f2f4;color:var(--ink)}
 #set-items{position:relative}
 li .open .by{display:block;font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-li .swipe button{white-space:normal;line-height:1.15}
 /* the letters that lead: a heading over each, and a strip along the side to slide a finger down */
 li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;font-size:14px;line-height:18px;font-weight:700;color:var(--blue);background:transparent}
 #lib.lettered ul{margin-right:28px}
@@ -527,7 +531,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
     <div class="pad-top"><button id="ed-prev" aria-label="Slaget før">‹</button><button id="ed-next" aria-label="Slaget etter">›</button>
       <div class="pad-where"><b id="ed-chord"></b><span id="ed-where"></span></div>
       <button id="ed-sound" aria-label="Lyd på akkordene" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path id="ed-waves"></path></svg></button>
-      <button id="ed-undo">↶ Angre</button><button id="ed-close" aria-label="Lukk tastaturet">✕</button></div>
+      <button id="ed-undo">↶ Angre</button><button id="ed-close">Ferdig</button></div>
     <div id="ed-bassline" hidden><b id="ed-basstitle"></b><button id="ed-nobass">Uten bass</button></div>
     <div id="ed-keys"></div>
     <div id="ed-basskeys" hidden></div>
@@ -3263,6 +3267,7 @@ function sync(){
   $('mode-group').hidden=!editing||!canEdit;
   $('as-major').setAttribute('aria-pressed',!view.song.minor);$('as-minor').setAttribute('aria-pressed',!!view.song.minor);
   $('song').classList.toggle('editing',editing);
+  $('play-open').hidden=editing||!(window.Spill&&Sound);
   $('fx-open').hidden=!count;$('fx-open').textContent=`Endringer (${count})`;
   nameLine();
   toolsButton();
@@ -3639,7 +3644,9 @@ async function leave(li){
 }
 // Swiped to the left, held for half a second or right-clicked, a row shows the buttons that take it away or move
 // it, as lists on an iPad do. acts: [words, what to tell a screen reader, what it does, class]
-const SWIPE=80,HOLD=500;
+const SWIPE=66,SWIPE_GAP=8,HOLD=500;
+const SWIPE_ICON={'Info':'M12 11v6M12 7.5v.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z','Øverst':'M5 4h14M12 20V9M7 13l5-5 5 5',
+  'Fjern':'M7.5 12h9M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z','Slett':'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5'};
 let swiped=null;
 function shut(){
   if(!swiped)return;
@@ -3647,8 +3654,11 @@ function shut(){
 }
 function swipes(li,acts){
   li.classList.add('can-swipe');
-  const box=document.createElement('div'),wide=SWIPE*acts.length;box.className='swipe';
-  for(const[label,name,act,cls]of acts)button(box,label,cls??'',()=>{shut();act(li);},name);
+  const box=document.createElement('div'),wide=(SWIPE+SWIPE_GAP)*acts.length-SWIPE_GAP+22;box.className='swipe';
+  for(const[label,name,act,cls]of acts){
+    button(box,label,cls??'',()=>{shut();act(li);},name);
+    box.lastChild.innerHTML=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${SWIPE_ICON[label]}"></path></svg><span>${label}</span>`;
+  }
   li.style.setProperty('--wide',wide+'px');li.append(box);
   const open=()=>{if(swiped!==li)shut();swiped=li;li.classList.remove('sliding');li.classList.add('swiped');li.style.setProperty('--dx',-wide+'px');};
   let moved=false;
@@ -3699,7 +3709,7 @@ async function takeOut(id,song,title,li){
   const set=setById(id),at=set?set.items.findIndex(x=>x.song===song):-1;
   if(at<0)return;
   const[item]=set.items.splice(at,1);saveSet(set);
-  offerUndo(`«${title}» er tatt ut av setlisten.`,()=>{
+  offerUndo(`«${title}» er fjernet fra setlisten.`,()=>{
     const s=setById(id);if(!s||s.items.some(x=>x.song===song))return;
     s.items.splice(Math.min(at,s.items.length),0,item);saveSet(s);
   });
@@ -3713,7 +3723,7 @@ function renderSets(){
   if(libView!=='songs')$('add-menu').hidden=true;
   $('add-file').hidden=libView!=='songs';$('set-new').hidden=libView!=='sets';$('set-more').hidden=!set||picking;
   $('tip').hidden=picking||!canEdit||!(libView==='songs'?songs.length:set?set.items.length:lists().length);
-  $('tip').textContent=libView==='songs'?'Hold inne en låt for Info og Slett.':set?'Hold inne en låt for Info og Ta ut.':'Hold inne en setliste for Slett.';
+  $('tip').textContent=libView==='songs'?'Hold inne en låt for Info og Slett.':set?'Hold inne en låt for Info og Fjern.':'Hold inne en setliste for Slett.';
   lit();startButton();
   const all=$('sets');
   if(fresh(all,JSON.stringify([canEdit,lists().map(x=>[x.id,x.name,x.items.length])]))){
@@ -3790,8 +3800,8 @@ function renderItems(set){
       li.append(pill);
     }
     if(canEdit){
-      const info=['Info','Info om '+title,()=>openAbout(item.song),'up'],out=['Ta ut',`Ta ${title} ut av setlisten`,row=>takeOut(id,item.song,title,row)];
-      swipes(li,[...moves&&i?[['Flytt øverst',`Flytt ${title} øverst`,()=>moveRow(id,i,0),'up']]:[],...rec?[info]:[],out]);
+      const info=['Info','Info om '+title,()=>openAbout(item.song),'up'],out=['Fjern',`Fjern ${title} fra setlisten`,row=>takeOut(id,item.song,title,row)];
+      swipes(li,[...moves&&i?[['Øverst',`Flytt ${title} øverst`,()=>moveRow(id,i,0),'up']]:[],...rec?[info]:[],out]);
     }
     items.append(li);
   }
@@ -4873,9 +4883,11 @@ function showFixes(){
   }
   spot=null;$('editor').hidden=true;$('fixes').hidden=false;
 }
-$('edit').onclick=()=>{if(view.song?.rec.chart){openChart();return;}view.editing=!view.editing;history_={song:null,steps:[]};closePanels();closeMenu();sync();if(view.mode==='score'&&view.editing)render();else layout();};
+$('edit').onclick=()=>{if(view.song?.rec.chart){openChart();return;}closePlayer();view.editing=!view.editing;history_={song:null,steps:[]};closePanels();closeMenu();sync();if(view.mode==='score'&&view.editing)render();else layout();};
 $('ed-prev').onclick=()=>step1(-1);$('ed-next').onclick=()=>step1(1);
-$('ed-close').onclick=$('fx-close').onclick=closePanels;
+$('fx-close').onclick=closePanels;
+// «Ferdig» on the keys ends the correcting, so that one does not have to find the way out first
+$('ed-close').onclick=()=>{if(view.editing)$('edit').click();else closePanels();};
 $('fx-open').onclick=()=>{closeMenu();showFixes();};
 $('ed-list').onclick=()=>showFixes();
 $('ed-undo').onclick=takeBack;

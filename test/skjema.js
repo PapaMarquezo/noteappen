@@ -675,12 +675,12 @@ class Arket {
       const item = Object.assign({}, m, { carried: { at: next.at || null } });
       delete item.fermata;
       if (!first) { next.c = [item]; next.hold = false; delete next.at; } else {
-        if (next.c.length >= Math.min(4, this.slotsIn(next))) { this.set({ toast: 'Neste takt er full', canUndo: false }); return; }
-        // what stood first there now comes a little later
+        // what stood first there now comes a little later, where there is room for it
         const old = this.places(next).slice(), beat = this.beatOf(next), end = old.length > 1 ? old[1] : this.slotsIn(next);
-        const mid = Math.floor(end / 2 / beat) * beat || Math.floor(end / 2) || end / 2;
+        const mid = Math.floor(end / 2 / beat) * beat || Math.floor(end / 2) || (end >= 1 ? .5 : 0);
+        if (!mid) { this.set({ toast: 'Neste takt er full', canUndo: false }); return; }
         next.c.unshift(item);
-        if (mid > 0) next.at = [0, mid].concat(old.slice(1)); else delete next.at;
+        next.at = [0, mid].concat(old.slice(1));
         message = (first.rest ? 'Pausen' : this.chordName(first, there)) + ' er flyttet senere i takta';
       }
     }
@@ -711,13 +711,8 @@ class Arket {
   // «N.C.» (no chord) and a pause stand in a bar like a chord, on the beat you give them
   noChord() { this.put({ i: null, q: '', bass: null, nc: true }); }
   pause() { this.put({ i: null, q: '', bass: null, rest: true }); }
-  // the most chords a bar takes
-  most(bar) { return Math.min(4, this.slotsIn(bar) * (this.fine(bar) ? 2 : 1)); }
-  pickSlot(at) {
-    const d = this.d(), bar = d.parts[d.cur.p].bars[d.cur.b], most = this.most(bar);
-    if (bar.c.length >= most) { this.set({ toast: 'Maks ' + ['', 'én', 'to', 'tre', 'fire'][most] + ' akkorder i takta', canUndo: false }); return; }
-    this.set({ slot: at, bass: false, toast: '' });
-  }
+  // a bar takes a chord on every place it has
+  pickSlot(at) { this.set({ slot: at, bass: false, toast: '' }); }
   toggleSix() {
     const d = this.d(), bar = d.parts[d.cur.p].bars[d.cur.b];
     if (d.six && this.odd(bar)) { this.set({ toast: 'Takta har 16-deler', canUndo: false }); return; }
@@ -1394,7 +1389,8 @@ class Arket {
       const pack = (items, split) => {
         const fits = (items.length < 4 ? [1, .92, .85] : [1]).find((f) => items.reduce((a, it) => a + it.need(f), 0) <= W);
         if (!fits && items.length > 1) { const half = Math.ceil(items.length / 2); pack(items.slice(0, half), true); pack(items.slice(half), true); return; }
-        const f = fits || .85;
+        let f = fits || .85;
+        while (!fits && f > .4 && items[0].need(f) > W) f = Math.round((f - .05) * 100) / 100;
         // a short last line keeps the width of its bars, a line that was split off takes the page
         const blanks = split ? (items.length < 2 ? 1 : 0) : 4 - items.length;
         rows.push({ items: items, f: f, widths: fill(items.map((it) => it.need(f)).concat(Array(blanks).fill(0))) });
