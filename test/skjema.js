@@ -5,11 +5,41 @@
 (function(){
 'use strict';
 
-// the chord types behind «Flere …», in rows
-const SUFFIXES=[['6','m6','6/9'],['9','m9','maj9'],['11','m11','13'],['add9','sus2','7sus4'],['m7♭5','dim','dim7','aug'],['7♭9','7♯9','7♯5','7♯11']];
+// the endings behind «Flere …», in rows of five (m6, m9 and m11 come with «m»)
+const SUFFIXES=[['sus2','9','maj9','7♭9','7♯9'],['7sus4','11','7♯11'],['m7♭5','dim','dim7','aug','7♯5'],['6/9','13']];
 // An ending for a major chord and the same one for a minor chord: a chord that is minor stays minor.
 const MINOR={'':'m','7':'m7','6':'m6','6/9':'m6/9','9':'m9','11':'m11','13':'m13','maj7':'m(maj7)','maj9':'m(maj9)','add9':'madd9'};
 const MAJOR=Object.fromEntries(Object.entries(MINOR).map(([a,b])=>[b,a]));
+// what may follow the letter of a chord: the ending as it is written here, or null when it is not one
+function quality(raw){
+  let q=raw.replace(/♭/g,'b').replace(/♯/g,'#').replace(/[△Δ^]/g,'maj').replace(/Maj|MA(?=\d)|M(?=\d)/g,'maj')
+    .replace(/^(min|mi(?!n)|-)/,'m').replace(/^ø7?/,'m7b5').replace(/^(°|o(?!mit))/,'dim').replace(/^\+/,'aug')
+    .replace(/^maj$/,'maj7').replace(/^mmaj7?$/,'m(maj7)');
+  if(!/^(m(?!aj)|maj|dim|aug|sus[24]?|add\d+|alt|no[35]|omit[35]|\(|\)|,|\/9|[b#]?(13|11|9|7|6|5|4|2))*$/.test(q))return null;
+  return q.replace(/b(?=\d)/g,'♭').replace(/#/g,'♯');
+}
+const WRITTEN=/^([A-Ha-h])(b|#|♭|♯)?(.*?)(?:\/([A-Ha-h])(b|#|♭|♯)?)?$/;
+// «nc», or a chord as it is typed with letters
+const isChord=text=>{const m=String(text).match(WRITTEN);return /^nc$/i.test(text)||!!m&&quality(m[3])!==null;};
+/* The keyboard of a computer, the same in the chart and in the correcting: the chord is typed, Space goes one beat on,
+   «.» half a beat, Tab to the next bar (Shift+Tab back), the arrows one place, Backspace and Delete take away.
+   api: typed() → {text, bad}|null, show(text|null, bad), write(text) → false when it is no chord, go(how), erase(key) */
+function keyed(e,api){
+  if(e.metaKey||e.ctrlKey||e.altKey)return false;
+  const k=e.key,now=api.typed(),text=now?now.text:'';
+  const done=()=>{if(!text)return true;if(isChord(text)&&api.write(text))return true;api.show(text,true);return false;};
+  if(k.length===1&&(text?/^[a-z0-9#♭♯+\-()\/°ø△^,]$/i:/^[a-hn]$/i).test(k))api.show(text+k,false);
+  else if(k===' '){if(done())api.go('beat');}
+  else if(k==='.'){if(done())api.go('half');}
+  else if(k==='Tab'){if(done())api.go(e.shiftKey?'back':'bar');}
+  else if(k==='Enter')done();
+  else if(k==='ArrowLeft'||k==='ArrowRight'){if(done())api.go(k==='ArrowLeft'?'left':'right');}
+  else if(k==='Backspace'||k==='Delete'){if(text)api.show(text.slice(0,-1)||null,false);else api.erase(k);}
+  else if(k==='Escape'&&text)api.show(null);
+  else return false;
+  e.preventDefault();
+  return true;
+}
 // a screen to lay out for when there is none (the tests)
 const GEO={w:820,h:1180,wide:false,sheetX:40,sheetW:740,sheetH:1088,formX:60};
 // time signatures: the ones on offer, the short bar that «2/4-takt» once gave, and which of them are counted in threes
@@ -195,7 +225,7 @@ const MAL=`<div style="{{ rootStyle }}">
         </div>
       </sc-if>
       <div data-mods="1" style="{{ modsStyle }}">
-        <div style="{{ groupStyle }}"><sc-for list="{{ endings }}" as="md"><button aria-pressed="{{ md.on }}" onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
+        <div style="{{ groupStyle }}"><sc-if value="{{ dur.pair }}"><div role="group" aria-label="Dur eller moll" data-mode="1" style="{{ dur.style }}"><sc-for list="{{ dur.halves }}" as="hf"><button aria-pressed="{{ hf.on }}" onClick="{{ hf.pick }}" style="{{ hf.style }}">{{ hf.label }}</button></sc-for></div></sc-if><sc-for list="{{ endings }}" as="md"><button aria-pressed="{{ md.on }}" onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
         <div style="{{ groupStyle }}"><sc-for list="{{ extras }}" as="md"><button aria-pressed="{{ md.on }}" onClick="{{ md.pick }}" style="{{ md.style }}">{{ md.label }}</button></sc-for></div>
       </div>
       <div style="{{ actsStyle }}">
@@ -401,6 +431,8 @@ class Arket {
     let next = Object.assign({}, this.state, patch);
     // an empty place that was chosen is forgotten when you go anywhere else
     if ((patch.cur || patch.parts || patch.screen) && patch.slot === undefined) next.slot = null;
+    // the keyboard's own place is left when another place is chosen in another way
+    if ((patch.cur || patch.parts || patch.screen || patch.slot !== undefined) && patch.kpos === undefined) { next.kpos = null; next.kroll = false; next.typing = null; }
     if (patch.cur || patch.parts) next = this.swept(next);
     this.state = next;
     if (patch.parts || patch.meter) this.stamp(next.parts, next.meter);
@@ -608,15 +640,20 @@ class Arket {
     delete bar.at;
     if (String(this.places(bar)) !== String(at)) bar.at = at;
   }
+  // the chord goes to the place it is given and the others stay where they are; a chord that stood there makes way
   moveChord(h, slot) {
     const d = this.d(), parts = this.copy(d.parts), bar = parts[d.cur.p].bars[d.cur.b];
-    const at = this.places(bar).slice(), N = this.slotsIn(bar), n = at.length, step = this.fine(bar) ? .5 : 1;
-    if (h < 1 || slot < h * step || slot > N - (n - h) * step) return;
-    at[h] = slot;
-    for (let j = h + 1; j < n; j += 1) at[j] = Math.max(at[j], at[j - 1] + step);
-    for (let j = h - 1; j > 0; j -= 1) at[j] = Math.min(at[j], at[j + 1] - step);
-    bar.at = at;
-    this.commit({ parts: parts });
+    const at = this.places(bar).slice();
+    if (h < 1 || h >= at.length || slot < 0 || slot >= this.slotsIn(bar) || slot === at[h]) return;
+    const moved = bar.c[h], last = bar.c[bar.c.length - 1], gone = at.includes(slot) ? bar.c[at.indexOf(slot)] : null;
+    const items = bar.c.map((c, i) => ({ c: c, at: at[i] })).filter((x, i) => i !== h && x.at !== slot);
+    items.push({ c: moved, at: slot });
+    items.sort((x, y) => x.at - y.at);
+    bar.c = items.map((x) => x.c);
+    this.setPlaces(bar, items.map((x) => x.at));
+    if (bar.c[bar.c.length - 1] !== last) delete bar.tie;
+    const K = this.keyAt(parts, d.cur.p, d.cur.b), was = gone ? (gone.rest ? 'Pausen' : this.chordName(gone, K)) : '';
+    this.commit({ parts: parts, cur: { p: d.cur.p, b: d.cur.b, h: bar.c.indexOf(moved) }, toast: was ? was + ' er erstattet' : '', canUndo: !!was });
   }
   holdsOver(parts, p, b, chord) {
     const at = this.nextBar({ p: p, b: b }, parts), next = parts[at.p].bars[at.b], first = next && next.c[0];
@@ -760,6 +797,11 @@ class Arket {
     this.commit({ parts: parts, cur: cur, adv: !this.filledAfter(parts, cur), bass: false });
   }
   // the chord that ♭, ♯, Dur/Moll and «/ bass» work on, and the key where it stands
+  // a bar with nothing in it: a chord can be typed there at once
+  blankBar() {
+    const d = this.d(), part = d.parts[d.cur.p];
+    return d.slot === null && !d.adv && !!part && !part.ref && !!part.bars[d.cur.b] && !part.bars[d.cur.b].c.some(Boolean);
+  }
   chosen() {
     if (this.d().slot !== null) return null;
     const d = this.d(), part = d.parts[d.cur.p], c = part && !part.ref && part.bars[d.cur.b] ? part.bars[d.cur.b].c[d.cur.h] : null;
@@ -844,11 +886,11 @@ class Arket {
     const c = parts[d.cur.p].bars[d.cur.b].c[d.cur.h];
     // on an empty place there is no chord to change: only «Flere …», where one can be typed for that place
     const empty = d.slot !== null;
-    if (!empty && (!c || c.nc || c.rest)) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
+    if (!empty && (!c || c.nc || c.rest) && !(kind === 'other' && this.blankBar())) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
     if (kind === 'other') { this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: 'other', pad: true }, typedChord: '', toast: '', other: null }); return; }
     if (empty) { this.set({ toast: 'Velg en akkord først', canUndo: false }); return; }
     if (kind === '/') { this.set({ bass: !d.bass, other: null }); return; }
-    if (kind === 'm') { this.mode(this.modeOf(c.q) === 'moll' ? 'dur' : 'moll'); return; }
+    if (kind === 'dur' || kind === 'moll') { this.mode(kind); return; }
     // the other keys put the ending on and take it off again, and a minor chord stays minor
     const minor = this.modeOf(c.q) === 'moll';
     if (kind === '7') c.q = minor ? (c.q === 'm7' ? 'm' : 'm7') : ({ '7': '', sus4: '7sus4', '7sus4': 'sus4', 'm7♭5': 'm7♭5' }[c.q] ?? '7');
@@ -882,6 +924,7 @@ class Arket {
       this.set({ menu: null, typedChord: '' });
       return;
     }
+    if (this.blankBar()) { this.put(chord); this.set({ menu: null, typedChord: '' }); return; }
     const parts = this.copy(d.parts), c = parts[menu.p].bars[menu.b].c[d.cur.h];
     if (!c || c.nc || c.rest) { this.set({ menu: null }); return; }
     delete c.bs; delete c.carried;
@@ -889,15 +932,142 @@ class Arket {
     this.commit({ parts: parts, menu: null, typedChord: '' });
     this.hear();
   }
+  /* ---- the keyboard of a computer ---- */
+  // where it writes: the bar, and the count in it (in eighths)
+  cursor() {
+    const d = this.d();
+    if (d.kpos !== null && d.kpos !== undefined) return { p: d.cur.p, b: d.cur.b, pos: d.kpos };
+    if (d.slot !== null) return { p: d.cur.p, b: d.cur.b, pos: d.slot };
+    if (d.adv) { const t = this.target(); return { p: t.p, b: t.b, pos: 0 }; }
+    const bar = d.parts[d.cur.p].bars[d.cur.b];
+    return { p: d.cur.p, b: d.cur.b, pos: this.places(bar)[Math.min(d.cur.h, bar.c.length - 1)] || 0 };
+  }
+  // the cursor there; a bar that is not there yet is made
+  goTo(c, rolled) {
+    let parts = this.d().parts;
+    if (c.b >= parts[c.p].bars.length) {
+      parts = this.copy(parts);
+      while (c.b >= parts[c.p].bars.length) parts[c.p].bars.push(this.bar());
+    }
+    const bar = parts[c.p].bars[c.b], at = this.places(bar);
+    let h = at.indexOf(c.pos), slot = null;
+    if (h < 0) { if (bar.c.some(Boolean)) slot = c.pos; h = 0; at.forEach((a, i) => { if (a <= c.pos) h = i; }); }
+    this.set({ parts: parts, cur: { p: c.p, b: c.b, h: h }, adv: false, slot: slot, kpos: c.pos, kroll: !!rolled, typing: null, bass: false, menu: null, other: null, toast: '' });
+  }
+  barBefore(c) {
+    const parts = this.d().parts;
+    if (c.b > 0) return { p: c.p, b: c.b - 1 };
+    for (let p = c.p - 1; p >= 0; p -= 1) if (!parts[p].ref && parts[p].bars.length) return { p: p, b: parts[p].bars.length - 1 };
+    return null;
+  }
+  keyGo(how) {
+    const d = this.d(), c = this.cursor(), bar = d.parts[c.p].bars[c.b] || this.bar();
+    const N = this.slotsIn(bar), beat = this.beatOf(bar);
+    if (how === 'bar') {
+      // the spaces have gone over the bar line: Tab is there already
+      if (d.kroll) { this.set({ kroll: false }); return; }
+      const t = this.nextBar({ p: c.p, b: c.b });
+      this.goTo({ p: t.p, b: t.b, pos: 0 });
+      return;
+    }
+    if (how === 'back') {
+      const prev = c.pos > 0 ? c : this.barBefore(c) || c;
+      this.goTo({ p: prev.p, b: prev.b, pos: 0 });
+      return;
+    }
+    const step = this.fine(bar) ? .5 : 1;
+    const n = { beat: beat, half: beat === 3 ? 1 : beat / 2, right: step, left: -step }[how];
+    let p = c.p, b = c.b, pos = c.pos + n, rolled = false;
+    if (pos >= N) {
+      const t = this.nextBar({ p: p, b: b });
+      p = t.p; b = t.b; pos -= N; rolled = how === 'beat' || how === 'half';
+    } else if (pos < 0) {
+      const t = this.barBefore(c);
+      if (!t) return;
+      p = t.p; b = t.b; pos += this.slotsIn(d.parts[p].bars[b]);
+    }
+    this.goTo({ p: p, b: b, pos: pos }, rolled);
+  }
+  // the typed chord, where the cursor is: in the place of the one there, or between those that are
+  writeAt(chord) {
+    const d = this.d(), c = this.cursor(), parts = this.copy(d.parts), bar = parts[c.p].bars[c.b];
+    let h = 0, pos = c.pos;
+    if (!bar.c.some(Boolean)) {
+      // the first chord of a bar is on its first beat
+      bar.c = [chord]; delete bar.at; delete bar.tie; pos = 0;
+    } else {
+      const at = this.places(bar).slice();
+      h = at.indexOf(pos);
+      if (h >= 0) { bar.c[h] = chord; if (h === at.length - 1) delete bar.tie; } else {
+        h = at.findIndex((x) => x > pos);
+        if (h < 0) { h = at.length; delete bar.tie; }
+        at.splice(h, 0, pos);
+        bar.c.splice(h, 0, chord);
+        this.setPlaces(bar, at);
+      }
+    }
+    bar.hold = false;
+    this.commit({ parts: parts, cur: { p: c.p, b: c.b, h: h }, adv: false, slot: null, kpos: pos, kroll: false, typing: null, bass: false });
+    this.hear();
+  }
+  keyErase(key) {
+    const d = this.d(), c = this.cursor(), bar = d.parts[c.p].bars[c.b];
+    if (!bar) return;
+    const at = this.places(bar), h = at.indexOf(c.pos);
+    if (h >= 0 && bar.c[h]) {
+      const parts = this.copy(d.parts), mine = parts[c.p].bars[c.b];
+      if (mine.c.filter(Boolean).length < 2) { mine.c = [null]; delete mine.at; delete mine.tie; } else {
+        const places = this.places(mine).slice();
+        places.splice(h, 1);
+        places[0] = 0;
+        mine.c.splice(h, 1);
+        this.setPlaces(mine, places);
+        delete mine.tie;
+      }
+      const now = mine.c.length > h ? h : mine.c.length - 1, there = this.places(mine).indexOf(c.pos);
+      this.commit({ parts: parts, cur: { p: c.p, b: c.b, h: there >= 0 ? there : now }, adv: false, slot: there >= 0 || !mine.c.some(Boolean) ? null : c.pos, kpos: c.pos, kroll: false, typing: null, bass: false });
+      return;
+    }
+    if (key !== 'Backspace') return;
+    // nothing here: back to the chord before
+    let t = { p: c.p, b: c.b }, before = c.pos;
+    while (t) {
+      const x = d.parts[t.p].bars[t.b], places = x ? this.places(x).filter((a, i) => x.c[i] && a < before) : [];
+      if (places.length) { this.goTo({ p: t.p, b: t.b, pos: places[places.length - 1] }); return; }
+      t = this.barBefore(t);
+      before = Infinity;
+    }
+  }
+  typist() {
+    return {
+      typed: () => this.d().typing,
+      show: (text, bad) => {
+        if (text === null) { this.set({ typing: null, toast: '' }); return; }
+        if (!this.d().typing) this.goTo(this.cursor(), this.d().kroll);
+        this.set({ typing: { text: text, bad: !!bad }, toast: bad ? 'Ukjent akkord: ' + text : '', canUndo: false });
+      },
+      write: (text) => {
+        const d = this.d(), c = this.cursor();
+        const chord = /^nc$/i.test(text) ? { i: null, q: '', bass: null, nc: true } : this.parsed(text, this.keyAt(d.parts, c.p, c.b));
+        if (chord) this.writeAt(chord);
+        return !!chord;
+      },
+      go: (how) => this.keyGo(how),
+      erase: (key) => this.keyErase(key)
+    };
+  }
+  // what is typed and not yet set goes in when something else is touched
+  typedDone() {
+    const t = this.d().typing;
+    if (!t) return;
+    if (!isChord(t.text) || !this.typist().write(t.text)) this.set({ typing: null, toast: '' });
+  }
   // a chord as it is written with letters, in the chart's own terms: null when it is not one
   parsed(text, K) {
-    const m = String(text || '').replace(/\s+/g, '').match(/^([A-Ha-h])(b|#|♭|♯)?(.*?)(?:\/([A-Ha-h])(b|#|♭|♯)?)?$/);
+    const m = String(text || '').replace(/\s+/g, '').match(WRITTEN);
     if (!m) return null;
-    let q = m[3].replace(/♭/g, 'b').replace(/♯/g, '#').replace(/[△Δ^]/g, 'maj').replace(/Maj|MA(?=\d)|M(?=\d)/g, 'maj')
-      .replace(/^(min|mi(?!n)|-)/, 'm').replace(/^ø7?/, 'm7b5').replace(/^(°|o(?!mit))/, 'dim').replace(/^\+/, 'aug')
-      .replace(/^maj$/, 'maj7').replace(/^mmaj7?$/, 'm(maj7)');
-    if (!/^(m(?!aj)|maj|dim|aug|sus[24]?|add\d+|alt|no[35]|omit[35]|\(|\)|,|\/9|[b#]?(13|11|9|7|6|5|4|2))*$/.test(q)) return null;
-    q = q.replace(/b(?=\d)/g, '♭').replace(/#/g, '♯');
+    const q = quality(m[3]);
+    if (q === null) return null;
     const note = (name, sign) => {
       const big = name.toUpperCase(), l = 'CDEFGAH'.indexOf(big === 'B' ? 'H' : big);
       // where B means B♭ (A, H, C), it is written so
@@ -1116,16 +1286,8 @@ class Arket {
     if (b < 0 || this.touched(bars[b])) { b += 1; if (!bars[b] || this.touched(bars[b])) bars.splice(b, 0, this.bar()); }
     this.commit({ parts: parts, cur: { p: p, b: b, h: 0 }, adv: false, bass: false });
   }
-  // a chord dragged to another beat goes as far that way as there is room (the first one stands on beat 1)
-  dragChord(h, slot) {
-    const d = this.d(), bar = d.parts[d.cur.p].bars[d.cur.b], n = bar.c.length;
-    if (h < 1 || h >= n) return;
-    const step = this.fine(bar) ? .5 : 1;
-    const to = Math.max(h * step, Math.min(slot, this.slotsIn(bar) - (n - h) * step));
-    if (to === this.places(bar)[h]) return;
-    this.moveChord(h, to);
-    this.set({ cur: { p: d.cur.p, b: d.cur.b, h: h } });
-  }
+  // a chord dragged to another beat goes there (the first one stands on beat 1)
+  dragChord(h, slot) { this.moveChord(h, slot); }
   /* ---------- «Endre form»: bars, part names and the order of the parts ---------- */
   // bars and part names in one row. A part begins at its name; a repeat stands by itself
   row(parts) {
@@ -1410,16 +1572,28 @@ class Arket {
         const each = rest / (order.length - k);
         return cells.map((c) => Math.max(c, each));
       };
-      const pack = (items, split) => {
+      const pack = (items, split, whole) => {
         const fits = (items.length < 4 ? [1, .92, .85] : [1]).find((f) => items.reduce((a, it) => a + it.need(f), 0) <= W);
         if (!fits && items.length > 1) { const half = Math.ceil(items.length / 2); pack(items.slice(0, half), true); pack(items.slice(half), true); return; }
         let f = fits || .85;
         while (!fits && f > .4 && items[0].need(f) > W) f = Math.round((f - .05) * 100) / 100;
         // a short last line keeps the width of its bars, a line that was split off takes the page
-        const blanks = split ? (items.length < 2 ? 1 : 0) : 4 - items.length;
+        const blanks = whole ? 0 : split ? (items.length < 2 ? 1 : 0) : 4 - items.length;
         rows.push({ items: items, f: f, widths: fill(items.map((it) => it.need(f)).concat(Array(blanks).fill(0))) });
       };
-      for (let from = 0; from < infos.length; from += 4) pack(infos.slice(from, from + 4), false);
+      // a bar with six chords or more has a line to itself; the rest of its four share the lines beside it
+      for (let from = 0; from < infos.length; from += 4) {
+        const four = infos.slice(from, from + 4), full = (it) => it.names.length >= 6;
+        if (!four.some(full)) { pack(four, false); continue; }
+        let some = [];
+        for (const it of four) {
+          if (!full(it)) { some.push(it); continue; }
+          if (some.length) pack(some, true);
+          some = [];
+          pack([it], true, true);
+        }
+        if (some.length) pack(some, true);
+      }
       rows.forEach((row, r) => {
         // in «Flytt» a part with no name has a handle where the name would stand
         const handle = ordering && !part.name && d.parts.length > 1;
@@ -1632,11 +1806,20 @@ class Arket {
       style: 'height:44px;min-width:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;font-family:' + keyFont + ';font-size:' + (g.wide ? 19 : 24) + 'px;' + (!t ? 'visibility:hidden' : t.acc ? 'background:#e3e9f6' : 'background:#d3ddf2;font-weight:700') + (t && t.ord ? ';box-shadow:inset 0 0 0 2px #1f4b99' : '')
     })) : [];
     const q = sel ? sel.c.q : null, lit = sel ? { m: this.modeOf(q) === 'moll', '7': ['7', 'm7', '7sus4'].includes(q), maj7: q === 'maj7' || q === 'm(maj7)', sus4: /sus4/.test(q), '6': q === '6' || q === 'm6', add9: q === 'add9' || q === 'madd9', '/': d.bass || sel.c.bass !== null } : {};
+    const blank = this.blankBar();
+    const seg = (on, ink) => 'flex:1;min-width:0;height:42px;border-radius:11px;padding:0;' + (on ? 'background:#fff;color:#111316;font-weight:700;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:' + (ink ? '#5a606b' : '#a9afb9'));
     const mods = [['m', 'm'], ['7', '7'], ['maj7', d.look === 'jazz' ? '△7' : 'maj7'], ['sus4', 'sus4'], ['6', '6'], ['add9', 'add9'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
       label: x[1], on: !!lit[x[0]],
       pick: () => this.modify(x[0]),
-      style: 'min-width:0;width:100%;height:48px;border-radius:12px;padding:0;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (lit[x[0]] ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel || (x[0] === 'other' && d.slot !== null) ? '#111316' : '#a9afb9'))
+      style: 'min-width:0;width:100%;height:48px;border-radius:12px;padding:0;white-space:nowrap;font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (lit[x[0]] ? 'background:#e3e9f6;color:#1f4b99;font-weight:700;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#e4e6ea;color:' + (sel || (x[0] === 'other' && (d.slot !== null || blank)) ? '#111316' : '#a9afb9'))
     }));
+    // «Dur | m»: one of two, both grey with no chord to work on
+    const now = sel ? this.modeOf(q) : '';
+    mods[0] = {
+      pair: true,
+      style: 'display:flex;gap:3px;padding:3px;height:48px;box-sizing:border-box;border-radius:14px;background:#e4e6ea;min-width:0;width:100%',
+      halves: [['Dur', 'dur'], ['m', 'moll']].map((x) => ({ label: x[0], on: now === x[1], style: seg(now === x[1], !!sel), pick: () => this.modify(x[1]) }))
+    };
 
     const menu = d.menu;
     const mpart = menu ? d.parts[menu.p] : null;
@@ -1647,7 +1830,7 @@ class Arket {
       const scroll = this.ctx.scroll ? this.ctx.scroll() : 0, mid = g.sheetX + g.sheetW / 2 - 160;
       if (menu.sub === 'markmenu') { menuTop = 82 + lineTops[menu.mp + ':0'] - scroll + 2; menuStyle = card + 'width:240px;left:' + (g.sheetX + 32) + 'px'; }
       else if (menu.sub === 'name' || menu.order) menuStyle = card + 'left:' + mid + 'px;top:' + (g.wide ? 90 : 200) + 'px';
-      else if (menu.pad) menuStyle = card + (menu.sub === 'other' ? 'width:360px;left:' + (g.w - 380) : 'left:' + (g.w - 340)) + 'px;bottom:90px';
+      else if (menu.pad || menu.keys) menuStyle = card + (menu.sub === 'other' ? 'width:360px;left:' + (g.w - 380) : 'left:' + (g.w - 340)) + 'px;bottom:90px';
       else if (menu.ref) { menuTop = 82 + refTops[menu.p] - scroll + 50; menuStyle = card + 'left:' + (g.sheetX + 80) + 'px'; }
       else {
         const col = menu.b % 4;
@@ -1675,24 +1858,22 @@ class Arket {
     }
     const goSub = (sub) => () => this.set({ menu: Object.assign({}, menu, { sub: sub }) });
     if (menu && menu.sub === 'other') {
-      // every choice is shown as the whole chord it gives
-      // (none on an empty place: there is only the field)
+      // only the endings; on an empty place there is only the field
       const now = d.parts[menu.p].bars[menu.b].c[d.cur.h], there = !!now && !now.nc && !now.rest && d.slot === null;
-      const root = there ? this.noteName(now.i, this.keyAt(d.parts, menu.p, menu.b), now.s) : '';
       const minor = there && this.modeOf(now.q) === 'moll';
-      choices = d.slot !== null ? [] : SUFFIXES.flatMap((row) => {
-        const mine = [...new Set(row.map((q) => (minor && q in MINOR ? MINOR[q] : q)))];
-        return mine.map((q, n) => ({
-          label: root + this.qText(q),
-          style: 'grid-column:' + (n ? '' : '1/') + 'span ' + 12 / mine.length + ';min-width:0;height:48px;padding:0;white-space:nowrap;border-radius:12px;font-family:' + keyFont + ';font-size:19px;' + (there && now.q === q ? 'background:#e3e9f6;color:#1f4b99;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#eef0f3;color:#111316'),
+      choices = !there ? [] : SUFFIXES.flatMap((row) => row.map((base, n) => {
+        const q = minor && base in MINOR ? MINOR[base] : base, on = now.q === q;
+        return {
+          label: this.qText(base),
+          style: (n ? '' : 'grid-column-start:1;') + 'min-width:0;height:48px;padding:0;white-space:nowrap;border-radius:12px;font-family:' + keyFont + ';font-size:19px;' + (on ? 'background:#e3e9f6;color:#1f4b99;box-shadow:inset 0 0 0 1.5px #1f4b99' : 'background:#eef0f3;color:#111316'),
           pick: () => {
             const parts = this.copy(d.parts), c = parts[menu.p].bars[menu.b].c[d.cur.h];
-            if (c && !c.nc && !c.rest) { c.q = q; delete c.carried; }
+            c.q = q; delete c.carried;
             this.commit({ parts: parts, menu: null });
             this.hear();
           }
-        }));
-      });
+        };
+      }));
     }
     const nameIt = () => {
       const name = (this.d().partName || '').trim();
@@ -1795,16 +1976,17 @@ class Arket {
         const starts = at.indexOf(i);
         let holds = 0;
         at.forEach((a, j) => { if (a <= i) holds = j; });
-        const picked = d.slot === i, chosen = picked || (d.slot === null && written && holds === h), head = picked || (chosen && starts === h);
+        const under = d.kpos === i && starts < 0, typed = d.typing && (d.kpos === i) ? d.typing : null;
+        const picked = d.slot === i || under, chosen = picked || (d.slot === null && written && holds === h && (d.kpos === null || d.kpos === i || starts !== h)), head = picked || (chosen && starts === h);
         const off = eighths ? i % 1 !== 0 : i % 2 !== 0;
         return {
           i: i,
           drag: starts > 0 && here.c[starts] ? 'beat:' + starts : '',
           num: count(i),
           label: where(i).replace(/^./, (c) => c.toUpperCase()),
-          text: starts < 0 ? (picked ? '?' : off ? '' : '–') : !here.c[starts] ? (here.hold ? '%' : '?') : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
+          text: typed ? typed.text : starts < 0 ? (picked ? '?' : off ? '' : '–') : !here.c[starts] ? (here.hold ? '%' : '?') : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
           style: 'height:54px;min-width:0;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (chosen ? '#e3e9f6' : off ? '#fff' : '#eef0f3') + (picked ? ';border:2px dashed #1f4b99' : head ? ';box-shadow:inset 0 0 0 2px #1f4b99' : off && !chosen ? ';box-shadow:inset 0 0 0 1px #d9dce2' : ''),
-          textStyle: 'font-family:' + keyFont + ';font-size:' + (fine ? 19 : 21) + 'px;line-height:24px;min-height:24px;pointer-events:none;color:' + (starts < 0 ? (picked ? '#1f4b99' : '#8b919c') : '#111316'),
+          textStyle: 'font-family:' + keyFont + ';font-size:' + (fine ? 19 : 21) + 'px;line-height:24px;min-height:24px;pointer-events:none;color:' + (typed ? (typed.bad ? '#b3261e' : '#1f4b99') : starts < 0 ? (picked ? '#1f4b99' : '#8b919c') : '#111316'),
           tap: () => {
             // a chord is chosen, to be changed; an empty place is chosen, for one more chord
             if (starts >= 0) { this.set({ cur: { p: d.cur.p, b: d.cur.b, h: starts }, adv: false, slot: null, bass: false, toast: '' }); this.hear(); }
@@ -1990,7 +2172,8 @@ class Arket {
       toSongs: () => this.finish('songs'),
       toSets: () => this.finish('sets'),
       pads: pads,
-      endings: mods.slice(0, 4),
+      dur: mods[0],
+      endings: mods.slice(1, 4),
       extras: mods.slice(4),
       noChord: () => this.noChord(),
       pause: () => this.pause(),
@@ -2001,7 +2184,7 @@ class Arket {
       writing: !d.bass && !others,
       undo: () => this.undo(),
       padPart: () => { const t = this.target(); this.openMenu(t.p, t.b, 'part', true); },
-      barMenu: () => this.openMenu(d.cur.p, d.cur.b, null, false),
+      barMenu: () => this.set({ menu: { p: d.cur.p, b: d.cur.b, sub: null, pad: false, keys: true }, toast: '', bass: false }),
       padShift: () => { const t = this.target(); this.openMenu(t.p, t.b, 'key', true); },
       showTempo: !!written || editing,
       openTempo: () => { if (this.d().screen === 'edit') this.set({ tempoOpen: true, menu: null, toast: '' }); },
@@ -2055,7 +2238,7 @@ class Arket {
       menuTop: menuTop,
       canBack: !!menu && (menu.order ? menu.sub === 'name' || (menu.order === 'mark' && menu.sub === 'part') : !menu.pad && menu.sub !== 'next' && menu.sub !== 'other'),
       choices: choices.map((c) => Object.assign({ style: 'height:48px;border-radius:12px;background:#e4e6ea' + (c.wide ? ';grid-column:1/-1' : '') }, c)),
-      choicesStyle: 'display:grid;gap:6px;grid-template-columns:' + (menu && (menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'markmenu') ? 'minmax(0,1fr)' : menu && menu.sub === 'other' ? 'repeat(12,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'),
+      choicesStyle: 'display:grid;gap:6px;grid-template-columns:' + (menu && (menu.sub === 'next' || menu.sub === 'key' || menu.sub === 'markmenu') ? 'minmax(0,1fr)' : menu && menu.sub === 'other' ? 'repeat(5,minmax(0,1fr))' : 'repeat(2,minmax(0,1fr))'),
       closeMenu: () => { if (this._long) { this._long = false; return; } this.set({ menu: null }); },
       back: () => this.set({ menu: Object.assign({}, menu, { sub: menu.sub === 'name' ? 'part' : menu.root || null }) }),
       menuName: !!menu && menu.sub === 'name',
@@ -2338,8 +2521,12 @@ function dragging(box){
       drag.to=numberOf(el);drag.behind=behind;
       Object.assign(drag.line.style,{left:(behind?r.right:r.left)-2+'px',top:r.top+'px',height:r.height+'px'});
     }else if(kind==='beat'){
-      let best=null,least=Infinity;
-      for(const el of all('[data-beat]')){const r=el.getBoundingClientRect(),far=Math.abs(x-r.left-r.width/2);if(far<least){least=far;best=el;}}
+      // the cell under the finger, in either line (16ths have two); far from them all is nowhere
+      let best=null,least=70*70;
+      for(const el of all('[data-beat]')){
+        const r=el.getBoundingClientRect(),dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),far=dx*dx+dy*dy;
+        if(far<least){least=far;best=el;}
+      }
       if(drag.over!==best){if(drag.over)drag.over.style.outline='';drag.over=best;if(best)best.style.outline='3px solid #1f4b99';}
     }else if(kind==='part'){
       const{rad,scale,grab}=drag,list=rad.parentElement;
@@ -2409,7 +2596,7 @@ function dragging(box){
 /* ---------- open and close ---------- */
 let now=null; // {box, root, arket, opts, geo, scale, sig}
 // an empty chart, at the form
-const fresh=()=>({screen:'form',title:'',composer:'',key:0,minor:false,meter:'4/4',parts:[],cur:{p:0,b:0,h:0},adv:false,slot:null,six:false,hist:[],menu:null,bass:false,toast:'',
+const fresh=()=>({screen:'form',title:'',composer:'',key:0,minor:false,meter:'4/4',parts:[],cur:{p:0,b:0,h:0},adv:false,slot:null,kpos:null,kroll:false,typing:null,six:false,hist:[],menu:null,bass:false,toast:'',
   canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,top:4,unit:4,one:false,meterNow:'4/4',keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:'',
   order:false,picked:null,asking:false});
 // what of the state is the chart itself, and worth keeping
@@ -2467,6 +2654,13 @@ function keys(e){
   }
   else if((e.metaKey||e.ctrlKey)&&e.key==='z'){e.preventDefault();now.arket.undo();}
 }
+// chords typed on the sheet, while nothing lies over it
+function typing(e){
+  if(!now||e.target.closest?.('input'))return;
+  const d=now.arket.d();
+  if(d.screen!=='edit'||d.menu||d.keys||d.tempoOpen||d.asking||d.order||d.picked||!d.parts.length)return;
+  if(keyed(e,now.arket.typist()))e.stopImmediatePropagation();
+}
 function resized(){if(now){fit();paint();}}
 /* opts: state, hb, onDraft(chart), onFinish(chart, go), onCancel() */
 function open(opts){
@@ -2483,26 +2677,26 @@ function open(opts){
   now.drop=dragging(box);
   // Holding a bar opens its menu, and the click that may follow the hold is not to close it. An iPad gives none:
   // whatever is touched next is a tap of its own.
-  box.addEventListener('pointerdown',()=>{if(now)now.arket._long=false;},true);
+  box.addEventListener('pointerdown',()=>{if(now){now.arket._long=false;now.arket.typedDone();}},true);
   const ctx={sound:opts.sound,soundOn:opts.soundOn,setSound:opts.setSound,hb:opts.hb,base:opts.base,untitled:opts.untitled,geo:()=>now.geo,scroll:()=>root.querySelector('[data-sheet]')?.scrollTop??0,
     update:()=>{if(!now)return;paint();const d=now.arket.d();if(d.screen==='edit'||d.setup)opts.onDraft?.(kept(d));},
     cancel:()=>opts.onCancel?.(),
     finish:go=>{const d=now.arket.d();opts.onFinish?.(kept(d),go);}};
   now.arket=new Arket(Object.assign(fresh(),opts.state),ctx);
-  addEventListener('resize',resized);addEventListener('keydown',keys);
+  addEventListener('resize',resized);addEventListener('keydown',typing);addEventListener('keydown',keys);
   fit();paint();
   document.fonts?.ready.then(()=>{if(now&&now.box===box)paint();});
 }
 function close(){
   if(!now)return;
   now.arket.stopPress();now.drop();
-  removeEventListener('resize',resized);removeEventListener('keydown',keys);
+  removeEventListener('resize',resized);removeEventListener('keydown',typing);removeEventListener('keydown',keys);
   now.box.remove();now=null;
   document.documentElement.classList.remove('charting');
 }
 // a message on the chart itself, while it is open
 const tell=text=>now&&now.arket.set({toast:text,canUndo:false,keep:null});
 
-const Skjema={Arket,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
+const Skjema={Arket,keyed,isChord,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
 if(typeof module!=='undefined')module.exports=Skjema;else window.Skjema=Skjema;
 })();

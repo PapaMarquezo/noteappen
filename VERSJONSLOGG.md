@@ -2,6 +2,26 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.14 – 31.12.2026
+Slagfelt, tastatursnarveier og musikk som spiller videre.
+- Under retting står slagene som faste, grå felt på notelinja, i stedet for ringer.
+- «Dur | m»: trykk på den du vil ha. «Flere …» har bare endelser og er et lite vindu, likt i skjemaet og ved retting.
+- Skriv akkorder med tastaturet på Mac og PC: mellomrom går ett slag, tab går til neste takt.
+- En akkord du drar oppå en annen, erstatter den. Du kan angre. Det går også til 16-deler.
+- En takt med seks akkorder eller flere får en hel linje. Linjene i «Jazz» deles jevnere.
+- Du kan bla i låter og setlister mens det spiller. Metronomen går videre når du åpner en annen låt.
+- Tempoet du tapper eller skriver inn, blir 100 %. «Originaltempo» setter det tilbake.
+- Tonearten kan byttes fra den lille linja mens det spiller.
+- Opptakten kan velges som startsted.
+- Nytt forsøk på å rette lyden som blir borte etter at du har vært ute av appen.
+- E♭-instrument: notene flyttes opp.
+- Samme tittel fra MuseScore og PDF: appen spør før den legger inn.
+- Søkefeltet har ✕, og et trykk utenfor lukker bare søket.
+- Ny setliste går rett til navnet. Setlisteknappen går fra en setliste til oversikten, og så tilbake til låta.
+- «Legg til i setliste» viser komponist og bokstaver.
+- Rettet: låtlista hoppet til toppen etter angring, innstillingene lukket seg etter sikkerhetskopi, og «Hm/A» gikk
+  utenfor feltet sitt.
+
 ## v.13 – 31.12.2026
 Enklere å skrive akkorder, og feel på metronomen.
 - Ny rad under akkordtonene: m, 7, maj7, sus4, 6, add9, / bass og Flere. «m» slår moll av og på.

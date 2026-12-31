@@ -181,38 +181,41 @@ const more = (x, name) => { x.modify('other'); const c = x.renderVals().choices.
 const offered = x => { x.modify('other'); const out = x.renderVals().choices.map(k => k.label); x.set({ menu: null }); return out; };
 a = start();
 write(a, 'Dm');
-same('«Flere …» viser hele akkorden, i moll', offered(a), ['Dm6', 'Dm6/9', 'Dm9', 'Dm(maj9)', 'Dm11', 'Dm13', 'Dmadd9', 'Dsus2', 'D7sus4', 'Dm7♭5', 'Ddim', 'Ddim7', 'Daug', 'D7♭9', 'D7♯9', 'D7♯5', 'D7♯11']);
-more(a, 'Dmadd9');
+const ENDINGS = ['sus2', '9', 'maj9', '7♭9', '7♯9', '7sus4', '11', '7♯11', 'm7♭5', 'dim', 'dim7', 'aug', '7♯5', '6/9', '13'];
+same('«Flere …» har bare endelsene, i rekkefølge', offered(a), ENDINGS);
+more(a, '9');
+same('9 på en moll-akkord gir m9', names(a)[0], 'Dm9');
+a.modify('add9');
 same('Dmadd9', names(a)[0], 'Dmadd9');
 a.mode('dur');
 same('Dur beholder endelsen', names(a)[0], 'Dadd9');
 a.mode('moll');
-same('og Moll gjør det samme', names(a)[0], 'Dmadd9');
+same('og «m» gjør det samme', names(a)[0], 'Dmadd9');
 a.modify('7');
 same('7 på moll gir m7', names(a)[0], 'Dm7');
 a.modify('maj7');
 same('maj7 på moll gir m(maj7)', names(a)[0], 'Dm(maj7)');
 a.modify('maj7');
 same('og av igjen gir moll', names(a)[0], 'Dm');
-for (const [from, to] of [['Cm6', 'C6'], ['Cm9', 'C9'], ['Cm11', 'C11'], ['Cm13', 'C13'], ['Cm(maj9)', 'Cmaj9'], ['Cm6/9', 'C6/9']]) {
+for (const [ending, minor, major] of [['9', 'Cm9', 'C9'], ['11', 'Cm11', 'C11'], ['13', 'Cm13', 'C13'], ['maj9', 'Cm(maj9)', 'Cmaj9'], ['6/9', 'Cm6/9', 'C6/9']]) {
   a = start();
-  write(a, 'C'); a.mode('moll'); more(a, from); a.mode('dur');
-  same(`${from} i dur`, names(a)[0], to);
-  a.mode('moll');
-  same(`og tilbake til ${from}`, names(a)[0], from);
+  write(a, 'C'); a.mode('moll'); more(a, ending);
+  same(`${ending} i moll`, names(a)[0], minor);
+  a.mode('dur');
+  same(`${minor} i dur`, names(a)[0], major);
 }
 a = start();
 write(a, 'C');
-same('«Flere …» i dur har moll-sekst og moll-niere også', offered(a).slice(0, 8), ['C6', 'Cm6', 'C6/9', 'C9', 'Cm9', 'Cmaj9', 'C11', 'Cm11']);
-more(a, 'C6/9');
+same('og i dur står de samme', offered(a), ENDINGS);
+more(a, '6/9');
 a.modify('/');
 same('6/9 har sekst, ikke septim', a.renderVals().bassKeys.filter(k => k.ord).map(k => k.ord).sort(), ['kvint', 'sekst', 'ters']);
 a.modify('/');
-more(a, 'C7♯11');
+more(a, '7♯11');
 out = made(a);
 same('navnet i fila', out.data.bars[0].chords[0].parts.n, '7#11');
 a = start({ look: 'jazz' });
-write(a, 'C'); a.mode('moll'); more(a, 'Cm△9');
+write(a, 'C'); a.mode('moll'); more(a, '△9');
 same('jazz: m(maj9) i fila', made(a).data.bars[0].chords[0].parts.n, 'm^9');
 
 // a fermata is put on a chord, goes into the file at its beat, and is taken away the same way
@@ -450,15 +453,37 @@ write(a, 'C'); onBeat(a); write(a, 'F'); a.bindOver(); write(a, 'G');
 a.moveBars(1, 1, 2, true);
 same('buen løses når taktene skilles', a.d().parts[0].bars.map(b => [!!b.tie, !!(b.c[0] && b.c[0].carried)]), [[false, false], [false, false], [false, false]]);
 
-// a chord dragged to another beat goes as far as there is room
+// a chord dragged to another beat goes there; one that stood there makes way
 a = start();
 write(a, 'C'); onBeat(a); write(a, 'F'); onBeat(a); write(a, 'G');
+const stood = () => [names(a)[0], a.places(a.d().parts[0].bars[0])];
+const was = stood()[1];
 a.dragChord(2, 7);
-same('siste akkord dras til 4-og', a.places(a.d().parts[0].bars[0]), [0, a.places(a.d().parts[0].bars[0])[1], 7]);
+same('siste akkord dras til 4-og', stood(), ['C F G', [0, was[1], 7]]);
 a.dragChord(1, 7);
-same('midterste stopper foran den neste', a.places(a.d().parts[0].bars[0]), [0, 6, 7]);
+same('den midterste dras oppå den siste og erstatter den', [stood(), a.d().toast, a.d().canUndo], [['C F', [0, 7]], 'G er erstattet', true]);
+a.undo();
+same('og angres', stood(), ['C F G', [0, was[1], 7]]);
+a.dragChord(2, 1);
+same('en akkord kan dras forbi en annen', stood(), ['C G F', [0, 1, was[1]]]);
+same('og er fortsatt den valgte', a.d().cur.h, 1);
+a.dragChord(1, 0);
+same('oppå den første tar den plassen på ener', stood(), ['G F', [0, was[1]]]);
 a.dragChord(0, 3);
-same('den første står på ener', a.places(a.d().parts[0].bars[0])[0], 0);
+same('den første står på ener', stood()[1][0], 0);
+a.toggleSix();
+a.dragChord(1, 7.5);
+same('helt til siste 16-del', stood()[1], [0, 7.5]);
+
+// a bar with six chords or more has a line to itself
+a = start();
+write(a, 'C'); write(a, 'F'); write(a, 'G'); write(a, 'C');
+const perLine = () => a.renderVals().lines.map(l => l.bars.length);
+a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false });
+for (const at of [1, 2, 3, 4]) { a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false }); a.pickSlot(at); write(a, 'Am'); }
+same('fem akkorder: fortsatt fire takter på linja', perLine(), [4]);
+a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false }); a.pickSlot(5); write(a, 'Dm');
+same('seks akkorder: takta får linja for seg selv', perLine(), [1, 1, 2]);
 
 // «Avbryt»: only what is changed is asked about
 a = start();
@@ -492,12 +517,14 @@ same('fra første takt: låtas taktart', [a.d().meter, sigs(a)], ['2/2', ['2/2',
 const old = S.resume({ ...S.kept(start().d()), parts: [{ name: '', bars: [{ c: [{ i: 0, q: '', s: 0, bs: null, bass: null }] }, { c: [{ i: 5, q: '', s: 3, bs: null, bass: null }], odd: true }] }] });
 same('en «2/4-takt» fra før er fortsatt 2/4', sigs(new S.Arket(old, {})), ['4/4', '2/4']);
 
+// every key under the tones, «Dur | m» first
+const keys = x => { const v = x.renderVals(); return v.dur.halves.concat(v.endings, v.extras); };
 // on an empty place the keys for endings change nothing, and a chord typed under «Flere …» goes there
 a = start();
 write(a, 'C');
 a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false });
 a.pickSlot(4);
-for (const label of ['m', '7', 'maj7', 'sus4', '6', 'add9', '/ bass']) a.renderVals().endings.concat(a.renderVals().extras).find(m => m.label === label).pick();
+for (const label of ['Dur', 'm', '7', 'maj7', 'sus4', '6', 'add9', '/ bass']) keys(a).find(m => m.label === label).pick();
 same('tastene rører ikke akkorden på slag 1', [names(a)[0], a.d().bass, a.d().slot, a.d().toast], ['C', false, 4, 'Velg en akkord først']);
 a.renderVals().extras.find(x => x.label === 'Flere …').pick();
 same('«Flere …» har bare feltet der', [!!a.d().menu, a.renderVals().choices.length], [true, 0]);
@@ -544,18 +571,57 @@ a.set({ cur: { p: 0, b: 0, h: 1 }, adv: false });
 a.bindOver();
 same('ingen binding inn i en full takt', [a.d().toast, !!a.d().parts[0].bars[0].tie, a.d().parts[0].bars[1].c.length], ['Neste takt er full', false, 16]);
 
+// the keyboard of a computer: the letters are the chord, Space a beat, «.» half a beat, Tab the next bar
+const tap = (x, key, more) => S.keyed(Object.assign({ key: key, preventDefault: () => {} }, more), x.typist());
+// «c␣␣dm⇥c/e⇥» as keys: ␣ Space, ⇥ Tab, ⌫ Backspace, ↵ Enter, ← →
+const NAMED = { '␣': ' ', '⇥': 'Tab', '⌫': 'Backspace', '↵': 'Enter', '←': 'ArrowLeft', '→': 'ArrowRight' };
+const type = (x, keys) => { for (const k of keys) tap(x, NAMED[k] || k); };
+const sheet = x => x.d().parts[0].bars.map(bar => x.places(bar).map((at, i) => (bar.c[i] ? at + ':' + x.chordName(bar.c[i], { key: x.d().key, minor: false }) : '')).join(' ').trim());
+a = start();
+type(a, 'c␣␣dm⇥c/e⇥gsus4␣␣g7b9↵');
+same('eksempelet fra tastaturet', sheet(a), ['0:C 4:Dm', '0:C/E', '0:Gsus4 4:G7♭9']);
+a = start();
+type(a, 'c␣.dm↵');
+same('mellomrom og punktum gir et punktert slag', sheet(a), ['0:C 3:Dm']);
+a = start();
+type(a, 'c␣␣␣␣⇥f↵');
+same('Tab rett etter at mellomrommene har gått over streken gjør ingenting', sheet(a), ['0:C', '0:F']);
+a = start();
+type(a, 'c␣gsu4␣');
+same('en skrivefeil blir stående, og markøren står', [a.d().typing, a.cursor().pos, a.d().toast], [{ text: 'gsu4', bad: true }, 2, 'Ukjent akkord: gsu4']);
+type(a, '⌫⌫⌫sus4↵');
+same('og kan rettes', sheet(a), ['0:C 2:Gsus4']);
+type(a, '⌫');
+same('slett tar bort akkorden der markøren står', sheet(a), ['0:C']);
+type(a, '⌫');
+same('en tom plass: tilbake til akkorden foran', [a.cursor().pos, sheet(a)], [0, ['0:C']]);
+a = start();
+type(a, 'eb⇥b⇥h⇥bb⇥');
+same('tonenavnene følger innstillingen', sheet(a).slice(0, 4), ['0:E♭', '0:B♭', '0:H', '0:B♭']);
+same('Tab på siste takt lager en ny', a.d().parts[0].bars.length >= 5, true);
+a = start();
+type(a, 'c␣␣g↵←←←←am↵');
+same('pilene flytter markøren, og det som skrives tar plassen', sheet(a), ['0:Am 4:G']);
+a = start();
+type(a, 'am');
+a.typedDone();
+same('det som er skrevet settes inn når noe annet røres', sheet(a), ['0:Am']);
+a.undo();
+same('og angres', sheet(a), ['']);
+same('tastene med Cmd eller Ctrl er ikke akkorder', tap(a, 'c', { metaKey: true }), false);
+
 // the keys «m», 6 and add9 put the ending on and take it off again, and are lit when the chord has it
-const keyOf = (x, label) => { const v = x.renderVals(), k = v.endings.concat(v.extras).find(m => m.label === label); assert(k, `ingen tast ${label}`); return k; };
+const keyOf = (x, label) => { const k = keys(x).find(m => m.label === label); assert(k, `ingen tast ${label}`); return k; };
 a = start();
 write(a, 'C');
-same('knappene i raden', a.renderVals().endings.concat(a.renderVals().extras).map(m => m.label), ['m', '7', 'maj7', 'sus4', '6', 'add9', '/ bass', 'Flere …']);
+same('knappene i raden', keys(a).map(m => m.label), ['Dur', 'm', '7', 'maj7', 'sus4', '6', 'add9', '/ bass', 'Flere …']);
 keyOf(a, '6').pick();
 same('6', [names(a)[0], keyOf(a, '6').on], ['C6', true]);
 keyOf(a, 'm').pick();
 same('m på C6 gir Cm6', [names(a)[0], keyOf(a, 'm').on, keyOf(a, '6').on], ['Cm6', true, true]);
 keyOf(a, 'add9').pick();
 same('moll holder seg i moll med add9', names(a)[0], 'Cmadd9');
-keyOf(a, 'add9').pick(); keyOf(a, 'm').pick();
+keyOf(a, 'add9').pick(); keyOf(a, 'Dur').pick();
 same('av igjen', [names(a)[0], keyOf(a, 'm').on, keyOf(a, 'add9').on], ['C', false, false]);
 
 // «Annen tone»: the piano keys, named by ♭ or ♯, write a note the key does not have; an ending is kept

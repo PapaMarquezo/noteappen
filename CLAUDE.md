@@ -65,7 +65,12 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   Top left «Låter» and «Setlister», the title in the middle, top right Noter/Akkorder, the headphones («Avspilling»)
   and ⋯ («Flere valg»). A tap in the middle of the page (half its width; a quarter at each side turns) hides and
   shows the controls. The note icon opens the songs and the list icon the setlists; the same icon closes. What is
-  added, is added with the round «+» at the bottom of the panel.
+  added, is added with the round «+» at the bottom of the panel. From inside a setlist the list icon goes to all of
+  them first, and the next tap back to the song.
+- A new setlist goes straight to its name. Every search field has ✕; a tap outside while searching ends the search
+  only. «Legg til i setliste» shows composer and letters like the library. A list keeps its place through «Angre».
+- Opening the lists does not stop what sounds; only another song does (`openSong`), and the metronome goes on into it
+  with its tempo and time signature. An open playback box folds to the small bar.
 - With the controls hidden the sheet has the whole screen: white all round, no desk, shadow or gap. The empty margins
   of the page are left outside the screen (`measure`, `filled`), so the signs are as large as they can be with nothing
   cut off. A page higher than the screen allows is still seen whole (landscape), with white at the sides.
@@ -80,16 +85,20 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - The lists are a panel from the side, under the top buttons, and the song (or the first screen) stays as it was
   behind it. Deleting the song that is open leaves the panel, with the first screen behind, and «Angre» puts the song
   back on the screen too.
-- While it plays, a small bar (Stopp, tempo, bar and feel) stands where the transposing is. A tap on the page folds
+- While it plays, a small bar (Stopp, tempo, key, bar and feel) stands where the transposing is. A tap on the page folds
   the playback box to that bar, so that every bar can be tapped. A bar tapped as the start stands in it as
-  «Fra takt N ✕», and a second tap on the same bar clears it too.
+  «Fra takt N ✕» (the pickup: «Fra opptakten»), and a second tap on the same bar clears it too.
+- A tempo tapped, typed or set with − and + is the new 100 % (`noteapp-tempo-egen`); the percentages are of it.
+  «Originaltempo», shown when the tempo is not the song's, puts it back.
 - Only «Stopp», «Avslutt» and Esc stop what sounds. «Avslutt» stands in the playback box and in the small bar, and
   stops and closes, for the playing and the metronome alike; Esc does the same. It is a word, not a ✕. The headphones bring the box up (also from the small bar); an open box folds to the
   bar while it plays or counts, and closes when it is silent. The metronome is the same.
 - «Enkel»/«Vanlig» is kept for each song on the device.
 - One file added opens that song. Several at once, or one with a warning, leave the list.
-- A file with the title of a song that is there asks «Erstatt», «Behold begge» or «Avbryt» («Hopp over» when several files are added), and replacing can be
-  undone, like removing a song or a setlist.
+- A file with the title of a song that is there, also from another kind of file (MuseScore and PDF), asks «Erstatt»,
+  «Behold begge» or «Avbryt» («Hopp over» when several files are added), and replacing can be undone, like removing a
+  song or a setlist. Changes made to chords only follow to the same kind of file.
+- For an E♭ instrument what is read lies above what sounds (a sixth up, not a third down), in notes and PDF.
 - «Del lenken» on a setlist gives the library link with `&liste=<id>`; a fixed link a reader has is not given up.
 - A reader's address keeps the code, so the Home Screen app starts with it; a code that a pasted one has taken the
   place of does not come back from that address (`noteapp-avlost`).
@@ -169,15 +178,19 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   moves the sheet, the sheet follows the chosen chord, and «Ferdig», a page turn or a turn of the screen ends the zoom.
 - A chord that is tapped or stepped to sounds, when the sound is on, in the correcting as in the chart editor.
 - Over the keys of the correcting is the «Velg slag» row: every eighth of the bar (and whatever else the file has a
-  chord on), the whole beats grey. A tap chooses the place. The rings on the sheet stand on whole beats only, and
-  there are no 16-deler here.
+  chord on), the whole beats grey. A tap chooses the place. The fields on the sheet stand on whole beats only, and
+  there are no 16-deler here. It says «Slag 2», never the number of the bar.
 - «Endringer» looks like the keys and stands where they stand; «Tilbake» goes back to them. No line is left after its
   «Angre». «Fjern alle endringer» (light red) takes them all, and can be undone.
-- «Skriv akkord» under «Flere …» takes a chord typed by hand, in the chart editor and in the correcting. When the
+- «Flere …» is a small window, the same in the chart editor and in the correcting: «Skriv akkord» and endings only
+  (`SUFFIXES`), no whole chord names.
+- The keys of a computer write chords in both (`Skjema.keyed`): the letters and the ending, a space one beat on, tab
+  to the next bar, backspace takes it away, Ctrl/Cmd+Z undoes. What is typed stands in its beat cell, red if unknown.
+- When the
   keyboard of the iPad comes up, one line with the field and «Bruk» stands right over it, and the chosen chord is moved
   up if the line would cover it (`typingLine`).
-- A ring on the sheet never lies over notes, words or tempo (`ringPlaces`): the line of rings is nudged, a ring finds
-  its own place, or it is left out. The place is chosen with a tap all the same.
+- Where a chord can stand while correcting is a grey field on the staff for every whole beat (the chosen one blue):
+  the same height on every line, never moved by what is printed. The whole height of the bar takes the tap.
 - «Start», and the first chord after a pause, take a new AudioContext.
 - An iPad can leave the sound engine (AudioContext) dead after the app has been in the background. It is replaced by a
   new one at the next tap, and a start that sees the clock stand still takes a new one too (`wake`, `clockRuns`).
@@ -201,6 +214,7 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
     on the screen, and never takes the id of a song that «Angre» may still bring back.
 - Ordinary chord sheets look like the charts: four bars a line and large chords when there is room. «Stil»
   (Standard|Jazz) under «⋯» follows the file until it is switched, and is kept for each song on the device.
+  Where four bars a line does not work out (A− and A+), the bars of a part are shared evenly over the lines (`pairUp`).
 - The feel is written «Swing 8ths», «Shuffle 16ths»; «Straight» is not written on the sheet.
 - Test address: `python3 -I kilde/bygg.py --test` builds only `test/`, a copy of the app with its own storage on the
   device and no connection to any library (`kilde/src/test-config.js`). To publish the test address alone, commit
@@ -220,21 +234,23 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   of a bar is refused. Playback, MIDI and MusicXML follow. In the model `bar.meter` is a change from that bar,
   `bar.own` the one bar's, and `bar._m` what is in force (derived, never saved).
 - «Velg slag» is always there above the chord keys. A tap on an empty beat and then a chord puts it there; a chord is
-  dragged to another beat, and «✕ Fjern» takes it out without moving the others. The first chord is always on the first
-  beat. A bar takes a chord on every place it has (8 in 4/4, 16 with «16-deler»): a full bar gets the whole line,
+  dragged to another beat (also a 16th) and lands where it is dropped, in the place of a chord that stands there
+  («Angre»); the others stay. «✕ Fjern» takes it out without moving the others. The first chord is always on the first
+  beat. A bar takes a chord on every place it has (8 in 4/4, 16 with «16-deler»): a bar with six chords or more gets the whole line,
   and only then are its names smaller, never overlapping or off the sheet. «16-deler» is off until asked for (a bar that has them shows them), and the rhythm
   under the chords, the playing and the export follow.
 - The speaker button over the chord keys sounds the chosen chord on the piano, at concert pitch: off until
   asked for, kept on the device (`noteapp-akkordlyd`).
+- «Takten» opens where «Ny del» and «Toneart» do, by the keys, not by the bar.
 - «Fermate» is under «Takten»: it is rarely used and has no key of its own. It stands on the chosen chord and
   does not go along with a tie.
 - «Som forrige» and «Angre» are grey when there is nothing to do, and a tap says why.
 - The round «+» stands at the chosen bar, on the foot of its bar line, and adds a bar right after it; it never covers a
   chord. Nothing to add before an empty bar, so it is not shown there.
-- Under the seven tones stands one row: m, 7, maj7, sus4, 6, add9, «/ bass» and «Flere …» (on a wide screen two lines
-  of four). «m» is on/off: tap it again for the major chord. It takes the place of Dur|Moll; ♭ and ♯ are in «Annen tone».
-  A key with no chord to work on is grey. A minor chord stays minor when 7, maj7, 9 and the like are chosen, and
-  «Flere …» shows whole chord names. A long chord name is made smaller to fit its key, never wider than it.
+- Under the seven tones stands one row: «Dur | m», 7, maj7, sus4, 6, add9, «/ bass» and «Flere …» (on a wide screen
+  two lines). «Dur | m» is one of two, like other choices of one; ♭ and ♯ are in «Annen tone».
+  A key with no chord to work on is grey. A minor chord stays minor when 7, maj7, 9 and the like are chosen.
+  A long chord name is made smaller to fit its key, never wider than it.
 - On an empty beat that is chosen, the keys for endings are grey and change nothing; «Flere …» has only the field,
   and what is typed goes on that beat.
 - N.C. shares its place with «Annen tone», which turns the keys into the black and white keys of a piano, with ♭|♯ and

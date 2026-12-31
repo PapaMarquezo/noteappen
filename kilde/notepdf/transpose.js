@@ -191,12 +191,13 @@ function interval(df,down){
 }
 const ledgers=step=>step>=2?Math.floor(step/2):step<=-10?Math.floor((-step-8)/2):0;
 // The nearest way there, as a player expects; the other way only when the nearest one piles up ledger lines.
-// octave: -1, 0 or 1, the player's own wish on top of that.
-function chooseInterval(model,df,octave=0){
+// octave: -1, 0 or 1, the player's own wish on top of that. above: the player reads above what sounds (an E♭ instrument).
+function chooseInterval(model,df,octave=0,above=false){
   const up=interval(df,false),dn=interval(df,true);
   const cost=iv=>model.staffs.reduce((t,s)=>t+s.notes.reduce((u,n)=>u+Math.max(0,ledgers(n.step+iv.k)-1)**2,0),0);
   let pick={s:0,k:0};
-  if(df){
+  if(df&&above)pick=up.s>=10?dn:up;
+  else if(df){
     const[near,far]=Math.abs(up.s)<=Math.abs(dn.s)?[up,dn]:[dn,up];
     const a=cost(near),b=cost(far);
     pick=Math.abs(near.s)===6?(b<a?far:near):a>b*2+4?far:near;
@@ -825,7 +826,7 @@ async function transposePdf(PDFLib,bytes,target,glyphs,readPage,octave=0,more={}
   const rename=naming.german!==sheet.naming.german&&sheet.pages.some(p=>p&&p.chords.some(c=>lettered(p.page.els[c.el].glyphs,0,glyphs,(l,a)=>renamed(l,a,naming)).changed));
   if(!moved&&!fixes&&!rename)return{bytes,sheet,iv:{s:0,k:0}};
   const staffs=sheet.pages.filter(Boolean).flatMap(p=>p.model.staffs);
-  const iv=moved?chooseInterval({staffs},df,sheet.notes?octave:0):{s:0,k:0};
+  const iv=moved?chooseInterval({staffs},df,sheet.notes?octave:0,more.up):{s:0,k:0};
   const{PDFName}=PDFLib;
   sheet.pages.forEach((p,i)=>{
     if(!p)return;
