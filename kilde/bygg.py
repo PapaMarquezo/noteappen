@@ -16,6 +16,9 @@ if TEST:
         shutil.copytree(ROOT / part, OUT / part)
     for part in ['fonts.css', 'manifest.webmanifest', 'GPL-3.0.txt', 'LISENSER.txt']:
         shutil.copyfile(ROOT / part, OUT / part)
+    # the new icon is tried at the test address first; when it is published, the files go to icons/ in the root
+    for icon in (KILDE / 'ikoner').glob('*.png'):
+        shutil.copyfile(icon, OUT / 'icons' / icon.name)
 
 def rep(text, old, new):
     assert text.count(old) == 1, (old, text.count(old))
@@ -36,9 +39,9 @@ page = rep(page, '<title>Noteappen – prøveversjon</title>', f'''<title>{NAME}
 page = re.sub(r'<meta name="claude:search"[^>]*>\n', '', page)
 page = re.sub(r'<link rel="stylesheet" href="https://fonts\.googleapis\.com[^>]*>', '<link rel="stylesheet" href="fonts.css">', page)
 page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;z-index:100}
-.filesheet>div{position:fixed;display:flex;flex-direction:column;gap:6px;padding:8px;width:160px;background:#fff;border-radius:18px;box-shadow:0 0 0 1px #0000001a,0 12px 38px #11131659}
-.filesheet button{background:var(--desk)}
-.filesheet button.main{background:var(--blue);color:#fff;font-weight:700}
+.filesheet>div{position:fixed;display:flex;flex-direction:column;gap:6px;padding:8px;width:160px;background:var(--card);border-radius:18px;box-shadow:0 0 0 1px #0000001a,0 12px 38px #11131659}
+.filesheet button{background:var(--key)}
+.filesheet button.main{background:var(--fill);color:#fff;font-weight:700}
 .cloudsheet{display:flex;align-items:center;justify-content:center;background:#0006;padding:16px}
 .cloudsheet>div{position:static;width:min(460px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:20px;gap:14px}
 .cloudsheet>div>b{font-size:21px}
@@ -50,8 +53,8 @@ page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;z-index:100
 .cloudsheet input{font:inherit;font-size:18px;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 10px;width:100%;box-sizing:border-box}
 .cloudsheet p{margin:0}
 .cloudrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.update{position:fixed;left:10px;right:10px;top:var(--under,76px);z-index:40;max-width:600px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 8px 8px 14px;border:2px solid var(--blue);border-radius:12px;background:#fff;box-shadow:0 6px 20px rgba(17,19,22,.25)}
-.update button{background:var(--blue);color:#fff;font-weight:700}
+.update{position:fixed;left:10px;right:10px;top:var(--under,76px);z-index:40;max-width:600px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 8px 8px 14px;border:2px solid var(--blue);border-radius:12px;background:var(--card);box-shadow:0 6px 20px rgba(17,19,22,.25)}
+.update button{background:var(--fill);color:#fff;font-weight:700}
 </style>''', 1)
 page = rep(page, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>',
            '<script src="config.js"></script>\n<script src="local.js"></script>\n<script src="vendor/firebase.js"></script>\n'

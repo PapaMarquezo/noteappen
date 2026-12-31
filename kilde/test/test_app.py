@@ -2609,6 +2609,149 @@ async def whole_screen(browser, url, songs, shots):
     await context.close()
 
 
+async def new_in_15(browser, url, songs, shots):
+    """v.15: oktaven høres, draing i «Rediger akkorder», shift+mellomrom, tap tempo med penn og mørk modus"""
+    sys.path.insert(0, str(ROOT / 'kilde' / 'demo'))
+    import lag_demo
+    demo = lag_demo.main(tempfile.mkdtemp())
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(1000)
+    wait = page.wait_for_timeout
+
+    async def drawn():
+        await wait(400)
+        await page.wait_for_function('!drawing', timeout=60000)
+        await wait(600)
+
+    # «When the Saints» goes from C to G; in F♯ it is put where it lies best on the staff
+    await page.set_input_files('#file', str(demo / 'saints.mscz'))
+    await page.wait_for_function('songs.length==1&&view.song', timeout=120000)
+    await settled(page)
+    await page.click('#play-open')
+    await page.click('#pl-go')
+    await page.wait_for_function('!!play.run', timeout=60000)
+    span = "()=>{const p=arranged(play.tune,view.song).events.filter(e=>e.part==='melody').map(e=>e.p);return[Math.min(...p),Math.max(...p)]}"
+    check('melodien spilles der notene står', await page.evaluate(span) == [60, 67], await page.evaluate(span))
+    await page.click('#to-sets')
+    await wait(600)
+    await page.click('#to-sets')
+    await wait(600)
+    await page.click('#pl-key')
+    await page.locator('#keys-grid button', has_text='F♯').click()
+    await drawn()
+    check('F♯ legges midt på linjene', await page.evaluate(span) == [66, 73], await page.evaluate(span))
+    await page.evaluate("$('oct-up').click()")
+    await drawn()
+    check('oktav opp høres', await page.evaluate(span) == [78, 85], await page.evaluate(span))
+    await page.evaluate("$('oct-down').click();$('oct-down').click()")
+    await drawn()
+    check('og oktav ned', await page.evaluate(span) == [54, 61], await page.evaluate(span))
+    await page.click('#pl-quit')
+
+    # a chord is dragged to another place when correcting, as in the chart editor
+    await page.evaluate('noSong()')
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==2&&view.song', timeout=120000)
+    await settled(page)
+    await tool(page, '#edit')
+    await wait(1500)
+    names = "infoNow().hits.flat().flatMap(h=>h.chords.filter(c=>!c.carried).map(c=>chordName(c.p,false,false)))"
+    spot_of = """n=>{const info=infoNow(),{h,c}=info.hits.flat().flatMap(h=>h.chords.filter(c=>!c.carried).map(c=>({h,c})))[n],fit=fitOf(info.page),
+        r=view.pages[0].getBoundingClientRect();return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}"""
+    before = await page.evaluate(names)
+    other = next(i for i, name in enumerate(before) if name != before[0])
+    start, end = await page.evaluate(spot_of, 0), await page.evaluate(spot_of, other)
+    await page.mouse.move(*start)
+    await page.mouse.down()
+    await page.mouse.move(*end, steps=12)
+    shown = await page.evaluate("[$('carried')?.textContent,document.querySelectorAll('.dots rect.over').length]")
+    check('mens man drar, følger navnet med og stedet er merket', shown == [before[0], 1], shown)
+    await page.mouse.up()
+    await drawn()
+    after = await page.evaluate(names)
+    check('akkorden er flyttet oppå den andre og erstatter den',
+          after[other - 1] == before[0] and after.count(before[0]) == before.count(before[0]) and len(after) == len(before) - 1,
+          (before[:6], after[:6]))
+    check('navnet som fulgte med, er borte', await page.evaluate("!$('carried')&&!document.querySelector('.dots rect.over')"))
+    await page.click('#ed-undo')
+    await drawn()
+    check('ett «Angre» tar begge tilbake', await page.evaluate(names) == before and await page.evaluate('fixCount()') == 0,
+          (await page.evaluate(names))[:6])
+    await page.mouse.click(*await page.evaluate(spot_of, other))
+    await wait(600)
+    check('et vanlig trykk velger fortsatt akkorden', await page.inner_text('#ed-chord') == before[other], await page.inner_text('#ed-chord'))
+
+    first = await page.inner_text('#ed-where')
+    await page.keyboard.press('Space')
+    await wait(300)
+    further = await page.inner_text('#ed-where')
+    await page.keyboard.press('Shift+Space')
+    await wait(300)
+    check('shift+mellomrom går en akkord tilbake i «Rediger akkorder»', further != first and await page.inner_text('#ed-where') == first,
+          (first, further, await page.inner_text('#ed-where')))
+    await page.click('#done-edit')
+
+    # tap tempo counts when the pencil touches, not when the click comes
+    await page.click('#play-open')
+    await page.click('#pl-tabs [data-tab=click]')
+    await page.evaluate("""async()=>{for(let i=0;i<5;i++){
+        $('pl-tap').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerType:'pen'}));
+        await new Promise(r=>setTimeout(r,400));}}""")
+    bpm = await page.evaluate('chosenTempo()')
+    check('raske trykk med penn gir tempoet', 140 <= bpm <= 156, bpm)
+    await wait(2600)
+    for _ in range(4):
+        await page.click('#pl-tap')
+        await wait(700)
+    bpm = await page.evaluate('chosenTempo()')
+    check('et museklikk telles bare én gang', 60 <= bpm <= 90, bpm)
+    await page.keyboard.press('Escape')
+
+    # Shift+space in a chart
+    await page.evaluate("noSong();$('new-chart').click()")
+    await wait(1200)
+    await page.locator('#chart-editor button', has_text='Opprett').first.click()
+    await wait(1200)
+    await page.keyboard.type('c  ')
+    await wait(500)
+    third = await page.inner_text('#chart-editor')
+    await page.keyboard.press('Shift+Space')
+    await wait(500)
+    second = await page.inner_text('#chart-editor')
+    check('og i akkordskjemaet, forbi et tomt slag til akkorden før', 'på slag 3' in third and 'Ny akkord' not in second, second[:80])
+    await page.locator('#chart-editor button', has_text='Ferdig').first.click()
+    await wait(1500)
+
+    # dark mode: as the iPad says, or chosen under «Innstillinger». The sheet is dimmed, never turned dark
+    look = """()=>[document.documentElement.dataset.tema,getComputedStyle(document.body).backgroundColor,
+        getComputedStyle(document.querySelector('.slot')).filter,document.querySelector('meta[name=theme-color]').content]"""
+    light = await page.evaluate(look)
+    check('lyst når iPaden er lys', light[0] == 'lys' and light[2] == 'none', light)
+    await page.emulate_media(color_scheme='dark')
+    await wait(400)
+    dark = await page.evaluate(look)
+    check('mørkt når iPaden er mørk, med dempet ark', dark[0] == 'mork' and dark[1] == 'rgb(13, 15, 18)' and dark[2] == 'brightness(0.907)'
+          and dark[3] != light[3], (light, dark))
+    await page.screenshot(path=str(shots / 'm-mork.png'))
+    await settings(page)
+    await page.click('#theme [data-theme-choice=lys]')
+    check('«Lyst» gjelder selv om iPaden er mørk', (await page.evaluate(look))[0] == 'lys')
+    await page.click('#theme [data-theme-choice=mork]')
+    await page.emulate_media(color_scheme='light')
+    await page.reload()
+    await page.wait_for_function('songs.length==3', timeout=120000)
+    await wait(1500)
+    check('«Mørkt» huskes', await page.evaluate("document.documentElement.dataset.tema") == 'mork')
+    check('ingen blink der man trykker', await page.evaluate("getComputedStyle(document.body).webkitTapHighlightColor") == 'rgba(0, 0, 0, 0)')
+    check('ingen feil i konsollen', not errors, errors)
+    await context.close()
+
+
 async def example_songs(browser, url, songs, shots):
     """testadressen har eksempellåter fra første gang (test/ må være bygget)"""
     context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
@@ -3541,6 +3684,8 @@ async def main(shots):
             await whole_screen(browser, url, songs, shots)
             print('Nytt i v.14')
             await keeps_going(browser, url, songs, shots)
+            print('Nytt i v.15')
+            await new_in_15(browser, url, songs, shots)
             print('Eksempellåtene på testadressen')
             await example_songs(browser, url, songs, shots)
 

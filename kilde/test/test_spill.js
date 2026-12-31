@@ -208,6 +208,14 @@ same('og i 6/8 er slaget en punktert firedel', [S.meterOf({ n: 6, d: 8 }).main, 
 const sixteenth = S.arrange({ bars: [{ len: 1920, sig, carry: null, chords: [{ pos: 0, ...C }, { pos: 840, ...G7 }] }], order: [0] });
 for (const part of ['piano', 'bass']) same(`${part} slår til på 16-delen`, [...new Set(sixteenth.events.filter(e => e.part === part).map(e => e.t))], [0, 840]);
 
+// the crash comes on the last chord or note of the song, not on the first beat of the last bar
+const ends = (bars, melody) => S.arrange({ bars, order: bars.map((b, i) => i), melody }).events.filter(e => e.drum === 'crash').map(e => e.t);
+const plain = { len: 1920, sig, carry: null, chords: [{ pos: 0, ...C }] };
+same('crash på siste akkord', ends([plain, { len: 1920, sig, carry: C, chords: [{ pos: 960, ...G7 }] }], []), [2880]);
+same('crash på siste tone', ends([plain, plain], [{ t: 0, d: 480, p: 60, v: .6 }, { t: 3360, d: 480, p: 60, v: .6 }]), [3360]);
+same('crash der siste tone begynner når den holdes inn i siste takt', ends([plain, { len: 1920, sig, carry: C, chords: [] }], [{ t: 960, d: 2880, p: 60, v: .6 }]), [960]);
+same('crash på slag én når siste akkord står der', ends([plain, plain], []), [1920]);
+
 // every sound the player asks for is in lyd/
 const fs = require('fs'), path = require('path');
 same('alle lydfilene finnes', S.files().filter(f => !fs.existsSync(path.join(__dirname, '../../lyd', f + '.mp3'))), []);

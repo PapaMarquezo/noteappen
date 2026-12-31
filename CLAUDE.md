@@ -60,6 +60,13 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - What is chosen looks the same everywhere: on/off is light blue with a blue ring (`--tint`), one of several is a white
   tile in a grey track, and filled blue is kept for the one main action (Start/Stopp, +, Del). The sheet is black on
   white.
+- Dark mode follows the iPad, or «Utseende» (Auto|Lyst|Mørkt) under «Innstillinger» (`noteapp-tema`; `data-tema` on
+  `<html>` is set in the head, before anything is drawn). Every color is a CSS variable with a light and a dark value:
+  never write a new color straight into a rule or into `skjema.js`. The sheet keeps the light values and is only dimmed
+  (`brightness(.907)`), also in the chart editor and on the first screen. PDF and print are not touched.
+- The Home Screen icon is a whole note on one line, dark on ivory (`kilde/ikoner/lag_ikon.py`). It is on the test
+  address only: when it is published, copy the three PNGs to `icons/` in the root and take the copy step out of
+  `bygg.py`. An iPad keeps the old icon until the app is added to the Home Screen again (take a backup first).
 - The layout is close to forScore, but the app is not a copy of it: the owner wants it to have its own face (beat
   numbers that count, the tempo written as over the notes). White groups float on a grey desk, the page between them.
   Top left «Låter» and «Setlister», the title in the middle, top right Noter/Akkorder, the headphones («Avspilling»)
@@ -99,6 +106,14 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   «Behold begge» or «Avbryt» («Hopp over» when several files are added), and replacing can be undone, like removing a
   song or a setlist. Changes made to chords only follow to the same kind of file.
 - For an E♭ instrument what is read lies above what sounds (a sixth up, not a third down), in notes and PDF.
+- A new key is placed up or down by what sits best on the staff (`wayTo`: fewest ledger lines), for E♭ as above. The
+  octave buttons move from there, and playback and MIDI follow what the sheet shows (`moved`).
+- The crash cymbal is on the last chord or note of the piece, not on the first beat of the last bar.
+- A chord is dragged to another place also while correcting: moved, and dropped on another it takes its place, as one
+  change for «Angre».
+- «Tap tempo» counts when the finger or pencil touches (`pointerdown`), not on the click: Safari loses quick taps with
+  a pencil. A click without a pointer (keyboard) still counts.
+- No tap highlight anywhere (`-webkit-tap-highlight-color`); a focus ring only for the keyboard (`:focus-visible`).
 - «Del lenken» on a setlist gives the library link with `&liste=<id>`; a fixed link a reader has is not given up.
 - A reader's address keeps the code, so the Home Screen app starts with it; a code that a pasted one has taken the
   place of does not come back from that address (`noteapp-avlost`).
@@ -184,8 +199,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   «Angre». «Fjern alle endringer» (light red) takes them all, and can be undone.
 - «Flere …» is a small window, the same in the chart editor and in the correcting: «Skriv akkord» and endings only
   (`SUFFIXES`), no whole chord names.
-- The keys of a computer write chords in both (`Skjema.keyed`): the letters and the ending, a space one beat on, tab
-  to the next bar, backspace takes it away, Ctrl/Cmd+Z undoes. What is typed stands in its beat cell, red if unknown.
+- The keys of a computer write chords in both (`Skjema.keyed`): the letters and the ending, a space one beat on, shift+space
+  one chord back, tab to the next bar, backspace takes it away, Ctrl/Cmd+Z undoes. What is typed stands in its beat cell, red if unknown.
 - When the
   keyboard of the iPad comes up, one line with the field and «Bruk» stands right over it, and the chosen chord is moved
   up if the line would cover it (`typingLine`).

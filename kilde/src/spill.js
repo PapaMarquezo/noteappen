@@ -167,7 +167,7 @@ function*walk(bars,order){
 // melody: [{t,d,p,v}] with t counted in ticks from the start of the playing order
 function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},lead=false,click=0}){
   const events=[],placed=[];
-  let t=0,n=0;
+  let t=0,n=0,ending=0;
   const root=c=>mod(pitchOf(c.r)+semis,12),low=c=>mod(pitchOf(c.b??c.r)+semis,12);
   for(const{at,bar,changes,first}of walk(bars,order)){
     const{len,sig}=bar,beat=beatOf(sig),beats=Math.max(1,Math.round(len/beat)),pickup=first&&len<fullOf(sig),last=++n===order.length;
@@ -209,7 +209,7 @@ function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},le
       // the back beat: 2 and 4, and 2 and 3 in a waltz
       const back=x=>beats===3?x>0:Math.round(x/beat)%2===1;
       if(last){
-        add('drums',0,480,{drum:'crash',v:.4});add('drums',0,480,{drum:'bass',v:.8});
+        // no groove in the last bar: the drums only mark where the music ends (below)
       }else if(style==='swing'&&!fine){
         // the ride goes «ding, ding-ga», with the foot on the back beat
         for(const x of every(0,len,beat)){
@@ -235,6 +235,15 @@ function arrange({bars,order,melody=[],semis=0,feel={style:'straight',unit:8},le
     if(changes.some(c=>c.hush)){
       const quiet=x=>changes.findLast(c=>c.at<=x).hush;
       for(let i=events.length-1;i>=from;i--)if(events[i].part==='drums'&&quiet(events[i].t-t))events.splice(i,1);
+    }
+    for(const c of bar.chords)if(c.r!=null&&c.pos<len)ending=Math.max(ending,t+c.pos);
+    if(last){
+      // the crash comes on the last chord or note that begins in the song, not just on the first beat of its last bar
+      const x=Math.max(ending,...melody.filter(m=>m.t<t+len).map(m=>m.t));
+      if(!pickup){
+        events.push({t:x,d:480,part:'drums',drum:'crash',v:.4},{t:x,d:480,part:'drums',drum:'bass',v:.8});
+        if(x!==t)events.push({t,d:480,part:'drums',drum:'bass',v:.8});
+      }
     }
     t+=len;
   }
@@ -430,7 +439,8 @@ function voice(ctx,buffers,mix,e,when,until){
     src.buffer=buffers['tromme-'+e.drum];gain.gain.value=e.v;
   }else{
     const[set,lo,hi]=SETS[e.set??e.part];
-    let p=e.p;while(p<lo-2)p+=12;while(p>hi+2)p-=12;
+    // the tune may be taken an octave down: its samples are slowed for that rather than the note moved up again
+    let p=e.p;while(p<lo-(e.part==='melody'?14:2))p+=12;while(p>hi+2)p-=12;
     const near=Math.max(lo,Math.min(hi,lo+3*Math.round((p-lo)/3))),release=e.part==='piano'||e.set==='piano'?.12:.05;
     src.buffer=buffers[set+'-'+near];src.playbackRate.value=2**((p-near)/12);
     gain.gain.setValueAtTime(e.v,when);gain.gain.setTargetAtTime(0,Math.max(when+.02,until),release);

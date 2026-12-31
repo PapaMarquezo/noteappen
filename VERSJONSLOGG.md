@@ -2,12 +2,25 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.15 – 31.12.2026
+Mørk modus, nytt ikon og riktig oktav.
+- Mørk modus følger iPaden. Under «Innstillinger» kan du velge «Auto», «Lyst» eller «Mørkt». Arket blir dempet, ikke svart.
+  PDF og utskrift er som før.
+- Nytt ikon: en helnote på en linje.
+- Oktavknappene høres nå, også i MIDI-fila.
+- Bytter du toneart, legges melodien der den ligger best på linjene.
+- I «Rediger akkorder» kan du nå dra en akkord til et annet sted. Slipper du den på en annen, erstatter den, og ett
+  «Angre» tar begge tilbake.
+- Shift+mellomrom går en akkord tilbake.
+- Crash-cymbalen kommer på siste akkord eller tone.
+- Rettet: «Tap tempo» med Apple Pencil, og feltet som ble stående etter bytte av toneart i en setliste.
+
 ## v.14 – 31.12.2026
 Slagfelt, tastatursnarveier og musikk som spiller videre.
 - Under retting står slagene som faste, grå felt på notelinja, i stedet for ringer.
 - «Dur | m»: trykk på den du vil ha. «Flere …» har bare endelser og er et lite vindu, likt i skjemaet og ved retting.
 - Skriv akkorder med tastaturet på Mac og PC: mellomrom går ett slag, tab går til neste takt.
-- En akkord du drar oppå en annen, erstatter den. Du kan angre. Det går også til 16-deler.
+- I akkordskjemaet erstatter en akkord du drar oppå en annen, den andre. Du kan angre. Det går også til 16-deler.
 - En takt med seks akkorder eller flere får en hel linje. Linjene i «Jazz» deles jevnere.
 - Du kan bla i låter og setlister mens det spiller. Metronomen går videre når du åpner en annen låt.
 - Tempoet du tapper eller skriver inn, blir 100 %. «Originaltempo» setter det tilbake.

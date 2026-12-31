@@ -4,6 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Noteappen – prøveversjon</title>
+<script>
+// Light or dark, chosen before anything is drawn: as the device has it, unless it is set under «Innstillinger».
+(()=>{
+  const q=window.matchMedia?.('(prefers-color-scheme: dark)'),root=document.documentElement;
+  const chosen=()=>{try{return localStorage.getItem('noteapp-tema')||'auto';}catch(e){return'auto';}};
+  // the colour of the bar of the browser: that of the desk, or of the sheet when it has the whole screen
+  window.themeColor=full=>{
+    window.themeFull=full;const dark=root.dataset.tema==='mork';
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content',full?dark?'#e7e7e7':'#ffffff':dark?'#0d0f12':'#e4e6ea');
+  };
+  window.applyTheme=()=>{
+    const v=chosen();root.dataset.tema=v==='mork'||v==='auto'&&q?.matches?'mork':'lys';themeColor(window.themeFull);
+  };
+  applyTheme();q?.addEventListener('change',applyTheme);
+})();
+</script>
 <meta name="claude:search" content="En prøveversjon av en noteapp. Man legger til egne MuseScore-filer (mscz eller MusicXML), og siden viser notene på A4-sider, lager akkordark og kan transponere. Også kalt akkordapp eller besifringsark.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
 <style>
@@ -17,10 +33,17 @@
 @font-face{font-family:Edwin;font-display:swap;font-style:italic;src:url(fonts/edwin-400i.woff2) format('woff2')}
 @font-face{font-family:'Atkinson Hyperlegible';font-display:swap;unicode-range:U+30;src:url(fonts/null-400.woff2) format('woff2')}
 @font-face{font-family:'Atkinson Hyperlegible';font-display:swap;font-weight:700;unicode-range:U+30;src:url(fonts/null-700.woff2) format('woff2')}
-:root{--ink:#111316;--paper:#fff;--desk:#e4e6ea;--soft:#5a606b;--line:#8b919c;--blue:#1f4b99;--tint:#e3e9f6}
+:root,html[data-tema="mork"] .slot,html[data-tema="mork"] [data-sheet],html[data-tema="mork"] #guide{--ink:#111316;--paper:#fff;--desk:#e4e6ea;--soft:#5a606b;--line:#8b919c;--blue:#1f4b99;--tint:#e3e9f6;--card:#fff;--lift:#fff;--key:#e4e6ea;--fill:#1f4b99;--chip:#111316;--shade1:#eef0f3;--shade2:#eceef2;--shade3:#f1f2f4;--shade4:#f4f5f7;--pale1:#eef2fa;--pale2:#eef2fb;--tint2:#d3ddf2;--tint3:#c9d6f0;--edge:#c3c8d0;--edge2:#c4c8d0;--edge3:#c9ccd2;--edge4:#d9dce2;--red:#a11;--red2:#9b1c1c;--redbg:#f9e4e4;--redbg2:#fbeaea;--warn:#fff3cd;--soft2:#4a505a;--blue2:#1f5aa6;--faint:#a9afb9;--bad:#b3261e}
+/* Dark: what is around the sheet. The sheet itself keeps its black on white, only dimmed (the light set above stands on
+   it too, and the filter takes the white down to a soft grey). A PDF and print are not touched. */
+html[data-tema="mork"]{--ink:#e8eaee;--soft:#a9afb9;--soft2:#c3c8d0;--line:#737a86;--blue:#94b6f2;--blue2:#94b6f2;--fill:#2f62c0;--chip:#3a3f48;--desk:#0d0f12;--card:#1d2025;--key:#2d3138;--lift:#4b515c;--tint:#243352;--tint2:#2c3f66;--tint3:#34497a;--shade1:#262a31;--shade2:#262a31;--shade3:#262a31;--shade4:#262a31;--pale1:#222c44;--pale2:#222c44;--edge:#454b56;--edge2:#454b56;--edge3:#454b56;--edge4:#454b56;--red:#ff8f86;--red2:#ff8f86;--redbg:#482427;--redbg2:#482427;--warn:#4a3f17;--faint:#6b717c;--bad:#ff8f86;color-scheme:dark}
+html[data-tema="mork"] .slot,html[data-tema="mork"] [data-sheet],html[data-tema="mork"] #guide{color:var(--ink);color-scheme:light;filter:brightness(.907)}
+html[data-tema="mork"]:has(#song.focus),html[data-tema="mork"] body:has(#song.focus){background:#e7e7e7}
 *{box-sizing:border-box;touch-action:manipulation}
+/* Safari's grey flash over what is tapped can stay behind after the pencil */
+*{-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--desk);color:var(--ink);font:17px/1.35 'Atkinson Hyperlegible',system-ui,sans-serif}
-button,select{font:inherit;color:var(--ink);background:#fff;border:0;border-radius:10px;min-height:48px;padding:0 16px;cursor:pointer}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:10px;min-height:48px;padding:0 16px;cursor:pointer}
 /* what is chosen: light blue with a ring is «on», a white tile in a grey track is «this one of these».
    Filled blue is kept for the one thing a box is for, like Start. */
 button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
@@ -30,13 +53,13 @@ button:disabled{opacity:.35}
 .grow{flex:1}
 h1{font-size:24px;margin:8px 0}
 .note{color:var(--soft);font-size:15px}
-.msg{background:#fff3cd;border-radius:10px;padding:10px 14px;margin:8px 0}
+.msg{background:var(--warn);border-radius:10px;padding:10px 14px;margin:8px 0}
 [hidden]{display:none!important}
-.primary{background:var(--blue);color:#fff;font-weight:700;display:inline-flex;align-items:center;border-radius:10px;min-height:52px;padding:0 22px;cursor:pointer}
+.primary{background:var(--fill);color:#fff;font-weight:700;display:inline-flex;align-items:center;border-radius:10px;min-height:52px;padding:0 22px;cursor:pointer}
 .primary input{position:absolute;opacity:0;width:1px;height:1px}
 ul{list-style:none;margin:8px 0;padding:0}
-li{display:flex;background:#fff;overflow:hidden;border-bottom:1px solid var(--desk)}
-li.current{background:#eef2fa}
+li{display:flex;background:var(--card);overflow:hidden;border-bottom:1px solid var(--desk)}
+li.current{background:var(--pale1)}
 li button{border-radius:0}
 li .open{flex:1;text-align:left;padding:10px 8px;background:transparent}
 li .open b{display:block;font-size:18px;font-weight:400}
@@ -50,8 +73,8 @@ li.can-swipe>.swipe{position:absolute;top:0;bottom:0;left:calc(100% + var(--dx,0
 li.can-swipe>.swipe::before{content:'';position:absolute;top:0;bottom:0;right:100%;width:36px;background:inherit;-webkit-mask:linear-gradient(90deg,transparent,#000);mask:linear-gradient(90deg,transparent,#000)}
 li.can-swipe.swiped>.swipe,li.can-swipe.sliding>.swipe{visibility:visible;transition:left .18s ease-out}
 li.can-swipe.sliding>.swipe{transition:none}
-li .swipe button{flex:none;width:66px;height:54px;max-height:calc(100% - 6px);min-height:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;background:#f9e4e4;color:#9b1c1c;font-size:13px;line-height:15px;white-space:nowrap}
-li .swipe button.up{background:var(--desk);color:var(--ink)}
+li .swipe button{flex:none;width:66px;height:54px;max-height:calc(100% - 6px);min-height:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px;background:var(--redbg);color:var(--red2);font-size:13px;line-height:15px;white-space:nowrap}
+li .swipe button.up{background:var(--key);color:var(--ink)}
 li .swipe button svg{flex:none;width:21px;height:21px}
 #song{max-width:none;display:flex;flex-direction:column;height:100vh;height:100dvh;gap:8px}
 #stage{flex:1;min-height:0;position:relative;overflow:auto}
@@ -69,31 +92,31 @@ html:has(#song.focus),body:has(#song.focus){background:var(--paper)}
 body:has(#song.focus) #testmark{display:none}
 /* the controls float on the desk in a few groups, and the page has all the room between them */
 .top{flex-wrap:nowrap;gap:8px}
-.pill{display:flex;align-items:center;gap:2px;padding:4px;min-height:56px;background:#fff;border-radius:30px;box-shadow:0 2px 10px rgba(17,19,22,.14);flex:none}
+.pill{display:flex;align-items:center;gap:2px;padding:4px;min-height:56px;background:var(--card);border-radius:30px;box-shadow:0 2px 10px rgba(17,19,22,.14);flex:none}
 .pill.name{flex:1;min-width:0;flex-direction:column;justify-content:center;gap:0;padding:4px 16px;text-align:center}
 .pill.name b,.pill.name span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
 .pill.name span{font-size:14px;color:var(--soft)}
 .titleline{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;min-width:0}
 .titleline b{min-width:0}
-.pill.name #about-open{position:relative;flex:none;width:28px;height:28px;min-height:28px;padding:0;border-radius:14px;background:var(--desk);color:var(--blue);font:700 17px/1 Georgia,serif}
+.pill.name #about-open{position:relative;flex:none;width:28px;height:28px;min-height:28px;padding:0;border-radius:14px;background:var(--key);color:var(--blue);font:700 17px/1 Georgia,serif}
 #about-open::after{content:'';position:absolute;inset:-9px}
 .pill button{background:transparent;border-radius:24px}
 button.icon{width:48px;min-height:48px;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
 button.icon svg{display:block}
 .pill button[aria-pressed="true"],.pill button[aria-expanded="true"]{background:var(--tint);color:var(--blue);box-shadow:none}
-.seg{display:flex;gap:2px;padding:2px;background:var(--desk);border-radius:24px}
-.seg button{min-height:44px;padding:0 14px;border-radius:22px;background:transparent;font-size:16px;font-weight:700;color:#4a505a}
-.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
+.seg{display:flex;gap:2px;padding:2px;background:var(--key);border-radius:24px}
+.seg button{min-height:44px;padding:0 14px;border-radius:22px;background:transparent;font-size:16px;font-weight:700;color:var(--soft2)}
+.seg button[aria-pressed="true"]{background:var(--lift);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
 /* what a button opens stands under it, over the page */
-.pop{position:absolute;right:10px;top:74px;width:min(384px,calc(100% - 20px));max-height:calc(100% - 86px);overflow:auto;z-index:6;display:flex;flex-direction:column;gap:14px;padding:16px;background:#fff;border-radius:22px;box-shadow:0 10px 34px rgba(17,19,22,.28),0 0 0 1px rgba(17,19,22,.08)}
+.pop{position:absolute;right:10px;top:74px;width:min(384px,calc(100% - 20px));max-height:calc(100% - 86px);overflow:auto;z-index:6;display:flex;flex-direction:column;gap:14px;padding:16px;background:var(--card);border-radius:22px;box-shadow:0 10px 34px rgba(17,19,22,.28),0 0 0 1px rgba(17,19,22,.08)}
 .pop>*{flex:none}
-.pop button{background:var(--desk);border-radius:12px}
+.pop button{background:var(--key);border-radius:12px}
 .pop button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
 .pop .lab{font-size:15px;color:var(--soft)}
 .pop .line{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .pop .seg{border-radius:14px;padding:3px}
 .pop .seg button{flex:1;background:transparent;padding:0 10px}
-.pop .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
+.pop .seg button[aria-pressed="true"]{background:var(--lift);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
 #more .line>.lab{font-size:17px;color:var(--ink)}
 #more .seg button{min-width:88px}
 #more .two{display:flex;gap:6px}
@@ -106,7 +129,7 @@ button.icon svg{display:block}
 #pl-head{display:flex;gap:8px;align-items:center;justify-content:flex-end}
 #pl-head .seg{flex:1}
 #pl-head #pl-end{flex:none;min-height:44px;padding:0 14px;font-size:15px}
-#player #pl-go{background:var(--blue);color:#fff;font-weight:700;min-height:60px;font-size:21px;border-radius:16px}
+#player #pl-go{background:var(--fill);color:#fff;font-weight:700;min-height:60px;font-size:21px;border-radius:16px}
 #pl-status{margin-top:-5px}
 #pl-note{flex:1;font-size:15px;color:var(--soft)}
 #pl-own{align-self:center;min-height:40px;padding:0 16px;font-weight:700;color:var(--blue)}
@@ -116,14 +139,14 @@ button.icon svg{display:block}
 /* the tempo is written as it is over the notes */
 #pl-slower,#pl-faster{flex:none;width:58px;min-height:52px;padding:0;font-size:26px;font-weight:700;border-radius:14px}
 #pl-bpmfield{display:flex;align-items:center;gap:8px;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
-#pl-bpm{width:92px;height:52px;box-sizing:border-box;padding:0;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-align:center;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+#pl-bpm{width:92px;height:52px;box-sizing:border-box;padding:0;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-align:center;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .tnote{width:13px;height:26px;fill:currentColor;flex:none}.tnote.dot{width:18px}
 #pl-tempo{display:none}
 #pl-tap{min-height:120px;background:var(--tint);color:var(--blue);font-weight:700;font-size:22px;border-radius:16px}
 .pop #pl-tap{background:var(--tint);border-radius:16px}
 #player .part{display:flex;flex-direction:column;gap:6px}
 #pl-mix{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.pop #pl-mix button{background:#fff;color:var(--soft);box-shadow:inset 0 0 0 1px #c3c8d0;padding:0 4px}
+.pop #pl-mix button{background:var(--card);color:var(--soft);box-shadow:inset 0 0 0 1px var(--edge);padding:0 4px}
 .pop #pl-mix button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
 #pl-mix button[aria-pressed="true"]::before{content:'✓ '}
 .pop #pl-sub button{padding:0 2px}
@@ -131,9 +154,9 @@ button.icon svg{display:block}
 #pl-sub svg{display:block;margin:0 auto;height:24px;fill:currentColor;pointer-events:none}
 /* the beats of the bar, counted as they are played; the first has a ring */
 #pl-beats{display:flex;justify-content:center;align-items:center;gap:11px}
-#pl-beats b{width:14px;height:14px;border-radius:7px;background:#c3c8d0}
-#pl-beats b:first-child{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--blue)}
-#pl-beats b.on{background:var(--blue)}
+#pl-beats b{width:14px;height:14px;border-radius:7px;background:var(--edge)}
+#pl-beats b:first-child{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--blue)}
+#pl-beats b.on{background:var(--fill)}
 #player:not(.mini) #pl-beats{display:none}
 #pl-feel,#pl-countline{border-top:1px solid var(--desk);padding-top:8px}
 .pop #pl-feel-open{display:flex;align-items:center;gap:8px;background:transparent;padding:0 2px;text-align:left}
@@ -141,9 +164,9 @@ button.icon svg{display:block}
 #pl-feel-open i{font-style:normal;font-size:22px;color:var(--soft);transition:transform .15s}
 #pl-feel-open[aria-expanded=true] i{transform:rotate(90deg)}
 #pl-feel-choices{display:flex;flex-direction:column;gap:6px}
-.pop button.switch{width:56px;height:32px;min-height:32px;padding:3px;border-radius:16px;background:#c4c8d0;box-shadow:none;display:flex;justify-content:flex-start;flex:none}
-.pop button.switch i{display:block;width:26px;height:26px;border-radius:13px;background:#fff}
-.pop button.switch[aria-pressed="true"]{background:var(--blue);box-shadow:none;justify-content:flex-end}
+.pop button.switch{width:56px;height:32px;min-height:32px;padding:3px;border-radius:16px;background:var(--edge2);box-shadow:none;display:flex;justify-content:flex-start;flex:none}
+.pop button.switch i{display:block;width:26px;height:26px;border-radius:13px;background:var(--card)}
+.pop button.switch[aria-pressed="true"]{background:var(--fill);box-shadow:none;justify-content:flex-end}
 #player .mini-only{display:none}
 #player.mini{position:static;align-self:center;width:max-content;max-width:100%;max-height:none;overflow:visible;flex-direction:row;align-items:center;gap:6px;padding:5px;border-radius:36px}
 #player.mini>:not(#pl-go):not(#pl-tempobox):not(#pl-beats):not(.mini-only){display:none}
@@ -157,22 +180,22 @@ button.icon svg{display:block}
 #player.mini #pl-beats{order:1;flex-wrap:nowrap;padding:0 8px}
 #player.mini #pl-where{display:block;min-width:7.5em;text-align:center;font-size:15px;color:var(--soft)}
 #player.mini[data-tab=click] #pl-where{display:none}
-#player.mini #pl-key{display:block;min-width:52px;min-height:48px;padding:0 12px;background:#e4e6ea;font:400 20px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;white-space:nowrap}
+#player.mini #pl-key{display:block;min-width:52px;min-height:48px;padding:0 12px;background:var(--key);font:400 20px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;white-space:nowrap}
 #player.mini #pl-key[hidden]{display:none}
 #player.mini #pl-from{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;background:var(--tint);box-shadow:inset 0 0 0 1px var(--blue);color:var(--blue);font-weight:700;font-size:16px;white-space:nowrap}
 #player.mini #pl-from span{font-size:19px;line-height:1}
 #player.mini #pl-set{display:flex;background:transparent;order:2}
 #player.mini #pl-quit{display:block;order:3;min-height:48px;padding:0 16px;font-size:16px}
 .now{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.now rect{fill:rgba(31,90,166,.13);stroke:#1f4b99}
+.now rect{fill:rgba(31,90,166,.13);stroke:var(--blue)}
 /* transposing is what is done while playing: it stands in the middle, big, and stays put */
 #tools{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
 #tools>.left{justify-self:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 #tools>.right{justify-self:end}
-.pitch{display:flex;gap:4px;padding:3px;background:#fff;border-radius:36px;box-shadow:0 2px 10px rgba(17,19,22,.14)}
+.pitch{display:flex;gap:4px;padding:3px;background:var(--card);border-radius:36px;box-shadow:0 2px 10px rgba(17,19,22,.14)}
 .pitch button,.keybox{height:60px;border-radius:30px}
 .pitch button{background:transparent}
-.pitch .big{width:68px;padding:0;font-size:34px;font-weight:700;background:var(--desk)}
+.pitch .big{width:68px;padding:0;font-size:34px;font-weight:700;background:var(--key)}
 .pitch .oct{width:56px;padding:0;font-size:20px;line-height:1.1}
 .pitch small{display:block;font-size:13px;color:var(--soft);line-height:1.1}
 .pitch .keybox{width:112px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:transparent}
@@ -181,11 +204,11 @@ button.icon svg{display:block}
 #reads{font-size:13px}
 .pages{min-height:0}
 .pages button{min-width:48px;padding:0 12px;font-size:22px}
-.pages button.song{color:var(--blue);background:#e3e9f6}
+.pages button.song{color:var(--blue);background:var(--tint)}
 #pno{font-size:15px;color:var(--soft);white-space:nowrap;padding:0 2px}
 #edit-row .note{flex:1 1 14em}
 /* while correcting: «Ferdig» at the top, and no transposing. Beside the sheet the keys have a place of their own, as in the chart editor */
-#done-edit{height:48px;padding:0 18px;border-radius:24px;background:var(--blue);color:#fff;font-weight:700}
+#done-edit{height:48px;padding:0 18px;border-radius:24px;background:var(--fill);color:#fff;font-weight:700}
 #song.editing #tools :is(.pitch,.left){display:none}
 #song.editing #tools>.right{grid-column:-2/-1}
 #song.editing:not(.paged) #tools{display:none}
@@ -194,6 +217,8 @@ button.icon svg{display:block}
 .panel.pad.dock{max-width:none;border-radius:22px}
 /* two fingers on the sheet make the sheet alone larger: the page is never zoomed, so the keys stay where they are */
 #song.editing #stage,#song.editing #stage *{touch-action:none}
+/* a drag while correcting moves a chord, never the picture of the page */
+#song.editing #stage img{-webkit-user-drag:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #song.editing #stage.zoomed{overflow:hidden}
 #song.editing .panel,#song.editing .panel *{touch-action:pan-y}
 @media (max-width:1000px){#tools.oct #orig .long{display:none}#pno .long{display:none}}
@@ -215,52 +240,54 @@ button.icon svg{display:block}
 #player.mini #pl-beats{gap:8px;padding:0 4px}#player.mini #pl-beats b{width:11px;height:11px}
 }
 .ask{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;padding:16px;z-index:90}
-.ask>div{background:#fff;border-radius:16px;padding:18px;width:min(520px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
+.ask>div{background:var(--card);border-radius:16px;padding:18px;width:min(520px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
 .ask>div>b{font-size:21px}
 .ask p{margin:0}
-.ask .song{border:2px solid #c9ccd2;border-radius:12px;padding:10px 14px}
+.ask .song{border:2px solid var(--edge3);border-radius:12px;padding:10px 14px}
 .ask .song b{display:block}
 .ask .row{display:flex;gap:10px;flex-wrap:wrap}
 .ask label.all{display:flex;align-items:center;gap:10px;min-height:44px}
 .ask label.all input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--blue)}
-.ask button{background:var(--desk)}
-.ask button.main{background:var(--blue);color:#fff;font-weight:700}
+.ask button{background:var(--key)}
+.ask button.main{background:var(--fill);color:#fff;font-weight:700}
 /* the first screen, where the sheet will be: where to tap, and what the buttons at the top are for */
 #guide{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;gap:14px;padding:112px 0 16px;background:var(--paper);box-shadow:0 1px 6px rgba(0,0,0,.18);text-align:center;overflow:auto}
 #guide>*{flex:none}
 #guide .zones{flex:1 0 150px;display:grid;grid-template-columns:25% 50% 25%;font-weight:700;color:var(--blue)}
 #guide .zones div{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 8px}
 #guide .zones div+div{border-left:2px dashed var(--line)}
-#guide .zones i{width:48px;height:48px;border-radius:24px;border:3px solid var(--blue);background:#eef2fa}
+#guide .zones i{width:48px;height:48px;border-radius:24px;border:3px solid var(--blue);background:var(--pale1)}
 #guide .own{display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 20px}
 #guide .own>div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}
 #guide .seg button{min-width:56px}
-#g-start{min-height:56px;padding:0 34px;border-radius:16px;background:var(--blue);color:#fff;font-weight:700;font-size:20px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#g-start{min-height:56px;padding:0 34px;border-radius:16px;background:var(--fill);color:#fff;font-weight:700;font-size:20px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #guide p{margin:0;padding:0 20px;color:var(--soft)}
 #g-calls{position:absolute;left:0;right:0;top:0;height:0;font-size:15px;font-weight:700;color:#fff;pointer-events:none}
-#g-calls span{position:absolute;white-space:nowrap;background:var(--ink);border-radius:10px;padding:6px 12px;line-height:1.25}
-#g-calls i{position:absolute;top:0;width:2px;background:var(--ink)}
+#g-calls span{position:absolute;white-space:nowrap;background:var(--chip);border-radius:10px;padding:6px 12px;line-height:1.25}
+#g-calls i{position:absolute;top:0;width:2px;background:var(--chip)}
 #song.focus #g-calls,#song.popped #g-calls,body.browsing #g-calls{display:none}
 #song{position:relative}
 .paper{position:relative}
 .paper img{object-fit:contain;object-position:top}
 .dots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
 .dots rect{fill:rgba(62,76,108,.13);stroke:none}
-.dots rect.on{fill:rgba(31,90,166,.24);stroke:#1f4b99}
+.dots rect.on{fill:rgba(31,90,166,.24);stroke:var(--blue)}
 .dots rect.under{display:none}
+.dots rect.over{fill:rgba(31,90,166,.34);stroke:var(--blue)}
+#carried{position:fixed;z-index:60;transform:translate(-50%,-150%);pointer-events:none;padding:6px 14px;border-radius:12px;background:var(--card);color:var(--ink);box-shadow:0 0 0 2px var(--blue),0 8px 22px rgba(17,19,22,.3);font:700 24px/1.3 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;white-space:nowrap}
 .editing .paper{cursor:pointer}
-.mark{position:absolute;border:3px solid #1f5aa6;border-radius:8px;background:rgba(31,90,166,.08);pointer-events:none}
-.panel{position:absolute;left:8px;right:8px;bottom:8px;max-width:760px;max-height:72%;overflow:auto;margin:0 auto;z-index:5;display:flex;flex-direction:column;gap:8px;padding:10px;background:#eceef2;border:2px solid var(--ink);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+.mark{position:absolute;border:3px solid var(--blue2);border-radius:8px;background:rgba(31,90,166,.08);pointer-events:none}
+.panel{position:absolute;left:8px;right:8px;bottom:8px;max-width:760px;max-height:72%;overflow:auto;margin:0 auto;z-index:5;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--shade2);border:2px solid var(--ink);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
 .panel.top{top:8px;bottom:auto}
 .keys{display:flex;flex-wrap:wrap;gap:6px}
 .keys button{min-width:52px;padding:0 10px}
 .keys .lab{width:2.6em;align-self:center;font-size:13px;color:var(--soft)}
 .panel>*{flex:none}
 .panel.side{left:auto;top:8px;bottom:8px;max-height:none;margin:0}
-.panel.pad{background:#fff;border:0;border-radius:24px;box-shadow:0 2px 18px rgba(17,19,22,.3);padding:12px 14px 14px;gap:9px;max-height:88%}
+.panel.pad{background:var(--card);border:0;border-radius:24px;box-shadow:0 2px 18px rgba(17,19,22,.3);padding:12px 14px 14px;gap:9px;max-height:88%}
 .panel.pad.side{max-height:none}
 .pad .pad-top{display:flex;align-items:center;gap:8px}
-.pad button{background:var(--desk);border-radius:12px;padding:0 12px;white-space:nowrap}
+.pad button{background:var(--key);border-radius:12px;padding:0 12px;white-space:nowrap}
 .pad-top #ed-prev,.pad-top #ed-next{width:56px;padding:0;font-size:24px}
 .pad-where{flex:1;min-width:0;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
 #editor>.pad-where{flex:none;min-height:32px;padding:0 2px}
@@ -273,45 +300,45 @@ button.icon svg{display:block}
 .pad-where b{font:400 26px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad-where span{font-size:15px;color:var(--soft)}
 .pad-top #ed-sound{width:56px;padding:0;display:flex;align-items:center;justify-content:center}
-.pad-top #fx-close{flex:none;padding:0 18px;border-radius:24px;background:var(--blue);color:#fff;font-weight:700}
-.pad-top #fx-close.plain{background:var(--desk);color:inherit}
+.pad-top #fx-close{flex:none;padding:0 18px;border-radius:24px;background:var(--fill);color:#fff;font-weight:700}
+.pad-top #fx-close.plain{background:var(--key);color:inherit}
 /* the keys lie over the row under the sheet: nothing of it sticks out beside them */
 body:has(:is(#editor,#fixes):not([hidden]):not(.side)) :is(#edit-row,#tools){visibility:hidden}
 /* a phone: the beats in two rows, and the long names fit their keys */
 @media(max-width:599px){#ed-beats>div{flex-basis:calc(50% - 3px)}.pad .pad-top{gap:6px}.pad .pad-top #ed-prev,.pad .pad-top #ed-next,.pad .pad-top #ed-sound{width:48px}.panel.pad #ed-keys button{height:52px;font-size:20px !important;letter-spacing:-.3px}.panel.pad #ed-beats button{height:46px}.panel.pad #ed-acts button{height:56px}.pad #ed-mods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}}
 .pad button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
 #ed-keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.pad #ed-keys button{min-width:0;height:64px;padding:0;border-radius:14px;background:#eef0f3;font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
-.pad #ed-keys button.nc{grid-column:5;grid-row:1;background:var(--desk);font-size:21px}
-.pad #ed-keys button.other{grid-column:5;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--desk);font-size:14px;line-height:15px;white-space:normal}
+.pad #ed-keys button{min-width:0;height:64px;padding:0;border-radius:14px;background:var(--shade1);font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad #ed-keys button.nc{grid-column:5;grid-row:1;background:var(--key);font-size:21px}
+.pad #ed-keys button.other{grid-column:5;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--key);font-size:14px;line-height:15px;white-space:normal}
 /* a long name is made smaller in a narrow key, never cut */
 .pad #ed-keys button{container-type:inline-size}
 #ed-keys button>.fit{display:block;white-space:nowrap}
 /* «Annen tone»: the twelve notes as on a piano */
 #ed-keys.notes{grid-template-columns:repeat(14,minmax(0,1fr));column-gap:4px}
 .pad #ed-keys.notes button{grid-column-end:span 2;grid-row:2}
-.pad #ed-keys.notes button.black{grid-row:1;background:var(--desk)}
+.pad #ed-keys.notes button.black{grid-row:1;background:var(--key)}
 #ed-back{margin-left:auto}
 #editor .pad-top{flex-wrap:wrap}
-.pad #ed-acc{display:flex;gap:3px;background:var(--desk);border-radius:14px;padding:3px}
+.pad #ed-acc{display:flex;gap:3px;background:var(--key);border-radius:14px;padding:3px}
 .pad #ed-acc button{width:56px;height:38px;min-height:38px;padding:0;border-radius:11px;background:transparent;font:400 24px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
-.pad #ed-acc button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
+.pad #ed-acc button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
 .pad #ed-acc[hidden],.pad #ed-back[hidden]{display:none}
 .pad-top #ed-acc:not([hidden])~#ed-undo{margin-left:0}
 .pad #ed-bassline{display:flex;align-items:center;gap:12px;color:var(--blue)}
 #ed-basskeys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-.pad #ed-basskeys button{min-width:0;height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:#d3ddf2;font:700 22px/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad #ed-basskeys button{min-width:0;height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--tint2);font:700 22px/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad #ed-basskeys button.acc{background:var(--tint);font-weight:400}
 .pad #ed-basskeys button.tone{box-shadow:inset 0 0 0 2px var(--blue)}
 #ed-basskeys small{font-size:12px;line-height:12px;color:var(--blue)}
 /* «Flere …»: the same small window as in the chart editor, the field on top and the endings under it */
 #flere-back{position:fixed;inset:0;z-index:31;width:100%;padding:0;border-radius:0;background:rgba(17,19,22,.12)}
-#flere{position:fixed;right:20px;bottom:90px;z-index:32;width:360px;max-width:calc(100% - 16px);max-height:calc(100% - 98px);overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;background:#fff;border-radius:18px;box-shadow:0 14px 44px rgba(17,19,22,.34)}
+#flere{position:fixed;right:20px;bottom:90px;z-index:32;width:360px;max-width:calc(100% - 16px);max-height:calc(100% - 98px);overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--card);border-radius:18px;box-shadow:0 14px 44px rgba(17,19,22,.34)}
 #flere[hidden],#flere-back[hidden]{display:none}
 #flere-title{padding:2px 6px}
 #flere-for{display:none;align-self:center;white-space:nowrap;font:400 22px Trekant,Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 #ed-suffix{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-#ed-suffix button{min-width:0;height:48px;min-height:48px;padding:0;white-space:nowrap;border-radius:12px;background:#eef0f3;font:400 19px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+#ed-suffix button{min-width:0;height:48px;min-height:48px;padding:0;white-space:nowrap;border-radius:12px;background:var(--shade1);font:400 19px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 #ed-suffix button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)}
 /* typing a chord: the panel is one line over the keyboard */
 html.typing-chord #flere{left:8px!important;right:8px!important;top:var(--kb-top)!important;bottom:auto!important;width:auto!important;max-width:none;max-height:none!important;padding:8px 12px;z-index:60}
@@ -322,29 +349,29 @@ html.typing-chord #chart-editor [data-toast]{position:fixed!important;bottom:aut
 html.typing-chord #chart-editor [data-where]{display:block!important}
 html.typing-chord #chart-editor [data-menu]>:first-child,html.typing-chord #chart-editor [data-menu] [data-choices]{display:none!important}
 #ed-type{display:flex;gap:8px}
-#ed-use{flex:none;padding:0 18px;border-radius:12px;background:var(--blue);color:#fff;font-weight:700}
-#ed-type input{flex:1;min-width:0;height:48px;box-sizing:border-box;border:2px solid #8b919c;border-radius:12px;padding:0 12px;font-size:17px}
+#ed-use{flex:none;padding:0 18px;border-radius:12px;background:var(--fill);color:#fff;font-weight:700}
+#ed-type input{flex:1;min-width:0;height:48px;box-sizing:border-box;border:2px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px}
 #ed-mods{display:flex;flex-wrap:wrap;gap:8px}
 /* «Dur | m», the two in one track; the one that holds is white */
-#ed-mods .pair{flex:1.3 1 0;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;height:48px;border-radius:14px;background:var(--desk)}
-.pad #ed-mods .pair button{min-height:42px;height:42px;border-radius:11px;background:transparent;color:#5a606b}
-.pad #ed-mods .pair button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
+#ed-mods .pair{flex:1.3 1 0;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;height:48px;border-radius:14px;background:var(--key)}
+.pad #ed-mods .pair button{min-height:42px;height:42px;border-radius:11px;background:transparent;color:var(--soft)}
+.pad #ed-mods .pair button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
 .pad #ed-mods button{flex:1 1 0;min-width:0;padding:0}
 .pad #ed-mods button.wide{flex-grow:1.3}
 .pad #ed-mods button.maj{font-family:Trekant,'Atkinson Hyperlegible',system-ui,sans-serif}
 #ed-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--desk);padding-top:10px}
 /* on a low screen beside the sheet, «Fjern» stays in sight while the keys are scrolled */
-.pad.side #ed-acts{flex:none;position:sticky;bottom:-14px;z-index:1;margin-bottom:-14px;padding-bottom:14px;background:#fff}
-.pad #ed-acts button{height:66px;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#fff;box-shadow:inset 0 0 0 1px #c3c8d0;font-size:15px}
+.pad.side #ed-acts{flex:none;position:sticky;bottom:-14px;z-index:1;margin-bottom:-14px;padding-bottom:14px;background:var(--card)}
+.pad #ed-acts button{height:66px;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);font-size:15px}
 #fx-list{margin:0}
-#fx-list li{flex:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;margin:0 0 6px;border:0;border-radius:14px;background:#f4f5f7}
+#fx-list li{flex:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;margin:0 0 6px;border:0;border-radius:14px;background:var(--shade4)}
 #fx-list li span{flex:1;min-width:0}
-.pad #fx-all{flex:none;height:52px;background:#f9e4e4;color:#9b1c1c}
+.pad #fx-all{flex:none;height:52px;background:var(--redbg);color:var(--red2)}
 /* the places of the bar, eighth by eighth: the whole beats are the grey ones */
 #ed-beats{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--desk);padding-bottom:9px}
 #ed-beats>div{display:flex;gap:6px;flex:1 0 auto}
-.pad #ed-beats button{container-type:inline-size;flex:1 0 38px;min-width:38px;height:54px;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:#fff;box-shadow:inset 0 0 0 1px #d9dce2}
-.pad #ed-beats button.whole{flex-grow:1.35;background:#eef0f3;box-shadow:none}
+.pad #ed-beats button{container-type:inline-size;flex:1 0 38px;min-width:38px;height:54px;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge4)}
+.pad #ed-beats button.whole{flex-grow:1.35;background:var(--shade1);box-shadow:none}
 #ed-beats small{font-size:12px;line-height:13px;color:var(--soft)}
 #ed-beats b{font:400 21px/24px Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;min-height:24px}
 #ed-beats b.faint{color:var(--line)}
@@ -354,16 +381,16 @@ html.typing-chord #chart-editor [data-menu]>:first-child,html.typing-chord #char
 .setname{margin:12px 0 4px}
 .setname h1{margin:0;flex:1;min-width:0;overflow-wrap:anywhere;font-size:30px;line-height:1.15}
 #set-back,#set-rename,#set-share{min-height:44px;border-radius:22px;padding:0 14px;font-size:16px}
-#set-name{font:inherit;font-size:21px;min-height:48px;flex:1;min-width:0;border:2px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;color:var(--ink)}
+#set-name{font:inherit;font-size:21px;min-height:48px;flex:1;min-width:0;border:2px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);color:var(--ink)}
 #set-items li{align-items:center;min-height:64px;gap:4px;padding-right:10px}
 #set-items li .open{flex:1;min-width:0}
 /* the key of a song in a setlist: only its name, and the list of keys under it (★ is the key of the song) */
-.keypill{position:relative;flex:none;min-width:64px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;background:#eceef2;border-radius:12px;font:400 19px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.keypill{position:relative;flex:none;min-width:64px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;background:var(--shade2);border-radius:12px;font:400 19px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .keypill small{font-size:12px;color:var(--soft)}
 .keypill select{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;opacity:0}
-.keypill:focus-within{outline:3px solid var(--blue)}
-#set-add li button.add{background:#eceef2;min-width:110px}
-.find{font:inherit;flex:1;min-width:0;width:100%;min-height:48px;border:0;border-radius:12px;padding:0 14px;background:#f1f2f4;color:var(--ink)}
+.keypill:focus-visible,.keypill:has(:focus-visible){outline:3px solid var(--blue)}
+#set-add li button.add{background:var(--shade2);min-width:110px}
+.find{font:inherit;flex:1;min-width:0;width:100%;min-height:48px;border:0;border-radius:12px;padding:0 14px;background:var(--shade3);color:var(--ink)}
 .findbox{position:relative;display:flex;flex:1;min-width:0;width:100%}
 .findbox .find{padding-right:50px}
 .find::-webkit-search-cancel-button{display:none}
@@ -376,47 +403,47 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
 #lib.lettered ul{margin-right:28px}
 #strip{position:absolute;right:0;bottom:90px;width:34px;z-index:2;display:flex;flex-direction:column;justify-content:center;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
 #strip span{flex:0 1 25px;min-height:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--blue)}
-#bubble{position:absolute;right:52px;top:40%;width:84px;height:84px;z-index:4;border-radius:42px;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;pointer-events:none}
+#bubble{position:absolute;right:52px;top:40%;width:84px;height:84px;z-index:4;border-radius:42px;background:var(--chip);color:#fff;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;pointer-events:none}
 .setname .seg button{min-width:52px}
 #set-find-bar{margin:4px 0}
 .keypill.changed{background:var(--tint);color:var(--blue);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--blue)}
 /* boxes over everything: a key to choose, and what is known about a song */
 .over{position:fixed;inset:0;z-index:30;background:rgba(17,19,22,.4);display:flex;justify-content:center;align-items:flex-start;padding:8vh 12px 12px}
-.box{width:min(500px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:#fff;border-radius:24px;box-shadow:0 10px 50px rgba(17,19,22,.4);padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.box{width:min(500px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--card);border-radius:24px;box-shadow:0 10px 50px rgba(17,19,22,.4);padding:18px 20px;display:flex;flex-direction:column;gap:12px}
 .box>*{flex:none}
 .box .head{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .box .head b{font-size:22px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.box button{background:var(--desk);border-radius:12px}
-.box button.primary{background:var(--blue);border-radius:24px}
+.box button{background:var(--key);border-radius:12px}
+.box button.primary{background:var(--fill);border-radius:24px}
 .box label{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--soft)}
-.box label input{font:inherit;font-size:20px;color:var(--ink);min-height:52px;border:2px solid #8b919c;border-radius:12px;padding:0 14px;background:#fff}
+.box label input{font:inherit;font-size:20px;color:var(--ink);min-height:52px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--card)}
 #about-sets{display:flex;flex-direction:column}
 #about-sets button{display:flex;align-items:center;gap:12px;min-height:52px;padding:0;background:transparent;border-radius:0;border-bottom:1px solid var(--desk);text-align:left}
-#about-sets button::before{content:'';flex:none;width:28px;height:28px;border-radius:8px;box-shadow:inset 0 0 0 2px #8b919c;display:flex;align-items:center;justify-content:center;font-weight:700}
-#about-sets button[aria-pressed="true"]::before{content:'✓';background:var(--blue);box-shadow:none;color:#fff}
+#about-sets button::before{content:'';flex:none;width:28px;height:28px;border-radius:8px;box-shadow:inset 0 0 0 2px var(--line);display:flex;align-items:center;justify-content:center;font-weight:700}
+#about-sets button[aria-pressed="true"]::before{content:'✓';background:var(--fill);box-shadow:none;color:#fff}
 #about .box #about-sets button[aria-pressed]{background:transparent;box-shadow:none;color:var(--ink);font-weight:400}
-#about #about-del{background:#fff;color:#a11;box-shadow:inset 0 0 0 1.5px #a11;font-weight:700;min-height:52px}
+#about #about-del{background:var(--card);color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red);font-weight:700;min-height:52px}
 #keys-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #keys-mode[hidden]{display:none}
 .box #keys-mode{border-radius:14px;padding:3px}
 .box #keys-mode button{flex:1;border-radius:11px;background:transparent}
-.box #keys-mode button[aria-pressed="true"]{background:#fff}
-.box #keys-grid button{min-width:0;height:56px;padding:0;background:#eef0f3;font:400 22px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.box #keys-mode button[aria-pressed="true"]{background:var(--card)}
+.box #keys-grid button{min-width:0;height:56px;padding:0;background:var(--shade1);font:400 22px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .box #keys-grid button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
 #set-reset{display:block;min-height:44px;margin:14px 4px 0;padding:0 18px;border-radius:22px;font-size:16px}
 #set-items li .drag{touch-action:none;cursor:grab;align-self:stretch;min-width:48px;padding:0;background:transparent;font-size:22px;color:var(--soft)}
 #set-items li.dragging{position:relative;z-index:3;box-shadow:0 10px 28px rgba(0,0,0,.34);outline:3px solid var(--blue)}
 #set-items li{scroll-margin:90px}
-.pickhead{position:sticky;top:0;z-index:2;background:#fff;padding:2px 0 8px}
+.pickhead{position:sticky;top:0;z-index:2;background:var(--card);padding:2px 0 8px}
 .pickhead h1{margin:0}
 .pickhead .bar{margin-bottom:8px}
-.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:30;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 20px);padding:6px 6px 6px 16px;border-radius:12px;background:var(--ink);color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:30;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100% - 20px);padding:6px 6px 6px 16px;border-radius:12px;background:var(--chip);color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.3)}
 #sets li .open,#set-add li .open{flex:1}
 .group>label{font-size:13px;color:var(--soft);margin-right:2px}
 .dropping{outline:3px dashed var(--ink);outline-offset:-8px;border-radius:14px}
 /* the lists: a panel from the side, under the buttons at the top, over the song or the first screen */
-:where(#lib) button,:where(#lib) select{background:var(--desk)}
-#lib{position:fixed;left:0;top:var(--under,76px);bottom:0;width:min(440px,100%);max-width:none;margin:0;padding:0;background:#fff;display:flex;flex-direction:column;overflow:hidden;z-index:20;border-radius:0 22px 0 0;box-shadow:6px 0 28px rgba(17,19,22,.24);animation:slide .2s ease-out}
+:where(#lib) button,:where(#lib) select{background:var(--key)}
+#lib{position:fixed;left:0;top:var(--under,76px);bottom:0;width:min(440px,100%);max-width:none;margin:0;padding:0;background:var(--card);display:flex;flex-direction:column;overflow:hidden;z-index:20;border-radius:0 22px 0 0;box-shadow:6px 0 28px rgba(17,19,22,.24);animation:slide .2s ease-out}
 #lib-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 16px 96px;touch-action:pan-y}
 #scrim,#lib{touch-action:none}
 #lib-scroll.still{touch-action:none}
@@ -424,11 +451,11 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
 @media (prefers-reduced-motion:reduce){#lib{animation:none}}
 #scrim{position:fixed;left:0;right:0;top:var(--under,76px);bottom:0;z-index:19;width:100%;padding:0;border-radius:0;background:rgba(17,19,22,.34)}
 /* what is added, is added with the round button at the bottom of the list */
-.fab{position:absolute;right:18px;bottom:18px;z-index:3;width:64px;height:64px;min-height:64px;padding:0;border-radius:32px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgba(17,19,22,.35)}
+.fab{position:absolute;right:18px;bottom:18px;z-index:3;width:64px;height:64px;min-height:64px;padding:0;border-radius:32px;background:var(--fill);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgba(17,19,22,.35)}
 .fab svg{display:block}
-#add-menu{position:absolute;right:18px;bottom:92px;z-index:4;display:flex;flex-direction:column;gap:8px;padding:10px;background:#fff;border-radius:18px;box-shadow:0 8px 30px rgba(17,19,22,.3)}
+#add-menu{position:absolute;right:18px;bottom:92px;z-index:4;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--card);border-radius:18px;box-shadow:0 8px 30px rgba(17,19,22,.3)}
 #add-menu[hidden]{display:none}
-#add-menu>*{display:flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:12px;background:var(--desk);cursor:pointer;font-weight:700}
+#add-menu>*{display:flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:12px;background:var(--key);cursor:pointer;font-weight:700}
 #add-menu input{position:absolute;opacity:0;width:1px;height:1px}
 #add-menu label:focus-within{outline:3px solid var(--ink);outline-offset:3px}
 .fab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
@@ -544,7 +571,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
     <button id="pl-go">▶ Start</button>
     <div class="line" id="pl-status"><span id="pl-note" role="status"></span><button id="pl-first">Fra start</button></div>
     <div id="pl-beats" role="img" aria-label="Slagene i takta"></div>
-    <div id="pl-tempobox"><button id="pl-tap">Tap tempo her</button><div class="line"><button id="pl-slower" aria-label="Saktere">−</button><button id="pl-tempo" title="Tilbake til tempoet i låta"></button><label id="pl-bpmfield"><span id="pl-glyph"></span><span aria-hidden="true">=</span><input id="pl-bpm" inputmode="numeric" aria-label="Tempo" placeholder="–" autocomplete="off" enterkeyhint="done"></label><button id="pl-faster" aria-label="Raskere">+</button></div><div class="seg" id="pl-share" role="group" aria-label="Del av tempoet i låta"><button data-share="0.25">25 %</button><button data-share="0.5">50 %</button><button data-share="0.75">75 %</button><button data-share="1">100 %</button></div><button id="pl-own" hidden>Originaltempo</button></div>
+    <div id="pl-tempobox"><button id="pl-tap" data-tap>Tap tempo her</button><div class="line"><button id="pl-slower" aria-label="Saktere">−</button><button id="pl-tempo" title="Tilbake til tempoet i låta"></button><label id="pl-bpmfield"><span id="pl-glyph"></span><span aria-hidden="true">=</span><input id="pl-bpm" inputmode="numeric" aria-label="Tempo" placeholder="–" autocomplete="off" enterkeyhint="done"></label><button id="pl-faster" aria-label="Raskere">+</button></div><div class="seg" id="pl-share" role="group" aria-label="Del av tempoet i låta"><button data-share="0.25">25 %</button><button data-share="0.5">50 %</button><button data-share="0.75">75 %</button><button data-share="1">100 %</button></div><button id="pl-own" hidden>Originaltempo</button></div>
     <div class="part" id="pl-parts"><span class="lab">Spiller med</span><div id="pl-mix"><button data-mix="piano">Piano</button><button data-mix="bass">Bass</button><button data-mix="drums">Trommer</button><button data-mix="melody">Melodi</button><button data-mix="click">Klikk</button></div></div>
     <div class="seg" id="pl-sub" role="group" aria-label="Metronomen klikker på"><button data-sub="4" aria-label="4-deler"></button><button data-sub="8" aria-label="8-deler"></button><button data-sub="16" aria-label="16-deler"></button></div>
     <div class="seg" id="pl-click-feel" role="group" aria-label="Feel på underdelingene" hidden><button data-click-feel="straight">Straight</button><button data-click-feel="swing">Swing</button><button data-click-feel="shuffle">Shuffle</button></div>
@@ -569,6 +596,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <button id="settings-back">‹ Innstillinger</button>
       <div class="line"><span>Mitt instrument</span><div class="seg" id="inst"><button data-inst="C">C</button><button data-inst="B">B♭</button><button data-inst="Ess">E♭</button></div></div>
       <div class="line"><span>Tonenavn</span><div class="seg" id="hb"><button data-hb="H">A, H, C</button><button data-hb="B">A, B, C</button></div></div>
+      <div class="line"><span>Utseende</span><div class="seg" id="theme"><button data-theme-choice="auto">Auto</button><button data-theme-choice="lys">Lyst</button><button data-theme-choice="mork">Mørkt</button></div></div>
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
@@ -846,8 +874,8 @@ function transposeMscx(xml,target){
   // the chosen key is the one that sounds: it is counted from the first staff of an instrument that does not transpose
   const played=kids(score,'Staff').filter(s=>!drums.has(s.getAttribute('id'))&&kid(s,'Measure')),moved=shiftedStaves(score);
   const from=startOf(played.find(s=>!moved.has(s.getAttribute('id')))??played[0]),shift=target-from;
-  // an E♭ instrument reads above what sounds: up a sixth, not down a third
-  let semis=mod(tonic(target)[1]-tonic(from)[1],12);if(semis>=(instrument==='Ess'?10:6))semis-=12;
+  // which octave the new key is written in: by the top staff, where the tune is
+  const semis=wayTo(mod(tonic(target)[1]-tonic(from)[1],12),writtenPitches(score,played.find(s=>!drums.has(s.getAttribute('id')))));
   for(const staff of played){
     const measures=kids(staff,'Measure');
     const firstSig=measures[0].querySelector('KeySig accidental'),start=startOf(staff),mine=start===from?target:movedKey(start,shift);
@@ -883,6 +911,29 @@ function transposeMscx(xml,target){
     });
   }
   return new XMLSerializer().serializeToString(doc);
+}
+// How far the notes are moved for a change of up (0–11) half tones: the nearest way, and the other way only when the
+// nearest one piles up ledger lines, as for a note PDF. pitches are those of the tune, as they stand on a treble staff.
+// An E♭ instrument reads above what sounds: up a sixth, not down a third.
+const LINES_UNDER=[60,57,53,50,47],LINES_OVER=[81,84,88,91,95]; // the ledger lines of a treble staff: C4, A3 … and A5, C6 …
+function wayTo(up,pitches){
+  if(!up)return 0;
+  if(instrument==='Ess')return up>=10?up-12:up;
+  const near=up>6?up-12:up,far=near>0?near-12:near+12;
+  // how many ledger lines beyond the first, squared: a lone low note costs little, a low tune much
+  const ledger=p=>LINES_UNDER.filter(line=>p<=line).length+LINES_OVER.filter(line=>p>=line).length;
+  const cost=by=>pitches.reduce((t,p)=>t+Math.max(0,ledger(p+by)-1)**2,0);
+  const a=cost(near),b=cost(far);
+  return Math.abs(near)===6?(b<a?far:near):a>b*2+4?far:near;
+}
+// the pitches of a staff as they would stand on a treble staff: those of a bass staff are lifted to where they look alike
+function writtenPitches(score,staff){
+  if(!staff)return[];
+  let n=0,bass=false;
+  for(const part of kids(score,'Part'))for(const own of kids(part,'Staff'))
+    if(String(++n)===staff.getAttribute('id'))bass=/^F/.test(txt(own,'defaultClef')??part.querySelector('Instrument > clef')?.textContent??'');
+  return[...staff.querySelectorAll('Note')].filter(x=>txt(x,'head')!=='slash'&&txt(x,'fixed')!=='1')
+    .map(x=>Number(txt(x,'pitch'))+(bass?21:0));
 }
 // the notes an octave up or down; rhythm slashes and drums stay where they are
 function shiftOctave(mscx,octave){
@@ -3232,7 +3283,7 @@ async function render(){
 function layout(){
   const n=view.pages.length;if(!n)return;
   const full=$('song').classList.contains('focus');
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content',full?'#ffffff':'#e4e6ea');
+  themeColor(full);
   // on the whole screen the empty margins are left outside it, so what is on each page must be known first
   if(full&&view.pages.some(p=>!p.ink)){const pages=view.pages;Promise.all(pages.map(measure)).then(()=>{if(pages===view.pages)layout();});return;}
   $('song').classList.toggle('paged',n>1);
@@ -3508,7 +3559,7 @@ function noSong(){
   view.token++;view.opening=(view.opening||0)+1;closePlayer();closePanels();closeMenu();busy('');sleep();
   Object.assign(view,{song:null,set:null,pages:[],failed:false,editing:false});unzoom();
   $('spread').textContent='';$('pno').textContent='';$('song').classList.remove('focus','editing','dock','paged');
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content','#e4e6ea');
+  themeColor(false);
   blank();guide();
 }
 /* ---------- the first screen ---------- */
@@ -4296,6 +4347,7 @@ function keyGo(how){
     if(bars[i+1])typedGo(bars[i+1],0);
     return;
   }
+  if(how==='prev'){toChordBefore();return;}
   if(how==='back'){const to=spot.pos>0?hit:bars[i-1]??hit;typedGo(to,0);return;}
   const beat=spot.beat,step=eighthOf(beat),n={beat,half:beat===720?240:beat/2,right:step,left:-step}[how];
   let to=hit,pos=spot.pos+n,rolled=false;
@@ -4307,6 +4359,9 @@ function keyErase(key){
   if(spot.has){put(null);return;}
   if(key!=='Backspace')return;
   // nothing here: back to the chord before
+  toChordBefore();
+}
+function toChordBefore(){
   const bars=barsNow();
   for(let i=bars.findIndex(h=>h.at===spot.at),before=spot.pos;i>=0;i--,before=Infinity){
     const at=bars[i].chords.map(c=>c.pos).filter(p=>p<before);
@@ -4376,7 +4431,13 @@ $('down').onclick=()=>step(-1);$('up').onclick=()=>step(1);
 function shownChoices(){
   for(const b of document.querySelectorAll('[data-inst]'))b.setAttribute('aria-pressed',b.dataset.inst===instrument);
   for(const b of document.querySelectorAll('[data-hb]'))b.setAttribute('aria-pressed',b.dataset.hb===hb);
+  let theme='auto';try{theme=localStorage.getItem('noteapp-tema')||'auto';}catch(e){}
+  for(const b of document.querySelectorAll('[data-theme-choice]'))b.setAttribute('aria-pressed',b.dataset.themeChoice===theme);
 }
+for(const b of document.querySelectorAll('[data-theme-choice]'))b.onclick=()=>{
+  try{localStorage.setItem('noteapp-tema',b.dataset.themeChoice);}catch(err){}
+  applyTheme();shownChoices();
+};
 for(const b of document.querySelectorAll('[data-inst]'))b.onclick=()=>{
   if(b.dataset.inst===instrument)return;
   instrument=b.dataset.inst;try{localStorage.setItem('noteapp-instrument',instrument);}catch(err){}
@@ -4403,7 +4464,7 @@ $('words').onclick=()=>{
 };
 $('easy').onclick=()=>setEasy(true);
 $('full').onclick=()=>setEasy(false);
-const setOctave=d=>{view.octave=Math.max(-1,Math.min(1,view.octave+d));sync();render();};
+const setOctave=d=>{view.octave=Math.max(-1,Math.min(1,view.octave+d));sync();render();retune();};
 $('oct-down').onclick=()=>setOctave(-1);$('oct-up').onclick=()=>setOctave(1);
 $('m-notes').onclick=()=>view.song?setMode(view.song.views.includes('score')?'score':'notes'):hint('Velg en låt først');
 $('m-chords').onclick=()=>view.song?setMode('chords'):hint('Velg en låt først');
@@ -4534,7 +4595,14 @@ async function tuneOf(song){
   // the feel the notes ask for, in words or as swing set in the file
   const told=Spill.feelOf(said);
   const feel=!out.swung?told:{style:told.style==='straight'?'swing':told.style,unit:out.swung};
-  return song.tune={...out,edits,bars,feel,chords:chart.chords>0};
+  // the notes of the tune as written, for choosing the octave of another key the way the sheet does
+  let asWritten=[];
+  if(song.kind==='score')asWritten=out.melody.map(n=>n.p);
+  else{
+    const whole=new DOMParser().parseFromString(mscx,'application/xml'),score=kid(whole.documentElement,'Score'),drums=stavesOf(score,isDrums);
+    asWritten=writtenPitches(score,kids(score,'Staff').find(s=>!drums.has(s.getAttribute('id'))&&kid(s,'Measure')));
+  }
+  return song.tune={...out,written:asWritten,edits,bars,feel,chords:chart.chords>0};
 }
 // the melody read from the pages of a PDF, bar by bar, laid out in the order the bars are played
 function pageTune(read,bars,order){
@@ -4552,8 +4620,11 @@ function pageTune(read,bars,order){
   return{melody,unsure:doubt.size};
 }
 // half tones from the key the song is written in to the one it sounds in now
-const moved=song=>{const semis=mod(tonic(view.key)[1]-tonic(song.orig)[1],12);return semis>=6?semis-12:semis;};
-const arranged=(tune,song)=>Spill.arrange({bars:tune.bars,order:tune.order,melody:tune.melody,semis:moved(song),feel:chosenFeel(tune,song),lead:tune.piano,click:clickSub});
+// The tune sounds where the notes stand: moved as they are on the sheet, then taken down from what the instrument
+// reads to what is heard, and the octave you have chosen.
+const moved=(song,tune)=>wayTo(mod(tonic(written())[1]-tonic(song.orig)[1],12),tune?.written??[])
+  -mod(7*INSTRUMENTS[instrument],12)+12*view.octave;
+const arranged=(tune,song)=>Spill.arrange({bars:tune.bars,order:tune.order,melody:tune.melody,semis:moved(song,tune),feel:chosenFeel(tune,song),lead:tune.piano,click:clickSub});
 // the feel of the song, or what you have set for it
 const chosenFeel=(tune,song)=>feels[song.rec.id]??tune.feel;
 // the feel of the song as it is now; a sheet without bars has its own, straight from the start
@@ -4895,13 +4966,19 @@ $('pl-bpm').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
 $('pl-bpm').onblur=()=>{if(view.song&&play.open)playUi();};
 // the tempo of the last taps, counted in the beat that is shown
 let taps=[];
-$('pl-tap').onclick=()=>{
+// A tap is counted when the pencil or finger lands. A click would do, but the iPad lets quick pencil taps beside a
+// number field go to its handwriting, and they are lost.
+const tapTempo=()=>{
   if(!play.tune&&!clickOnly())return;
   const now=performance.now();
   if(taps.length&&now-taps[taps.length-1]>2500)taps=[];
   taps=[...taps,now].slice(-6);
   if(taps.length>1)setTempo(Math.max(30,Math.min(260,60000*(taps.length-1)/(taps[taps.length-1]-taps[0])))*(dotted()?1.5:1));
 };
+$('pl-tap').onpointerdown=e=>{if(!e.button)tapTempo();};
+$('pl-tap').onclick=e=>{if(!e.detail)tapTempo();}; // from the keyboard
+// kept from the handwriting of the iPad, here and in the chart editor
+document.addEventListener('touchstart',e=>{if(e.target.closest?.('[data-tap]'))e.preventDefault();},{passive:false});
 function setSub(sub){
   clickSub=sub;
   try{localStorage.setItem('noteapp-click',sub);}catch(e){}
@@ -4962,25 +5039,103 @@ function closePanels(){
 // every place a chord can stand in a bar, and where its ring is
 const spotsIn=hit=>{const all=[...hit.chords.map(c=>c.pos),...hit.gone];for(let p=0;p<hit.len;p+=hit.beat)all.push(p);return[...new Set(all)].sort((a,b)=>a-b);};
 const atIn=hit=>hit.xAt??(p=>hit.from+p/hit.len*hit.space);
-function editAt(e){
-  const paper=e.target.closest('.paper'),info=infoNow();
-  // beside the sheet the keys stay where they are when the tap is not on a chord or in a bar
-  if(!paper||!info){if(!docked())closePanels();return;}
-  // where the finger is on the page is read before anything moves
-  const fit=fitOf(info.page),r=paper.getBoundingClientRect(),x=((e.clientX-r.left)/r.width*794-fit.left)/fit.k,y=(e.clientY-r.top)/r.height*1123/fit.k;
-  const here=info.hits[view.pages.indexOf(paper)]??[];
-  // a chord is picked by touching the symbol itself, even where it reaches into the next bar
-  const off=(h,c)=>Math.hypot(Math.max(c.x-x,0,x-c.x-c.w),Math.max((c.y0??h.base-h.sp*2.4)-y,0,y-(c.y1??h.base+h.sp*.2)));
-  const near=here.flatMap(h=>h.chords.map(c=>({h,pos:c.pos,d:off(h,c)}))).filter(n=>n.d<=n.h.sp*.4).sort((a,b)=>a.d-b.d)[0];
-  if(near){closePanels();openSpot(near.h,near.pos);heard(spot.now);return;}
-  // anywhere else picks the nearest ring in the bar; where two lines overlap, the one nearest the finger
-  const hit=here.filter(h=>x>=h.l&&x<h.r&&y>=h.top&&y<h.bottom).sort((a,b)=>Math.abs(y-a.base)-Math.abs(y-b.base))[0];
-  if(!hit){if(!docked())closePanels();return;}
-  closePanels();
-  const ring=p=>atIn(hit)(p)+hit.sp*.8;
-  openSpot(hit,spotsIn(hit).reduce((a,b)=>Math.abs(x-ring(b))<Math.abs(x-ring(a))?b:a));
-  heard(spot.now);
+// where on a page a point of the screen is, with the bars of that page
+function pointOn(paper,clientX,clientY){
+  const info=paper&&infoNow();
+  if(!info)return null;
+  const fit=fitOf(info.page),r=paper.getBoundingClientRect(),x=((clientX-r.left)/r.width*794-fit.left)/fit.k,y=(clientY-r.top)/r.height*1123/fit.k;
+  return{info,paper,x,y,here:info.hits[view.pages.indexOf(paper)]??[]};
 }
+// a chord is picked by touching the symbol itself, even where it reaches into the next bar
+function chordUnder({here,x,y}){
+  const off=(h,c)=>Math.hypot(Math.max(c.x-x,0,x-c.x-c.w),Math.max((c.y0??h.base-h.sp*2.4)-y,0,y-(c.y1??h.base+h.sp*.2)));
+  return here.flatMap(h=>h.chords.map(c=>({h,pos:c.pos,carried:c.carried,d:off(h,c)}))).filter(n=>n.d<=n.h.sp*.4).sort((a,b)=>a.d-b.d)[0];
+}
+// anywhere else it is the nearest place in the bar; where two lines overlap, the one nearest the finger
+function placeUnder({here,x,y}){
+  const hit=here.filter(h=>x>=h.l&&x<h.r&&y>=h.top&&y<h.bottom).sort((a,b)=>Math.abs(y-a.base)-Math.abs(y-b.base))[0];
+  if(!hit)return null;
+  const ring=p=>atIn(hit)(p)+hit.sp*.8;
+  return{h:hit,pos:spotsIn(hit).reduce((a,b)=>Math.abs(x-ring(b))<Math.abs(x-ring(a))?b:a)};
+}
+function editAt(e){
+  // where the finger is on the page is read before anything moves
+  const at=pointOn(e.target.closest('.paper'),e.clientX,e.clientY);
+  // beside the sheet the keys stay where they are when the tap is not on a chord or in a bar
+  if(!at){if(!docked())closePanels();return;}
+  const near=chordUnder(at)??placeUnder(at);
+  if(!near){if(!docked())closePanels();return;}
+  closePanels();openSpot(near.h,near.pos);heard(spot.now);
+}
+/* ---------- a chord dragged to another place ---------- */
+// As in the chart editor: it is moved, and dropped on another chord it takes that one's place. One «Angre» undoes both.
+// It begins when the pencil, finger or mouse has moved a little from the chord it was put on.
+let carry=null;
+function carryMark(to){
+  if(carry.mark)carry.mark.classList.remove('over');
+  carry.mark?.dataset.extra&&carry.mark.remove();
+  carry.mark=null;carry.to=to;
+  if(!to)return;
+  const page=carry.info.hits.findIndex(list=>list?.includes(to.h)),dots=view.pages[page]?.querySelector('.dots');
+  if(!dots)return;
+  let field=dots.querySelector(`rect[data-at="${to.h.at}"][data-pos="${to.pos}"]`);
+  if(!field){field=fieldAt(to.h,to.pos);field.dataset.extra=1;dots.append(field);}
+  field.classList.add('over');carry.mark=field;
+}
+function carryEnd(drop){
+  const was=carry;
+  if(!was)return;
+  if(was.on){
+    const to=was.to;
+    carryMark(null);was.name.remove();
+    pinched=true; // the click that follows is not a tap on a chord
+    $('editor').style.visibility='';
+    if(drop&&to&&(to.h.at!==was.from.h.at||to.pos!==was.from.pos))moveChord(was.from,to);
+  }
+  carry=null;
+}
+function moveChord(from,to){
+  closePanels();openSpot(from.h,from.pos);
+  const chord=spot.now;
+  if(!chord)return;
+  const taken=steps().length;
+  noteStep();spot.now=null;spot.has=false;spot.carried=false;correct(null);
+  const left=steps().splice(taken)[0];
+  openSpot(to.h,to.pos);
+  noteStep();
+  // the two places are one change
+  steps().at(-1).also=left;
+  spot.now=chord;spot.has=true;spot.carried=false;correct(chord);
+  padDraw();heard(chord);
+}
+$('stage').addEventListener('dragstart',e=>{if(view.editing)e.preventDefault();});
+$('stage').addEventListener('pointerdown',e=>{
+  if(!e.isPrimary){carryEnd(false);return;}
+  carry=null;
+  if(!view.editing||view.mode==='sheet'||e.button>0)return;
+  const at=pointOn(e.target.closest('.paper'),e.clientX,e.clientY),near=at&&chordUnder(at);
+  if(near&&!near.carried)carry={id:e.pointerId,from:near,info:at.info,x:e.clientX,y:e.clientY};
+});
+addEventListener('pointermove',e=>{
+  if(!carry||e.pointerId!==carry.id)return;
+  if(!carry.on){
+    if(Math.hypot(e.clientX-carry.x,e.clientY-carry.y)<8)return;
+    const chord=carry.from.h.chords.find(c=>c.pos===carry.from.pos);
+    if(!chord){carry=null;return;}
+    carry.on=true;
+    carry.name=document.createElement('div');carry.name.id='carried';
+    carry.name.textContent=chordName(chord.p,carry.info.jazz,carry.info.german);
+    document.body.append(carry.name);
+    // keys that lie over the sheet get out of the way of where the chord is going
+    if(!docked())$('editor').style.visibility='hidden';
+  }
+  e.preventDefault();
+  carry.name.style.left=e.clientX+'px';carry.name.style.top=e.clientY+'px';
+  const at=pointOn(document.elementFromPoint(e.clientX,e.clientY)?.closest('.paper'),e.clientX,e.clientY),to=at&&placeUnder(at);
+  if(to?.h!==carry.to?.h||to?.pos!==carry.to?.pos){carry.info=at?.info??carry.info;carryMark(to);}
+});
+addEventListener('pointerup',e=>{if(e.pointerId===carry?.id)carryEnd(true);});
+addEventListener('pointercancel',e=>{if(e.pointerId===carry?.id)carryEnd(false);});
 // the places in order through the whole piece, to step between with the buttons
 function step1(d){
   if(!spot)return;
@@ -5087,7 +5242,7 @@ addEventListener('pointermove',e=>{
   if(b){
     $('stage').scrollTop=0;
     zoomAt(pinch.k*Math.hypot(a.x-b.x,a.y-b.y)/(pinch.apart||1),pinch.at,pinch,{x:(a.x+b.x)/2,y:(a.y+b.y)/2});
-  }else if(zoom.k>1){
+  }else if(zoom.k>1&&!carry){
     const dx=a.x-pinch.at.x,dy=a.y-pinch.at.y;
     if(!pinch.moved&&Math.hypot(dx,dy)<8)return;
     pinch.moved=true;zoomTo(zoom.k,pinch.x+dx,pinch.y+dy);
@@ -5362,8 +5517,10 @@ const noteStep=()=>steps().push({k:spot.k,at:spot.at,pos:spot.pos,layer:spot.lay
 function takeBack(){
   const last=steps().pop();if(!last||!spot)return;
   const{entry,...place}=last;
-  Object.assign(spot,place,{bass:false,more:false});
-  if(entry)view.song.edits[place.layer][place.k]=entry;else delete view.song.edits[place.layer][place.k];
+  const{also,...here}=place;
+  Object.assign(spot,here,{bass:false,more:false});
+  for(const step of[{entry,layer:here.layer,k:here.k},...also?[also]:[]])
+    if(step.entry)view.song.edits[step.layer][step.k]=step.entry;else delete view.song.edits[step.layer][step.k];
   padSay('');corrected();padDraw();
 }
 // to: the new chord in the key on screen, or null to take the chord away
@@ -5952,7 +6109,7 @@ $('midi').onclick=async()=>{
   button.disabled=true;button.textContent='Lager MIDI …';
   try{
     const tune=await tuneOf(song),own=tune.tempo[0]?.bpm??120;
-    const data=Spill.midiFile({bars:tune.bars,order:tune.order,melody:tune.melody,semis:moved(song),tempo:tune.tempo,
+    const data=Spill.midiFile({bars:tune.bars,order:tune.order,melody:tune.melody,semis:moved(song,tune),tempo:tune.tempo,
       rate:(tempos[song.rec.id]??own)/own,fifths:key,minor:!!song.minor,title:song.title,feel:chosenFeel(tune,song)});
     button.disabled=false;button.textContent='Eksporter MIDI';
     await downloads.save({filename:`${song.title} - ${spoken((song.minor?MINOR:NAMES)[key+7])}${song.minor?'m':''}.mid`,data,anchor:button});
