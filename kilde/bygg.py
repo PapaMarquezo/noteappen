@@ -16,9 +16,6 @@ if TEST:
         shutil.copytree(ROOT / part, OUT / part)
     for part in ['fonts.css', 'manifest.webmanifest', 'GPL-3.0.txt', 'LISENSER.txt']:
         shutil.copyfile(ROOT / part, OUT / part)
-    # the new icon is tried at the test address first; when it is published, the files go to icons/ in the root
-    for icon in (KILDE / 'ikoner').glob('*.png'):
-        shutil.copyfile(icon, OUT / 'icons' / icon.name)
 
 def rep(text, old, new):
     assert text.count(old) == 1, (old, text.count(old))

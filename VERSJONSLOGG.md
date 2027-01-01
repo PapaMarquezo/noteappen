@@ -6,6 +6,7 @@ Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger�
 Ett vindu om gangen.
 - Trykker du på «⋯» eller hodetelefonene mens låter eller setlister er åpne, lukkes lista først.
 - Lista glir ut til venstre slik den glir inn, og menyen og avspillingsboksen toner inn.
+- Det nye ikonet er med. Vil du se det på Hjem-skjermen, må appen legges til på nytt (last ned en sikkerhetskopi først).
 
 ## v.15.2 – 1.1.2027
 Grått ark igjen, og setlista blir stående.

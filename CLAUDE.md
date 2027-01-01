@@ -65,9 +65,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   never write a new color straight into a rule or into `skjema.js`. The sheet keeps the light values and is only dimmed
   (`brightness(.907)`), also in the chart editor and on the first screen. PDF and print are not touched. Ivory paper was
   tried and turned down (too yellow); a layer laid over the sheet also tinted the keys that lie over it.
-- The Home Screen icon is a whole note on one line, dark on ivory (`kilde/ikoner/lag_ikon.py`). It is on the test
-  address only: when it is published, copy the three PNGs to `icons/` in the root and take the copy step out of
-  `bygg.py`. An iPad keeps the old icon until the app is added to the Home Screen again (take a backup first).
+- The Home Screen icon is a whole note on one line, dark on ivory (`kilde/ikoner/lag_ikon.py`; the PNGs it makes are
+  copied by hand to `icons/` in the root). An iPad keeps an old icon until the app is added to the Home Screen again
+  (take a backup first).
 - The layout is close to forScore, but the app is not a copy of it: the owner wants it to have its own face (beat
   numbers that count, the tempo written as over the notes). White groups float on a grey desk, the page between them.
   Top left «Låter» and «Setlister», the title in the middle, top right Noter/Akkorder, the headphones («Avspilling»)
@@ -288,4 +288,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or
   the engine drops them.
 - Space starts and stops only while the playback box or the metronome shows; otherwise it turns the page.
+- Test as little as gives a safe result. For the test address: `python3 -I kilde/test/bare.py <groups>` (the quick
+  logic tests and the groups of `test_app.py` that touch what changed; `--liste` names them) and a look at the test
+  copy. All of `test_app.py` before a publish to the live app, and when something many parts share has changed (how the
+  sheet is drawn, what is stored, the library).
 - Push only when the owner asks: a push changes the live site.
