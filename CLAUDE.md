@@ -62,9 +62,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   white.
 - Dark mode follows the iPad, or «Utseende» (Auto|Lyst|Mørkt) under «Innstillinger» (`noteapp-tema`; `data-tema` on
   `<html>` is set in the head, before anything is drawn). Every color is a CSS variable with a light and a dark value:
-  never write a new color straight into a rule or into `skjema.js`. The sheet keeps the light values and is made ivory by a
-  layer multiplied over it (`--dim`, `#e8e2d3`; blue marks stay blue): `.slot::after`, and `[data-dim]` in the template of
-  `skjema.js`, also on the first screen and in full screen. PDF and print are not touched.
+  never write a new color straight into a rule or into `skjema.js`. The sheet keeps the light values and is only dimmed
+  (`brightness(.907)`), also in the chart editor and on the first screen. PDF and print are not touched. Ivory paper was
+  tried and turned down (too yellow); a layer laid over the sheet also tinted the keys that lie over it.
 - The Home Screen icon is a whole note on one line, dark on ivory (`kilde/ikoner/lag_ikon.py`). It is on the test
   address only: when it is published, copy the three PNGs to `icons/` in the root and take the copy step out of
   `bygg.py`. An iPad keeps the old icon until the app is added to the Home Screen again (take a backup first).
@@ -91,7 +91,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   library, «Klar uten nett», version). «⋯» is always there, for readers too. Think about how often a thing is used
   before it gets a place on the screen: «Klar uten nett» is only said for a few seconds under the title.
 - The lists are a panel from the side, under the top buttons, and the song (or the first screen) stays as it was
-  behind it. Deleting the song that is open leaves the panel, with the first screen behind, and «Angre» puts the song
+  behind it. A change made from an open list (a key, a title) leaves the panel where it is: it is not closed and
+  opened again, which would slide it in once more (`openSong(…, stay)`). Deleting the song that is open
+  leaves the panel, with the first screen behind, and «Angre» puts the song
   back on the screen too.
 - While it plays, a small bar (Stopp, tempo, key, bar and feel) stands where the transposing is. A tap on the page folds
   the playback box to that bar, so that every bar can be tapped. A bar tapped as the start stands in it as
@@ -227,7 +229,10 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   - A chord keeps the letter it was written with (`s`, `bs`: steps from the tonic), so that F♯ in C stays F♯ and not
     G♭, also after transposing. ♭, ♯, Dur|Moll and «/ bass» change the chosen chord.
   - The composer is written in the form and on the sheet, and left blank it stays blank.
-  - A tie never goes into another chord.
+  - A tie never goes into another chord. A bar put in, taken out, emptied or moved leaves the other bars as they were:
+    where a tie no longer meets its bar, that bar keeps the chord as its own (`keepTied`, `grow`). Only taking the tie or
+    its chord away takes the chord along.
+  - In the written rhythm a dotted note has air after it, in the editor (`noteRoom`) and on the sheet (`setPage`).
   - A bar is as wide as its chords need: rather two bars on a line than smaller text (hm7♭5, a7♭9, g7sus4 and
     gadd9/H may share a bar).
   - A draft is saved after every tap; «Ferdig» saves the song. A new chart goes into the open setlist after the song

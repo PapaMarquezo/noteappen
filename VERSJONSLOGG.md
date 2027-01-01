@@ -2,6 +2,14 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.15.2 – 1.1.2027
+Grått ark igjen, og setlista blir stående.
+- Mørk modus: arket er dempet grått igjen. Elfenben ble for gult.
+- Rettet: stripene på sidene av akkordtastaturet i mørk modus.
+- Rettet: bytter du toneart i en setliste, glir ikke lista inn på nytt.
+- Rettet: legger du til, sletter eller tømmer en takt ved en bindebue, beholder takta etter akkorden sin.
+- Rytmen under akkordene har mer luft etter punkterte noter.
+
 ## v.15.1 – 1.1.2027
 Draing av akkorder, trykkfelt og elfenben.
 - I akkordskjemaet kan akkorden på slag 1 nå dras til et annet slag. Akkorden fra takta før blir da skrevet på slag 1.

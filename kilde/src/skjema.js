@@ -173,7 +173,6 @@ const MAL=`<div style="{{ rootStyle }}">
       </div>
       </div>
     </div>
-    <div data-dim="1" style="{{ dimStyle }}"></div>
   </sc-if>
 
   <sc-if value="{{ ordering }}">
@@ -596,6 +595,8 @@ class Arket {
   }
   lengths(bar) { const at = this.places(bar), N = this.slotsIn(bar); return at.map((x, i) => (i + 1 < at.length ? at[i + 1] : N) - x); }
   offBeat(bar) { return this.places(bar).some((x) => x % this.beatOf(bar) !== 0); }
+  // from one note of the written rhythm to the next: a dot stands clear of the note after it
+  noteRoom(n) { return 19 + (n.dot ? 11 : 0) + (n.type === '16th' ? 2 : 0); }
   // as in the app: chords spread evenly on the beats speak for themselves, otherwise the rhythm is written under them
   needsRhythm(bar) { return bar.c.length > 1 && (!!bar.tie || this.offBeat(bar) || new Set(this.lengths(bar)).size > 1 || bar.c.some((c) => !!c && (c.rest || c.nc))); }
   // the rests that fill a stretch of the bar, in eighths: a rest never crosses a beat it should not hide
@@ -720,6 +721,21 @@ class Arket {
       if (bar.c.length < 2 || !next || !(next.hold || this.same(this.moved(last, keys[k], keys[k + 1]), next.c[0]))) delete bar.tie;
     });
   }
+  // the bars in the order they stand (a repeat of a part holds none of its own)
+  inLine(parts) { return parts.filter((x) => !x.ref).flatMap((x) => x.bars); }
+  // A bar put in, taken out or moved leaves the other bars as they were: where a tie no longer meets the bar it went
+  // into, that bar keeps the chord as its own. `before` is inLine(parts) as it was before the change.
+  keepTied(before, parts) {
+    const now = this.inLine(parts);
+    before.forEach((bar, k) => {
+      const next = before[k + 1], at = now.indexOf(bar);
+      if (!bar.tie || !next || (at >= 0 && now[at + 1] === next)) return;
+      delete bar.tie;
+      if (next.c[0]) delete next.c[0].carried;
+    });
+  }
+  // one more bar at the end of a part, which may be in the middle of the song
+  grow(parts, p) { const before = this.inLine(parts); parts[p].bars.push(this.bar()); this.keepTied(before, parts); }
   // tying a chord over the barline takes the chord with it into the next bar
   bindOver() {
     const d = this.d(), parts = this.copy(d.parts), bar = parts[d.cur.p].bars[d.cur.b], last = bar.c[bar.c.length - 1];
@@ -727,7 +743,7 @@ class Arket {
     let at = this.nextBar({ p: d.cur.p, b: d.cur.b }, parts);
     // a repeat of another part comes next: the chord stays in this part
     if (at.p !== d.cur.p && parts.slice(d.cur.p + 1, at.p).some((x) => x.ref)) at = { p: d.cur.p, b: parts[d.cur.p].bars.length };
-    if (at.b >= parts[at.p].bars.length) { parts[at.p].bars.push(this.bar()); this.stamp(parts); }
+    if (at.b >= parts[at.p].bars.length) { this.grow(parts, at.p); this.stamp(parts); }
     const next = parts[at.p].bars[at.b], first = next.c[0];
     const there = this.keyAt(parts, at.p, at.b), m = this.moved(last, this.keyAt(parts, d.cur.p, d.cur.b), there);
     let message = '';
@@ -794,7 +810,7 @@ class Arket {
   put(item) {
     if (this.d().slot !== null) { this.insert(item); return; }
     const d = this.d(), parts = this.copy(d.parts), t = this.target();
-    if (t.b >= parts[t.p].bars.length) parts[t.p].bars.push(this.bar());
+    if (t.b >= parts[t.p].bars.length) this.grow(parts, t.p);
     const bar = parts[t.p].bars[t.b];
     if (d.adv) { bar.c = [item]; delete bar.at; delete bar.tie; } else bar.c[t.h] = item;
     bar.hold = false;
@@ -811,7 +827,7 @@ class Arket {
     if (this.d().slot !== null) this.set({ slot: null });
     if (!this.canRepeat()) { this.set({ toast: 'Ingen takt å gjenta', canUndo: false }); return; }
     const d = this.d(), parts = this.copy(d.parts), t = this.target();
-    if (t.b >= parts[t.p].bars.length) parts[t.p].bars.push(this.bar());
+    if (t.b >= parts[t.p].bars.length) this.grow(parts, t.p);
     const bar = parts[t.p].bars[t.b];
     bar.c = [null]; bar.hold = true; delete bar.at; delete bar.tie;
     if (bar.key) this.writeHold(parts, t.p, t.b);
@@ -969,7 +985,7 @@ class Arket {
     let parts = this.d().parts;
     if (c.b >= parts[c.p].bars.length) {
       parts = this.copy(parts);
-      while (c.b >= parts[c.p].bars.length) parts[c.p].bars.push(this.bar());
+      while (c.b >= parts[c.p].bars.length) this.grow(parts, c.p);
     }
     const bar = parts[c.p].bars[c.b], at = this.places(bar);
     let h = at.indexOf(c.pos), slot = null;
@@ -1174,7 +1190,7 @@ class Arket {
     const d = this.d(), parts = this.copy(d.parts);
     const p = at.p, b = at.ref ? 0 : at.b;
     if (at.ref) parts[p] = this.written1(parts[p], this.source(parts, parts[p].ref));
-    else if (b >= parts[p].bars.length) parts[p].bars.push(this.bar());
+    else if (b >= parts[p].bars.length) this.grow(parts, p);
     const bar = parts[p].bars[b];
     const old = this.keyAt(parts, p, b), prior = this.keyAt(parts, p, b, true);
     const shown = !bar.c.some(Boolean) && (bar.hold || parts.some((part, q) => !part.ref && q >= p && part.bars.some((x, a) => (q > p || a > b) && x.c.some(Boolean))));
@@ -1286,7 +1302,7 @@ class Arket {
   // «Ny taktart»: from a bar and on, or in that bar alone
   setMeter(at, name, one) {
     const d = this.d(), parts = this.copy(d.parts), p = at.p, b = at.b;
-    if (b >= parts[p].bars.length) { parts[p].bars.push(this.bar()); this.stamp(parts); }
+    if (b >= parts[p].bars.length) { this.grow(parts, p); this.stamp(parts); }
     const bar = parts[p].bars[b], all = parts.filter((x) => !x.ref).flatMap((x) => x.bars), i = all.indexOf(bar);
     const [n, unit] = name.split('/').map(Number);
     const reach = one ? [bar] : this.meterRange(parts, p, b).filter((x) => x === bar || !x.own);
@@ -1303,8 +1319,9 @@ class Arket {
       toast: one ? name + ' i denne takta' : name + ' herfra', canUndo: true });
   }
   change(fn, message) {
-    const d = this.d(), parts = this.copy(d.parts);
+    const d = this.d(), parts = this.copy(d.parts), before = this.inLine(parts);
     const to = fn(parts, d.menu) || {};
+    this.keepTied(before, parts);
     const meter = this.remark(parts);
     let cur = to.cur || d.cur;
     const p = this.written(parts, Math.min(cur.p, parts.length - 1));
@@ -1314,10 +1331,11 @@ class Arket {
   }
   // the round «+»: one more bar right after the chosen one, ready to be written in (a free one there is used)
   addBar() {
-    const d = this.d(), parts = this.copy(d.parts), p = d.cur.p, bars = parts[p].bars;
+    const d = this.d(), parts = this.copy(d.parts), p = d.cur.p, bars = parts[p].bars, before = this.inLine(parts);
     let b = Math.min(d.cur.b, bars.length - 1);
     // an empty bar is ready as it is, so two taps never give two of them
     if (b < 0 || this.touched(bars[b])) { b += 1; if (!bars[b] || this.touched(bars[b])) bars.splice(b, 0, this.bar()); }
+    this.keepTied(before, parts);
     this.commit({ parts: parts, cur: { p: p, b: b, h: 0 }, adv: false, bass: false });
   }
   // a chord dragged to another beat goes there
@@ -1362,10 +1380,7 @@ class Arket {
     });
     if (!next.some((x) => !x.ref)) next.unshift(this.blankPart());
     const now = next.filter((x) => !x.ref).flatMap((x) => x.bars);
-    old.forEach((bar, k) => {
-      const nx = old[k + 1];
-      if (bar.tie && now[now.indexOf(bar) + 1] !== nx) { delete bar.tie; if (nx && nx.c[0]) delete nx.c[0].carried; }
-    });
+    this.keepTied(old, next);
     // the key of the song is the one of its first bar; the others are marked where they differ from the bar before
     const first = now.find((x) => keys.has(x)), base = first ? keys.get(first) : { key: d.key, minor: d.minor };
     let here = base;
@@ -1593,7 +1608,7 @@ class Arket {
         const segs = (f) => at.map((a, h) => {
           const px = SIZE * f, last = h === many - 1;
           // (dots and the flags of sixteenths need their own room)
-          const under = notes ? notes.filter((n) => n.at >= a && (last || n.at < at[h + 1])).reduce((sum, n) => sum + 19 + (n.dot ? 7 : 0) + (n.type === '16th' ? 6 : 0), 0) : 0;
+          const under = notes ? notes.filter((n) => n.at >= a && (last || n.at < at[h + 1])).reduce((sum, n) => sum + this.noteRoom(n) + (n.type === '16th' ? 4 : 0), 0) : 0;
           return Math.max((wide(names[h], px) || 22) + (last ? 0 : Math.max(12, px * .5)), under);
         });
         const need = (f) => (ghost ? 90 : same ? left + 40 + edge : left + segs(f).reduce((a, x) => a + x, 0) + edge + 4);
@@ -1665,8 +1680,14 @@ class Arket {
           if (notes) {
             const beat = this.beatOf(bar), line = 'fill:none;stroke:var(--ink);stroke-width:';
             const x = notes.map((note) => { const h = at.indexOf(note.at); return h >= 0 ? xs[h] : note.at / N * room; });
-            // a note held on from a chord stands between it and the next one
-            notes.forEach((note, i) => { if (at.indexOf(note.at) < 0) { const h = at.filter((a) => a < note.at).length; x[i] = Math.max(x[i - 1] + 17, Math.min(x[i], h < many ? xs[h] - 17 : room - 8)); } });
+            // a note held on from a chord stands between it and the next one, with air after the note before it
+            notes.forEach((note, i) => {
+              if (at.indexOf(note.at) >= 0) return;
+              const h = at.filter((a) => a < note.at).length;
+              let need = 0;
+              for (let j = i; j < notes.length && at.indexOf(notes[j].at) < 0; j += 1) need += this.noteRoom(notes[j]);
+              x[i] = Math.max(x[i - 1] + this.noteRoom(notes[i - 1]), Math.min(x[i], (h < many ? xs[h] : room + 11) - need));
+            });
             const stem = (i) => (x[i] + 13).toFixed(1);
             notes.forEach((note, i) => {
               const head = note.type === 'half' || note.type === 'whole', n = x[i];
@@ -2196,7 +2217,6 @@ class Arket {
       keysStyle: 'position:absolute;width:180px;box-sizing:border-box;background:var(--card);border-radius:16px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:6px;display:flex;flex-direction:column;overflow:auto;' + (d.keysFor ? 'left:' + (g.sheetX + g.sheetW / 2 - 90) + 'px;top:' + Math.max(12, Math.min(200, g.h - 660)) + 'px;max-height:' + (g.h - 24) + 'px' : 'left:' + (g.formX + 154) + 'px;top:' + Math.max(12, Math.min(338, g.h - 660)) + 'px;max-height:' + (g.h - 24) + 'px'),
       keyRows: [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map(keyRow),
       sheetStyle: 'position:absolute;left:' + g.sheetX + 'px;top:82px;width:' + g.sheetW + 'px;height:' + g.sheetH + 'px;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;background:var(--card);padding:0 32px ' + (g.wide ? 40 : padH + 90) + 'px;box-shadow:0 2px 12px rgba(17,19,22,.14)',
-      dimStyle: 'position:absolute;left:' + g.sheetX + 'px;top:82px;width:' + g.sheetW + 'px;height:' + g.sheetH + 'px',
       lineAim: lineAim,
       seen: g.wide ? g.sheetH : g.h - 82 - padH - 10,
       lines: lines,

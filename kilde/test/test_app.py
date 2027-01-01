@@ -2780,14 +2780,13 @@ async def new_in_15(browser, url, songs, shots):
 
     # dark mode: as the iPad says, or chosen under «Innstillinger». The sheet is dimmed, never turned dark
     look = """()=>[document.documentElement.dataset.tema,getComputedStyle(document.body).backgroundColor,
-        getComputedStyle(document.querySelector('.slot'),'::after').backgroundColor,document.querySelector('meta[name=theme-color]').content,
-        getComputedStyle(document.querySelector('.slot'),'::after').mixBlendMode]"""
+        getComputedStyle(document.querySelector('.slot')).filter,document.querySelector('meta[name=theme-color]').content]"""
     light = await page.evaluate(look)
-    check('lyst når iPaden er lys', light[0] == 'lys' and light[2] == 'rgba(0, 0, 0, 0)', light)
+    check('lyst når iPaden er lys', light[0] == 'lys' and light[2] == 'none', light)
     await page.emulate_media(color_scheme='dark')
     await wait(400)
     dark = await page.evaluate(look)
-    check('mørkt når iPaden er mørk, med ark i elfenben', dark[0] == 'mork' and dark[1] == 'rgb(13, 15, 18)' and dark[2] == 'rgb(232, 226, 211)' and dark[4] == 'multiply'
+    check('mørkt når iPaden er mørk, med dempet ark', dark[0] == 'mork' and dark[1] == 'rgb(13, 15, 18)' and dark[2] == 'brightness(0.907)'
           and dark[3] != light[3], (light, dark))
     await page.screenshot(path=str(shots / 'm-mork.png'))
     await settings(page)
@@ -2799,18 +2798,25 @@ async def new_in_15(browser, url, songs, shots):
     await page.wait_for_function('songs.length==3', timeout=120000)
     await wait(1500)
     check('«Mørkt» huskes', await page.evaluate("document.documentElement.dataset.tema") == 'mork')
-    await page.evaluate("noSong();$('new-chart').click()")
-    await wait(1200)
-    await page.locator('#chart-editor button', has_text='Opprett').first.click()
-    await wait(1200)
-    await page.keyboard.type('c  dm')
-    await wait(500)
-    lies = await page.evaluate("""()=>{const a=document.querySelector('#chart-editor [data-sheet]').getBoundingClientRect(),d=document.querySelector('#chart-editor [data-dim]'),
-        b=d.getBoundingClientRect();return[getComputedStyle(d).display,getComputedStyle(d).mixBlendMode,Math.max(Math.abs(a.left-b.left),Math.abs(a.top-b.top),Math.abs(a.width-b.width),Math.abs(a.height-b.height))]}""")
-    check('i akkordskjemaet ligger elfenbenlaget nøyaktig over arket', lies[:2] == ['block', 'multiply'] and lies[2] < 1, lies)
-    await page.screenshot(path=str(shots / 'm-mork-skjema.png'))
-    await page.locator('#chart-editor button', has_text='Ferdig').first.click()
-    await wait(1500)
+    # a key changed from the open setlist, for the song on the screen: the panel stays, and does not slide in again
+    await page.evaluate("""async()=>{await saveSet({id:'t152',kind:'setlist',name:'Prøve',items:[{song:songs[0].id,key:null,orig:songs[0].orig??null}]});
+        openItem('t152',0)}""")
+    await drawn()
+    await page.click('#to-sets')
+    await wait(800)
+    was = await page.evaluate('view.key')
+    await page.evaluate("""window.shuts=0;new MutationObserver(()=>window.shuts++).observe($('lib'),{attributes:true,attributeFilter:['hidden']})""")
+    await page.locator('#set-items li .keypill').first.click()
+    await page.locator('#keys-grid button[aria-pressed=false]').first.click()
+    await wait(50)
+    slid = await page.evaluate("$('lib').getAnimations().length")
+    await drawn()
+    stayed = await page.evaluate("[window.shuts,browsing(),libView,view.key,$('lib').getAnimations().length]")
+    check('ny toneart fra den åpne setlista: panelet blir stående', slid == 0 and stayed[:3] == [0, True, 't152'] and stayed[3] != was
+          and await page.locator('#set-items li .keypill.changed').count() == 1, (slid, stayed, was))
+    await page.click('#to-sets')
+    await page.click('#to-sets')
+    await wait(600)
     check('ingen blink der man trykker', await page.evaluate("getComputedStyle(document.body).webkitTapHighlightColor") == 'rgba(0, 0, 0, 0)')
     check('ingen feil i konsollen', not errors, errors)
     await context.close()

@@ -19,7 +19,7 @@
   // the colour of the bar of the browser: that of the desk, or of the sheet when it has the whole screen
   window.themeColor=full=>{
     window.themeFull=full;const dark=root.dataset.tema==='mork';
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content',full?dark?'#e8e2d3':'#ffffff':dark?'#0d0f12':'#e4e6ea');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content',full?dark?'#e7e7e7':'#ffffff':dark?'#0d0f12':'#e4e6ea');
   };
   window.applyTheme=()=>{
     const v=chosen();root.dataset.tema=v==='mork'||v==='auto'&&q?.matches?'mork':'lys';themeColor(window.themeFull);
@@ -41,15 +41,10 @@
 @font-face{font-family:'Atkinson Hyperlegible';font-display:swap;font-weight:700;unicode-range:U+30;src:url(fonts/null-700.woff2) format('woff2')}
 :root,html[data-tema="mork"] .slot,html[data-tema="mork"] [data-sheet],html[data-tema="mork"] #guide{--ink:#111316;--paper:#fff;--desk:#e4e6ea;--soft:#5a606b;--line:#8b919c;--blue:#1f4b99;--tint:#e3e9f6;--card:#fff;--lift:#fff;--key:#e4e6ea;--fill:#1f4b99;--chip:#111316;--shade1:#eef0f3;--shade2:#eceef2;--shade3:#f1f2f4;--shade4:#f4f5f7;--pale1:#eef2fa;--pale2:#eef2fb;--tint2:#d3ddf2;--tint3:#c9d6f0;--edge:#c3c8d0;--edge2:#c4c8d0;--edge3:#c9ccd2;--edge4:#d9dce2;--red:#a11;--red2:#9b1c1c;--redbg:#f9e4e4;--redbg2:#fbeaea;--warn:#fff3cd;--soft2:#4a505a;--blue2:#1f5aa6;--faint:#a9afb9;--bad:#b3261e}
 /* Dark: what is around the sheet. The sheet itself keeps its black on white, only dimmed (the light set above stands on
-   it too, and a layer over it makes the white paper ivory, see below). A PDF and print are not touched. */
-html[data-tema="mork"]{--dim:#e8e2d3;--ink:#e8eaee;--soft:#a9afb9;--soft2:#c3c8d0;--line:#737a86;--blue:#94b6f2;--blue2:#94b6f2;--fill:#2f62c0;--chip:#3a3f48;--desk:#0d0f12;--card:#1d2025;--key:#2d3138;--lift:#4b515c;--tint:#243352;--tint2:#2c3f66;--tint3:#34497a;--shade1:#262a31;--shade2:#262a31;--shade3:#262a31;--shade4:#262a31;--pale1:#222c44;--pale2:#222c44;--edge:#454b56;--edge2:#454b56;--edge3:#454b56;--edge4:#454b56;--red:#ff8f86;--red2:#ff8f86;--redbg:#482427;--redbg2:#482427;--warn:#4a3f17;--faint:#6b717c;--bad:#ff8f86;color-scheme:dark}
-html[data-tema="mork"] .slot,html[data-tema="mork"] [data-sheet],html[data-tema="mork"] #guide{color:var(--ink);color-scheme:light}
-/* the paper is ivory in the dark: a layer multiplied over it, so that black stays black and colors keep their hue */
-.slot{position:relative}
-[data-dim]{display:none}
-html[data-tema="mork"] .slot::after,html[data-tema="mork"] [data-dim]{content:'';display:block;position:absolute;inset:0;z-index:3;background:var(--dim);mix-blend-mode:multiply;pointer-events:none}
-html[data-tema="mork"] #guide{--paper:var(--dim);--card:var(--dim);--lift:var(--dim)}
-html[data-tema="mork"]:has(#song.focus),html[data-tema="mork"] body:has(#song.focus){background:var(--dim)}
+   it too, and the filter takes the white down to a soft grey). A PDF and print are not touched. */
+html[data-tema="mork"]{--ink:#e8eaee;--soft:#a9afb9;--soft2:#c3c8d0;--line:#737a86;--blue:#94b6f2;--blue2:#94b6f2;--fill:#2f62c0;--chip:#3a3f48;--desk:#0d0f12;--card:#1d2025;--key:#2d3138;--lift:#4b515c;--tint:#243352;--tint2:#2c3f66;--tint3:#34497a;--shade1:#262a31;--shade2:#262a31;--shade3:#262a31;--shade4:#262a31;--pale1:#222c44;--pale2:#222c44;--edge:#454b56;--edge2:#454b56;--edge3:#454b56;--edge4:#454b56;--red:#ff8f86;--red2:#ff8f86;--redbg:#482427;--redbg2:#482427;--warn:#4a3f17;--faint:#6b717c;--bad:#ff8f86;color-scheme:dark}
+html[data-tema="mork"] .slot,html[data-tema="mork"] [data-sheet],html[data-tema="mork"] #guide{color:var(--ink);color-scheme:light;filter:brightness(.907)}
+html[data-tema="mork"]:has(#song.focus),html[data-tema="mork"] body:has(#song.focus){background:#e7e7e7}
 *{box-sizing:border-box;touch-action:manipulation}
 /* a tap is seen while the finger or pencil is down, and never longer */
 button:active:not(:disabled),[role=button]:active{opacity:.55}
@@ -495,7 +490,6 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
 /* someone who only reads the shared library sees nothing that changes it */
 .viewer #add-file,.viewer #add-menu,.viewer #add-help,.viewer #set-new,.viewer #set-rename,.viewer #set-share,.viewer #set-more,.viewer .tip,.viewer #backup-box,.viewer #edit-group,.viewer #edit-row,.viewer #set-items .drag,.viewer #pdf,.viewer #about-open{display:none}
 @media print{body.viewer>*{display:none!important}}
-@media print{html[data-tema] .slot::after,html[data-tema] [data-dim]{display:none}}
 .filesheet{position:fixed;inset:0;z-index:100}
 .filesheet>div{position:fixed;display:flex;flex-direction:column;gap:6px;padding:8px;width:160px;background:var(--card);border-radius:18px;box-shadow:0 0 0 1px #0000001a,0 12px 38px #11131659}
 .filesheet button{background:var(--key)}
@@ -634,7 +628,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
-      <p class="note" id="version">Noteappen v.15.1 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
+      <p class="note" id="version">Noteappen v.15.2 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
       <p class="note">Notemotor: <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
     </div>
   </div>
@@ -2027,7 +2021,7 @@ function measureBar(bar,i,lineStart,signs,s){
   // the alternatives of one place stand side by side, and take their room
   function lift(m,x){const g=signs.get(signKey({kind:'chord',x}));if(g)(m.alts??=[]).push(g);}
   for(const m of moments.values())if(m.alts)m.top=Math.max(m.top,m.alts.reduce((a,g)=>a+g.w*s*ALT_SIZE,0)+(m.alts.length-1)*sp*ALT_GAP);
-  for(const n of rhythm||[]){if(n.hidden)continue;const m=at(n.at);m.note=n;m.low=sp*(n.dots?2.1:1.7);}
+  for(const n of rhythm||[]){if(n.hidden)continue;const m=at(n.at);m.note=n;m.low=sp*(n.dots?2.9:n.type==='16th'?2:1.7);} // a dot stands clear of the note after it
   const list=[...moments.values()].sort((a,b)=>a.pos-b.pos);
   const gap=sp*.9,easy=sp*2.2;
   const spread=(ideal,f=1,gap=sp*.9)=>{
@@ -3550,12 +3544,13 @@ function loadSong(rec){
 // a full score opens on the chord sheet, which can be read on an iPad
 const modeFor=(rec,song,at)=>at?.mode&&song.views.includes(at.mode)?at.mode:rec.band&&!rec.kind&&song.views.includes('chords')?'chords':song.views[0];
 // at: how the song is to be shown, when it is opened from a setlist or as it was last
-function openSong(rec,at){
+// (stay: the lists are open and stay open; closed and opened again they would slide in once more)
+function openSong(rec,at,stay){
   const mine=view.opening=(view.opening||0)+1;
   const goes=play.open&&sounding(),same=view.song?.rec.id===rec.id,ticks=goes&&metro();
   if(ticks)play.tab='click';
   if(!ticks&&!(goes&&same))closePlayer();
-  closeLib();
+  if(!stay)closeLib();
   if(!at)view.set=null;
   view.failed=false;
   view.token++;view.pages=[];$('spread').textContent='';$('pno').textContent='';$('paging').hidden=true;unguide();busy('Åpner '+rec.title+' …');
@@ -4049,7 +4044,7 @@ function pickKey(id,i){
     // the key of the song itself is not stored: the setlist follows the song
     it.key=k===orig?null:k;saveSet(s);
     // the song on the screen changes with it
-    if(view.song?.rec.id===rec.id&&view.set?.id===id&&view.set.index===i){const where=browsing()?libView:null;openSong(rec,choice(id,it));if(where)openLib(where);}
+    if(view.song?.rec.id===rec.id&&view.set?.id===id&&view.set.index===i)openSong(rec,choice(id,it),browsing());
   });
 }
 // The key under the sheet: the same keys as in the setlist, and for the owner whether the song is in major or minor
@@ -6091,9 +6086,7 @@ async function describe(id,title,composer){
   if(!songById(id))return;
   songs=songs.map(x=>x.id===id?next:x);
   if(view.song?.rec.id===id){
-    const where=browsing()?libView:null;
-    openSong(next,{key:view.key,octave:view.octave,mode:view.mode,easy:view.easy});
-    if(where)openLib(where);
+    openSong(next,{key:view.key,octave:view.octave,mode:view.mode,easy:view.easy},browsing());
   }
   list();
   if(!db)return;

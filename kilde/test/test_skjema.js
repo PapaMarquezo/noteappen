@@ -660,4 +660,44 @@ a.renderVals().otherNotes();
 keyOf(a, '/ bass').pick();
 same('«/ bass» lukker tonene', a.renderVals().others, false);
 
+// a bar put in, taken out or emptied where a tie goes over the line: the bar after stays as it was
+const tied = () => {
+  const x = start();
+  write(x, 'C'); onBeat(x); write(x, 'Dm'); x.bindOver(); onBeat(x); write(x, 'F'); write(x, 'Am');
+  x.set({ cur: { p: 0, b: 0, h: 1 }, adv: false, slot: null });
+  return x;
+};
+a = tied();
+same('båndet går inn i neste takt', [names(a).slice(0, 3), !!a.d().parts[0].bars[0].tie], [['C Dm', 'Dm F', 'Am'], true]);
+const places = a.places(a.d().parts[0].bars[1]);
+const after = (x, i) => { const bar = x.d().parts[0].bars[i]; return [names(x)[i], !!(bar.c[0] && bar.c[0].carried), x.places(bar)]; };
+a.addBar();
+same('plusset lar takta etter stå', after(a, 2), ['Dm F', false, places]);
+same('og båndet inn i den nye takta er borte', [names(a)[0], !!a.d().parts[0].bars[0].tie], ['C Dm', false]);
+a.undo();
+same('«Angre» gir båndet tilbake', [after(a, 1), !!a.d().parts[0].bars[0].tie], [['Dm F', true, places], true]);
+const inMenu = (x, b, key) => { x.set({ menu: { p: 0, b: b, sub: null, root: null, pad: false } }); x.renderVals()[key](); };
+inMenu(a, 0, 'insAfter');
+same('«sett inn etter» også', after(a, 2), ['Dm F', false, places]);
+a = tied();
+inMenu(a, 1, 'insBefore');
+same('«sett inn før» også', after(a, 2), ['Dm F', false, places]);
+a = tied();
+inMenu(a, 0, 'deleteBar');
+same('slettes takta foran, står akkorden igjen', after(a, 0), ['Dm F', false, places]);
+a = tied();
+inMenu(a, 0, 'clearBar');
+same('tømmes takta foran, også', after(a, 1), ['Dm F', false, places]);
+a = tied();
+a.bindOver();
+same('men tas selve båndet bort, går akkorden med', [names(a).slice(0, 2), !!a.d().parts[0].bars[0].tie], [['C Dm', 'F'], false]);
+
+// the written rhythm: a dot stands clear of the note after it (a late D minor on the last sixteenth, tied over)
+a = start();
+a.set({ sixteenths: true });
+write(a, 'C'); a.set({ cur: { p: 0, b: 0, h: 0 }, adv: false }); a.pickSlot(7.5); write(a, 'Dm'); a.bindOver();
+const heads = a.renderVals().lines[0].bars[0].paths.map(p => /^M([\d.-]+) 25h5\.5/.exec(p.d)).filter(Boolean).map(m => Number(m[1]));
+same('tre noter i takta', heads.length, 3);
+same('og luft etter de punkterte', [heads[1] - heads[0] >= 30, heads[2] - heads[1] >= 30], [true, true]);
+
 console.log(`Alt gikk bra (${n} prøver).`);
