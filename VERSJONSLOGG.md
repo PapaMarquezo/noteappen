@@ -2,6 +2,14 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.15.1 – 1.1.2027
+Draing av akkorder, trykkfelt og elfenben.
+- I akkordskjemaet kan akkorden på slag 1 nå dras til et annet slag. Akkorden fra takta før blir da skrevet på slag 1.
+  I den aller første takta må slag 1 ha en akkord.
+- I «Rediger akkorder» kan du også dra i raden «Velg slag», og ta tak hvor som helst i akkordens felt i takta.
+- Knapper lyser svakt mens du holder på dem, så du ser at trykket er registrert.
+- Mørk modus: arket er elfenben i stedet for grått.
+
 ## v.15 – 31.12.2026
 Mørk modus, nytt ikon og riktig oktav.
 - Mørk modus følger iPaden. Under «Innstillinger» kan du velge «Auto», «Lyst» eller «Mørkt». Arket blir dempet, ikke svart.

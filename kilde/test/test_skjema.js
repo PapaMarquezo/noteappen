@@ -470,10 +470,23 @@ same('og er fortsatt den valgte', a.d().cur.h, 1);
 a.dragChord(1, 0);
 same('oppå den første tar den plassen på ener', stood(), ['G F', [0, was[1]]]);
 a.dragChord(0, 3);
-same('den første står på ener', stood()[1][0], 0);
+same('i den aller første takta kan ikke ener tømmes', [stood(), a.d().toast], [['G F', [0, was[1]]], 'Slag 1 må ha en akkord']);
 a.toggleSix();
 a.dragChord(1, 7.5);
 same('helt til siste 16-del', stood()[1], [0, 7.5]);
+
+// the chord on beat 1 can be dragged too: the one from the bar before is then written on beat 1
+a = start();
+write(a, 'C'); write(a, 'F'); onBeat(a); write(a, 'G');
+const second = () => [names(a)[1], a.places(a.d().parts[0].bars[1])];
+a.set({ cur: { p: 0, b: 1, h: 0 }, adv: false });
+const before = second();
+a.dragChord(0, 6);
+same('ener dras til 4, og ener får akkorden fra takta før', [second(), a.d().toast, a.d().cur.h], [['C G F', [0, before[1][1], 6]], 'C fra takta før står på slag 1', 2]);
+a.undo();
+same('og angres', second(), before);
+a.dragChord(0, before[1][1]);
+same('ener dras oppå den andre', [second(), a.d().toast], [['C F', [0, before[1][1]]], 'G er erstattet']);
 
 // a bar with six chords or more has a line to itself
 a = start();

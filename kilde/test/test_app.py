@@ -2669,7 +2669,7 @@ async def new_in_15(browser, url, songs, shots):
     await page.mouse.move(*start)
     await page.mouse.down()
     await page.mouse.move(*end, steps=12)
-    shown = await page.evaluate("[$('carried')?.textContent,document.querySelectorAll('.dots rect.over').length]")
+    shown = await page.evaluate("[$('carried')?.textContent,document.querySelectorAll('.dots rect.aim').length]")
     check('mens man drar, følger navnet med og stedet er merket', shown == [before[0], 1], shown)
     await page.mouse.up()
     await drawn()
@@ -2677,7 +2677,7 @@ async def new_in_15(browser, url, songs, shots):
     check('akkorden er flyttet oppå den andre og erstatter den',
           after[other - 1] == before[0] and after.count(before[0]) == before.count(before[0]) and len(after) == len(before) - 1,
           (before[:6], after[:6]))
-    check('navnet som fulgte med, er borte', await page.evaluate("!$('carried')&&!document.querySelector('.dots rect.over')"))
+    check('navnet som fulgte med, er borte', await page.evaluate("!$('carried')&&!document.querySelector('.dots rect.aim')"))
     await page.click('#ed-undo')
     await drawn()
     check('ett «Angre» tar begge tilbake', await page.evaluate(names) == before and await page.evaluate('fixCount()') == 0,
@@ -2686,6 +2686,57 @@ async def new_in_15(browser, url, songs, shots):
     await wait(600)
     check('et vanlig trykk velger fortsatt akkorden', await page.inner_text('#ed-chord') == before[other], await page.inner_text('#ed-chord'))
 
+    # with a finger, from anywhere in the chord's place in the bar (here under the staff), not only from its name
+    cdp = await context.new_cdp_session(page)
+    low = await page.evaluate("""()=>{const info=infoNow(),{h,c}=info.hits.flat().flatMap(h=>h.chords.filter(c=>!c.carried).map(c=>({h,c})))[0],fit=fitOf(info.page),
+        r=view.pages[0].getBoundingClientRect(),x=c.x+c.w/2,y=h.base+h.sp*1.5;
+        return[r.left+(fit.left+x*fit.k)/794*r.width,r.top+y*fit.k/1123*r.height,!!chordUnder({here:info.hits[0],x,y})]}""")
+    end = await page.evaluate(spot_of, other)
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': low[0], 'y': low[1]}]})
+    for i in range(1, 11):
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [
+            {'x': low[0] + (end[0] - low[0]) * i / 10, 'y': low[1] + (end[1] - low[1]) * i / 10}]})
+        await wait(16)
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    await drawn()
+    fingered = await page.evaluate(names)
+    check('med finger, fra et sted i takta under navnet', not low[2] and fingered == after, (low[2], fingered[:6]))
+    await page.click('#ed-undo')
+    await drawn()
+
+    # and in the «Velg slag» row, as in the chart editor; beat 1 too
+    await page.mouse.click(*await page.evaluate(spot_of, other))
+    await wait(900)
+    held = "(()=>{const h=infoNow().hits.flat().find(h=>h.at===spot.at);return h.chords.filter(c=>!c.carried).map(c=>[c.pos,chordName(c.p,false,false)])})()"
+    one = await page.evaluate(held)
+    source = await page.locator('#ed-beats button[data-drag="0"]').bounding_box()
+    free = page.locator('#ed-beats button.whole:not([data-drag])').last
+    to = int(await free.get_attribute('data-pos'))
+    target = await free.bounding_box()
+    await page.mouse.move(source['x'] + source['width'] / 2, source['y'] + source['height'] / 2)
+    await page.mouse.down()
+    await page.mouse.move(target['x'] + target['width'] / 2, target['y'] + target['height'] / 2, steps=10)
+    check('i raden merkes stedet man er over', await page.locator('#ed-beats button.aim').count() == 1)
+    await page.mouse.up()
+    await drawn()
+    moved = await page.evaluate(held)
+    check('i «Velg slag» dras akkorden på ener til et annet slag', one[0][0] == 0 and [to, one[0][1]] in moved and not any(p == 0 for p, _ in moved),
+          (one, to, moved))
+    await page.click('#ed-undo')
+    await drawn()
+    check('og «Angre» tar den tilbake', await page.evaluate(held) == one, await page.evaluate(held))
+
+    box = await page.locator('#ed-sound').bounding_box()
+    dim = "getComputedStyle($('ed-sound')).opacity"
+    await page.mouse.move(box['x'] + 5, box['y'] + 5)
+    await page.mouse.down()
+    down = await page.evaluate(dim)
+    await page.mouse.up()
+    check('et trykk synes mens man holder, og ikke etterpå', down == '0.55' and await page.evaluate(dim) == '1', (down, await page.evaluate(dim)))
+    await page.click('#ed-sound')
+
+    await page.mouse.click(*await page.evaluate(spot_of, other))
+    await wait(900)
     first = await page.inner_text('#ed-where')
     await page.keyboard.press('Space')
     await wait(300)
@@ -2729,13 +2780,14 @@ async def new_in_15(browser, url, songs, shots):
 
     # dark mode: as the iPad says, or chosen under «Innstillinger». The sheet is dimmed, never turned dark
     look = """()=>[document.documentElement.dataset.tema,getComputedStyle(document.body).backgroundColor,
-        getComputedStyle(document.querySelector('.slot')).filter,document.querySelector('meta[name=theme-color]').content]"""
+        getComputedStyle(document.querySelector('.slot'),'::after').backgroundColor,document.querySelector('meta[name=theme-color]').content,
+        getComputedStyle(document.querySelector('.slot'),'::after').mixBlendMode]"""
     light = await page.evaluate(look)
-    check('lyst når iPaden er lys', light[0] == 'lys' and light[2] == 'none', light)
+    check('lyst når iPaden er lys', light[0] == 'lys' and light[2] == 'rgba(0, 0, 0, 0)', light)
     await page.emulate_media(color_scheme='dark')
     await wait(400)
     dark = await page.evaluate(look)
-    check('mørkt når iPaden er mørk, med dempet ark', dark[0] == 'mork' and dark[1] == 'rgb(13, 15, 18)' and dark[2] == 'brightness(0.907)'
+    check('mørkt når iPaden er mørk, med ark i elfenben', dark[0] == 'mork' and dark[1] == 'rgb(13, 15, 18)' and dark[2] == 'rgb(232, 226, 211)' and dark[4] == 'multiply'
           and dark[3] != light[3], (light, dark))
     await page.screenshot(path=str(shots / 'm-mork.png'))
     await settings(page)
@@ -2747,6 +2799,18 @@ async def new_in_15(browser, url, songs, shots):
     await page.wait_for_function('songs.length==3', timeout=120000)
     await wait(1500)
     check('«Mørkt» huskes', await page.evaluate("document.documentElement.dataset.tema") == 'mork')
+    await page.evaluate("noSong();$('new-chart').click()")
+    await wait(1200)
+    await page.locator('#chart-editor button', has_text='Opprett').first.click()
+    await wait(1200)
+    await page.keyboard.type('c  dm')
+    await wait(500)
+    lies = await page.evaluate("""()=>{const a=document.querySelector('#chart-editor [data-sheet]').getBoundingClientRect(),d=document.querySelector('#chart-editor [data-dim]'),
+        b=d.getBoundingClientRect();return[getComputedStyle(d).display,getComputedStyle(d).mixBlendMode,Math.max(Math.abs(a.left-b.left),Math.abs(a.top-b.top),Math.abs(a.width-b.width),Math.abs(a.height-b.height))]}""")
+    check('i akkordskjemaet ligger elfenbenlaget nøyaktig over arket', lies[:2] == ['block', 'multiply'] and lies[2] < 1, lies)
+    await page.screenshot(path=str(shots / 'm-mork-skjema.png'))
+    await page.locator('#chart-editor button', has_text='Ferdig').first.click()
+    await wait(1500)
     check('ingen blink der man trykker', await page.evaluate("getComputedStyle(document.body).webkitTapHighlightColor") == 'rgba(0, 0, 0, 0)')
     check('ingen feil i konsollen', not errors, errors)
     await context.close()

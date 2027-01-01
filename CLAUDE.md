@@ -62,8 +62,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   white.
 - Dark mode follows the iPad, or «Utseende» (Auto|Lyst|Mørkt) under «Innstillinger» (`noteapp-tema`; `data-tema` on
   `<html>` is set in the head, before anything is drawn). Every color is a CSS variable with a light and a dark value:
-  never write a new color straight into a rule or into `skjema.js`. The sheet keeps the light values and is only dimmed
-  (`brightness(.907)`), also in the chart editor and on the first screen. PDF and print are not touched.
+  never write a new color straight into a rule or into `skjema.js`. The sheet keeps the light values and is made ivory by a
+  layer multiplied over it (`--dim`, `#e8e2d3`; blue marks stay blue): `.slot::after`, and `[data-dim]` in the template of
+  `skjema.js`, also on the first screen and in full screen. PDF and print are not touched.
 - The Home Screen icon is a whole note on one line, dark on ivory (`kilde/ikoner/lag_ikon.py`). It is on the test
   address only: when it is published, copy the three PNGs to `icons/` in the root and take the copy step out of
   `bygg.py`. An iPad keeps the old icon until the app is added to the Home Screen again (take a backup first).
@@ -110,10 +111,14 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   octave buttons move from there, and playback and MIDI follow what the sheet shows (`moved`).
 - The crash cymbal is on the last chord or note of the piece, not on the first beat of the last bar.
 - A chord is dragged to another place also while correcting: moved, and dropped on another it takes its place, as one
-  change for «Angre».
+  change for «Angre». It is taken by its name, anywhere in its place in the bar (not when zoomed in, where one finger
+  moves the sheet), or in the «Velg slag» row, as in the chart editor. A carried chord is not dragged.
 - «Tap tempo» counts when the finger or pencil touches (`pointerdown`), not on the click: Safari loses quick taps with
   a pencil. A click without a pointer (keyboard) still counts.
 - No tap highlight anywhere (`-webkit-tap-highlight-color`); a focus ring only for the keyboard (`:focus-visible`).
+  A button is instead pale while it is held (`:active`), and never stays so.
+- The first chord of a bar can be dragged in the chart editor too: the chord from the bar before is then written on
+  beat 1. In the very first bar there is none, and beat 1 keeps its chord (`moveChord`, `soundingInto`).
 - «Del lenken» on a setlist gives the library link with `&liste=<id>`; a fixed link a reader has is not given up.
 - A reader's address keeps the code, so the Home Screen app starts with it; a code that a pasted one has taken the
   place of does not come back from that address (`noteapp-avlost`).
