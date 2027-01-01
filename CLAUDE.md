@@ -77,6 +77,9 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   them first, and the next tap back to the song.
 - A new setlist goes straight to its name. Every search field has ✕; a tap outside while searching ends the search
   only. «Legg til i setliste» shows composer and letters like the library. A list keeps its place through «Angre».
+- One window at a time: «⋯» and the headphones put an open list away first (as a tap outside would), and the lists
+  close the menu. The list slides out the way it slides in, and the menu and the playing box fade in (not with reduced
+  motion). A list that is on its way out takes no taps.
 - Opening the lists does not stop what sounds; only another song does (`openSong`), and the metronome goes on into it
   with its tempo and time signature. An open playback box folds to the small bar.
 - With the controls hidden the sheet has the whole screen: white all round, no desk, shadow or gap. The empty margins

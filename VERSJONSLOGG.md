@@ -2,6 +2,11 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.15.3 – 1.1.2027
+Ett vindu om gangen.
+- Trykker du på «⋯» eller hodetelefonene mens låter eller setlister er åpne, lukkes lista først.
+- Lista glir ut til venstre slik den glir inn, og menyen og avspillingsboksen toner inn.
+
 ## v.15.2 – 1.1.2027
 Grått ark igjen, og setlista blir stående.
 - Mørk modus: arket er dempet grått igjen. Elfenben ble for gult.

@@ -458,7 +458,15 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
 #scrim,#lib{touch-action:none}
 #lib-scroll.still{touch-action:none}
 @keyframes slide{from{transform:translateX(-100%)}}
-@media (prefers-reduced-motion:reduce){#lib{animation:none}}
+/* it leaves the way it came: the panel slides out and the dim fades, and neither takes a tap on the way */
+#lib,#scrim{transition:translate .2s ease-in,opacity .2s ease-in,display .2s allow-discrete}
+#lib[hidden]{translate:calc(-100% - 40px);pointer-events:none}
+#scrim[hidden]{opacity:0;pointer-events:none}
+#scrim:active:not([hidden]){opacity:1}
+/* the menu and the playing box are small: they fade in under their buttons */
+@keyframes appear{from{opacity:0}}
+#more,#player{animation:appear .18s ease-out}
+@media (prefers-reduced-motion:reduce){#lib,#scrim{animation:none;transition:none}#lib,#more,#player{animation:none}}
 #scrim{position:fixed;left:0;right:0;top:var(--under,76px);bottom:0;z-index:19;width:100%;padding:0;border-radius:0;background:rgba(17,19,22,.34)}
 /* what is added, is added with the round button at the bottom of the list */
 .fab{position:absolute;right:18px;bottom:18px;z-index:3;width:64px;height:64px;min-height:64px;padding:0;border-radius:32px;background:var(--fill);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgba(17,19,22,.35)}
@@ -628,7 +636,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
-      <p class="note" id="version">Noteappen v.15.2 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
+      <p class="note" id="version">Noteappen v.15.3 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
       <p class="note">Notemotor: <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
     </div>
   </div>
@@ -3443,8 +3451,10 @@ function toolsButton(){
 const popped=()=>$('song').classList.toggle('popped',!$('more').hidden||!$('player').hidden);
 const closeMenu=()=>{$('more').hidden=true;$('more-open').setAttribute('aria-expanded','false');popped();};
 $('more-open').onclick=()=>{
-  const show=$('more').hidden;closePanels();
-  // one box at a time
+  const show=$('more').hidden;
+  // one box at a time: an open list goes back to the song first
+  if(show&&browsing())backToSong();
+  closePanels();
   if(show)foldPlayer();
   $('more').hidden=!show;$('more-open').setAttribute('aria-expanded',show);
   $('more-main').hidden=false;$('settings').hidden=true;popped();
@@ -4956,6 +4966,7 @@ function closePlayer(){
 // The headphones only bring the playing up and put it away: nothing that sounds is stopped but with «Stopp».
 // From the small bar they open the box; an open box folds to the bar while it plays, and closes when it is silent.
 $('play-open').onclick=()=>{
+  if(browsing()&&view.song)backToSong();
   if(!view.song)hint('Velg en låt først');
   else if(!play.open)openPlayer();
   else if(!play.full){play.full=true;closeMenu();playUi();layout();}
