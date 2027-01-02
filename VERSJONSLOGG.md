@@ -2,6 +2,12 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.17.1 – 2.1.2027
+«2 per takt» viser hvor neste akkord havner.
+- Takta deles i to på arket, og en liten sirkel står der neste akkord kommer. Sirkelen har også tatt over for «?» i raden med slag.
+- En pil til høyre for slagene går til neste takt. Trykk den når takta bare skal ha én akkord.
+- To like trykk er nå to akkorder.
+
 ## v.17 – 2.1.2027
 Raskere å skrive, og du velger akkordtegnene selv.
 - «2 per takt» over akkordtastene: akkordene havner på slag 1 og 3, takt etter takt. Samme akkord to ganger blir én akkord over hele takta. På en datamaskin går mellomrom da en halv takt.

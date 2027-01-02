@@ -2203,7 +2203,7 @@ async def correcting(browser, url, songs, shots):
     await cells.nth(3).click()
     await page.wait_for_timeout(500)
     empty = (await page.inner_text('#ed-where'), await cells.nth(3).get_attribute('aria-pressed'), await cells.nth(3).inner_text())
-    check('et trykk velger plassen mellom to slag', empty[0] == 'Slag 2-og' and empty[1] == 'true' and '?' in empty[2], empty)
+    check('et trykk velger plassen mellom to slag', empty[0] == 'Slag 2-og' and empty[1] == 'true' and await cells.nth(3).locator('b.ring').count() == 1, empty)
     await page.click('#ed-next')
     await page.wait_for_timeout(300)
     check('pila går videre derfra', await page.inner_text('#ed-where') == 'Slag 3', await page.inner_text('#ed-where'))
@@ -3080,6 +3080,33 @@ async def new_in_17(browser, url, songs, shots):
     await page.wait_for_timeout(1500)
     kept = await page.evaluate('jazzMarks')
     check('valget huskes på enheten', kept == {'maj': 'maj', 'half': 'ring', 'dim': 'dim'}, kept)
+
+    # the ring and the arrow of «2 per takt»
+    await to_list(page)
+    await page.click('#add-file')
+    await page.click('#new-chart')
+    await page.wait_for_timeout(500)
+    await page.locator('#chart-editor button', has_text='Opprett').click()
+    await page.wait_for_timeout(600)
+    await page.locator('#chart-editor button', has_text='2 per takt').click()
+    await page.wait_for_timeout(300)
+    marks = "[...document.querySelectorAll('#chart-editor [data-mark=next]')].map(m=>m.parentElement.getAttribute('aria-label'))"
+    bars = "document.querySelectorAll('#chart-editor [data-sheet] button[data-drag]').length"
+    arrow = page.locator('#chart-editor button[aria-label="Til neste takt"]')
+    await chart_press(page, 'C')
+    await page.wait_for_timeout(400)
+    got = [await page.evaluate(marks), await page.evaluate(bars), await page.locator('#chart-editor [data-ring]').count(),
+           await page.locator('#chart-editor button[aria-label="Ny takt etter valgt"]').count()]
+    check('mens slag 3 venter: én sirkel i takta og i raden, ingen tom takt etter og ingen «+»', got == [['Takt 1'], 1, 1, 0], got)
+    last = await page.locator('#chart-editor button[data-beat]').last.bounding_box()
+    beside = await arrow.bounding_box()
+    check('pila står til høyre for siste «og»', beside['x'] > last['x'] + last['width'] and abs(beside['y'] + beside['height'] - last['y'] - last['height']) < 2
+          and beside['x'] + beside['width'] <= 1440, [last, beside])
+    await page.screenshot(path=str(shots / 'v17-venter.png'))
+    await arrow.click()
+    await page.wait_for_timeout(400)
+    got = [await page.evaluate(marks), await page.evaluate("Skjema.state().parts[0].bars.map(b=>b.c.filter(Boolean).length)"), await page.evaluate('Skjema.state().cur.b')]
+    check('pila går til slag 1 i neste takt', got == [['Takt 2'], [1, 0], 1], got)
     check('ingen feil i konsollen', not errors, errors)
     await context.close()
 
