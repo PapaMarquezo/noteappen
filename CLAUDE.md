@@ -41,9 +41,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - After a change to the service worker or `local.js`, check that a refresh still brings the new version.
 - On a first visit the songs come first, then the engine, and the app's files are stored after that (`noteapp-warm`).
   Nothing large is started before the list is read. The first screen says «Henter låtene …» meanwhile.
-- «Tekst» on the chord sheet shows how each verse begins, under the chords (all the words stand under the notes):
-  off until asked for, kept for each song on the device. The verses are read in the order they are sung (repeats,
-  endings, D.S., coda); verses printed below follow. The lines of chords stay as they are.
+- The chord sheet has no words of the song under the chords: all the words stand under the notes. A «Tekst» switch
+  that showed how each verse begins was removed (v.16.4): scores write words in too many ways for it to be right.
 - A song from a newer MuseScore breaks its lines in the notes where it does in MuseScore, at the same size, and jazz
   chords are written as in the PDF: 7 and 9 in full size on the line, a large triangle.
 - Every page says what it is for: the notes of the owner's library «Notert av MAS-B – kun til eget bruk» (without a

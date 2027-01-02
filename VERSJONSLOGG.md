@@ -2,6 +2,9 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.16.4 – 2.1.2027
+- Bryteren «Tekst under akkordene» er tatt bort. All tekst står fortsatt under notene.
+
 ## v.16.3 – 2.1.2027
 Et eget akkordskjema kunne åpnes som en blank side.
 - Det skjedde når markøren sto på en tom takt til slutt da du trykket «Ferdig». Skjemaene som er rammet, åpnes nå.

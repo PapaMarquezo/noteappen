@@ -3599,13 +3599,6 @@ async def main(shots):
             check('trekant og ring tegnes store, andre navn står urørt',
                   seen['signs'] == ['\u25b37', '\u00b07', '\u00b0', 'omit3', 'm7'], seen)
 
-            cues = await page.evaluate("""cueWords([{head:'1.',lines:['Nå lyser alle stjerner','over tak og tun.']},
-                {head:'2.',lines:['Nå lyser alle stjerner','i stille kveld.']},{head:'3.',lines:['Så sover byen,','og fly som en']},
-                {head:'',lines:['Fugl, lag deg en vei.']},{head:'2.',lines:['men hvor hører du til,']},{head:'4.',lines:['Kom,','vær her hos oss.']}])
-                .map(v=>v.head+' '+v.lines.join('/'))""")
-            check('«Tekst» gir bare begynnelsen på hvert vers, uten biter og gjentakelser',
-                  cues == ['1. Nå lyser alle stjerner …', '3. Så sover byen …', '4. Kom, vær her hos oss …'], cues)
-
             alone = await page.evaluate("""hardBreaks([{},{},{jumpAway:false},{jumpAway:true},{},{codaStart:true}]
                 .map(b=>({labels:[],texts:[],instr:[],voltas:[],...b})))""")
             check('én takt mellom D.S. og coda får ikke en linje for seg', alone[4] is False and alone[5] is True, alone)
@@ -3781,52 +3774,19 @@ async def main(shots):
             low, pages, notes = await lowest('Testvise i F')
             check('en kort låt blir stående øverst', low < .4, low)
 
-            print('Ord under akkordene')
+            print('Ingen tekst under akkordene')
             await page.set_viewport_size({'width': 834, 'height': 1110})
             await add('sang')
             await add('salme')
-            said = """(async()=>{const{files}=await prepare(view.song.m,null);
-                return songWords(files['score.mscx']).map(v=>[v.head,v.lines.join(' ')]);})()"""
-
-            async def words_drawn():
-                svgs = await page.evaluate("Promise.all(view.pages.map(p=>fetch(p.querySelector('img').src).then(r=>r.text())))")
-                return sum(svg.count('class="Words"') for svg in svgs), len(svgs)
-
+            # a device where the text was switched on earlier: the words stay away
+            await page.evaluate("localStorage.setItem('noteapp-words',JSON.stringify(Object.fromEntries(songs.map(s=>[s.id,1]))))")
             await drawn('Sang med ord', 'chords')
             await page.click('#more-open')
-            check('«Tekst» finnes når noten har ord', await page.locator('#words').is_visible())
-            check('ordene er av til du slår dem på', (await words_drawn())[0] == 0)
-            await tool(page, '#words')
-            await settled(page)
-            await shot('15-ord')
-            got = await page.evaluate(said)
-            check('ordene står i den rekkefølgen de synges, delt i A og B',
-                  got == [['A', 'Her kommer vi og synger med.'], ['A', 'Der går de nå og ler av det.'],
-                          ['B', 'Så blir det natt, og vi går hjem.']], got)
-            count, pages = await words_drawn()
-            check('ordene tegnes under akkordene, på samme side', count >= 3 and pages == 1, (count, pages))
-            await page.click('#back')
-            await drawn('Sang med ord', 'chords')
-            check('valget huskes for sangen', (await words_drawn())[0] >= 3)
-            await tool(page, '#words')
-            await settled(page)
-            check('og kan slås av igjen', (await words_drawn())[0] == 0)
-            await page.click('#back')
-            await drawn('Salme med vers', 'chords')
-            await tool(page, '#words')
-            await settled(page)
-            await shot('15-salme')
-            got = await page.evaluate(said)
-            check('versene som er trykt under notene, følger etter det første, med nummer',
-                  [h for h, _ in got] == ['1.', '2.', '3.'] and got[1][1].startswith('Vinden blåser'), got)
-            lines = await page.evaluate("""(async()=>{const{files}=await prepare(view.song.m,null);
-                return songWords(files['score.mscx'])[0].lines;})()""")
-            check('første vers får like lange linjer som versene under',
-                  lines == ['Snøen faller', 'ned på byen,', 'lyset brenner', 'i vårt vindu.'], lines)
+            check('det finnes ingen knapp for tekst', await page.locator('#words').count() == 0)
+            svgs = await page.evaluate("Promise.all(view.pages.map(p=>fetch(p.querySelector('img').src).then(r=>r.text())))")
+            check('og ingen ord under akkordene', not any('class="Words"' in svg for svg in svgs) and len(svgs) == 1, len(svgs))
             await page.click('#back')
             await drawn('Lang vise', 'chords')
-            await page.click('#more-open')
-            check('uten ord i noten er det ingen «Tekst»-knapp', await page.locator('#words').is_hidden())
             await page.click('#back')
 
             print('Bunnlinje og filer som dras inn')
