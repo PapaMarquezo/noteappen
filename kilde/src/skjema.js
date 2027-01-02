@@ -43,6 +43,31 @@ function keyed(e,api){
 }
 // a screen to lay out for when there is none (the tests)
 const GEO={w:820,h:1180,wide:false,sheetX:40,sheetW:740,sheetH:1088,formX:60};
+// The measures of the chord keys, here and in the correcting of chords («Rediger akkorder»): one table, so that the
+// two keyboards are the same. «geo» is the screen as «screen» gives it.
+function measures(geo){
+  const ph=!!geo.phone,wide=!!geo.wide,low=ph&&(wide||geo.h<760);
+  const z=ph
+    ?{key:low?46:56,mod:low?40:44,row:low?40:44,act:low?46:56,head:low?36:40,beat:low?42:46,pad:low?8:10,gap:low?6:8,font:23,bass:40}
+    :{key:66,mod:48,row:48,act:66,head:34,beat:54,pad:14,gap:10,font:wide?21:27,bass:44};
+  return Object.assign(z,{side:ph?6:10,kgap:ph?8:10,rgap:ph?6:8,mgap:ph&&wide?6:8,modfont:ph?15:17,actfont:ph?13:15,ncfont:ph?17:19,
+    bassfont:wide||ph?19:24,acc:wide||ph?44:56});
+}
+// The screen as the keys see it: the room there is, and how much the whole is scaled.
+function screen(vw,vh,fine){
+  const wide=vw>vh*1.1,sheetW=740;
+  // with a mouse the eyes are further from the screen than from an iPad, and the hand is precise: a little smaller
+  const small=fine?.84:1;
+  // a phone, either way up (and any window that small): the keys and menus at their own size, only the sheet made smaller
+  if(vw<600||vh<500){
+    const panW=wide?Math.min(460,Math.max(400,Math.round(vw*.52))):0,seenW=wide?vw-panW-18:vw-12;
+    const k=Math.min(1,seenW/sheetW),formW=Math.min(wide?840:560,vw-12);
+    return{scale:1,geo:{w:vw,h:vh,wide,phone:true,k,panW,seenW:sheetW*k,sheetX:6,sheetW,sheetH:Math.round((vh-62-(wide?6:0))/k),formX:(vw-formW)/2,formW}};
+  }
+  const scale=small*(wide?Math.min(vw/1180,vh/800,1.3):Math.min(vw/820,vh/1100,1.3)),w=vw/scale,h=vh/scale;
+  const sheetX=Math.max(10,wide?(w-sheetW-420)/2:(w-sheetW)/2);
+  return{scale,geo:{w,h,wide,sheetX,sheetW,sheetH:h-92,formX:(w-700)/2}};
+}
 // time signatures: the ones on offer, the short bar that «2/4-takt» once gave, and which of them are counted in threes
 const METERS=['4/4','3/4','2/4','2/2','6/8','9/8','12/8','5/4'];
 const SHORT={'4/4':'2/4','3/4':'2/4','2/4':'3/4','6/8':'3/8'};
@@ -150,7 +175,7 @@ const MAL=`<div style="{{ rootStyle }}">
     <div data-sheet="1" style="{{ sheetStyle }}">
       <div style="position:relative">
       <div style="position:relative;height:92px">
-        <div style="position:absolute;left:0;top:14px;border:2px solid var(--ink);padding:2px 9px;font-family:Fortegn,Edwin,Georgia,serif;font-size:22px">{{ keyName }}</div>
+        <div style="position:absolute;left:0;top:14px;border:2px solid var(--ink);padding:0 9px;font-family:Fortegn,Edwin,Georgia,serif;font-size:22px;height:34px;box-sizing:border-box;display:flex;align-items:center"><span data-cap="1" style="display:block;line-height:1;text-box:trim-both cap alphabetic">{{ keyName }}</span></div>
         <div onClick="{{ openSetup }}" style="position:absolute;left:80px;right:80px;top:12px;text-align:center;font-family:Fortegn,Edwin,Georgia,serif;font-size:30px">{{ sheetTitle }}</div>
         <div style="position:absolute;right:0;top:61px;max-width:52%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-family:Fortegn,Edwin,Georgia,serif;font-size:15px">{{ composer }}</div>
         <sc-if value="{{ showTempo }}"><button onClick="{{ openTempo }}" style="{{ tempoStyle }}"><sc-if value="{{ hasNote }}"><svg aria-label="fjerdedel" width="11" height="21" viewBox="0 0 11 21" style="vertical-align:-3px"><ellipse cx="4.6" cy="17" rx="4.6" ry="3.5" transform="rotate(-20 4.6 17)" fill="currentColor"></ellipse><rect x="7.7" y="1" width="1.6" height="15.6" fill="currentColor"></rect></svg></sc-if><sc-if value="{{ hasDot }}">.</sc-if>{{ tempoShown }}</button></sc-if>
@@ -160,14 +185,14 @@ const MAL=`<div style="{{ rootStyle }}">
       <div data-part="{{ gr.p }}" style="display:flow-root">
       <sc-for list="{{ gr.lines }}" as="ln">
         <div style="{{ ln.style }}">
-          <sc-if value="{{ ln.hasMark }}"><span data-drag="{{ ln.markDrag }}" aria-label="{{ ln.markLabel }}" onClick="{{ ln.markTap }}" style="{{ ln.markStyle }}">{{ ln.mark }}</span></sc-if>
+          <sc-if value="{{ ln.hasMark }}"><span data-drag="{{ ln.markDrag }}" aria-label="{{ ln.markLabel }}" onClick="{{ ln.markTap }}" style="{{ ln.markStyle }}"><span data-cap="1" style="display:block;line-height:1;text-box:trim-both cap alphabetic">{{ ln.mark }}</span></span></sc-if>
           <sc-if value="{{ ln.isRefs }}"><span style="font-family:Fortegn,Edwin,Georgia,serif;font-style:italic;font-size:19px">Gjenta:</span></sc-if>
-          <sc-for list="{{ ln.refs }}" as="rf"><button data-drag="{{ rf.drag }}" onClick="{{ rf.tap }}" style="{{ rf.style }}">{{ rf.label }}</button></sc-for>
+          <sc-for list="{{ ln.refs }}" as="rf"><button data-drag="{{ rf.drag }}" onClick="{{ rf.tap }}" style="{{ rf.style }}"><span data-cap="1" style="display:block;line-height:1;text-box:trim-both cap alphabetic">{{ rf.label }}</span></button></sc-for>
           <sc-for list="{{ ln.bars }}" as="bar">
             <button data-work="{{ bar.work }}" data-drag="{{ bar.drag }}" aria-label="{{ bar.label }}" onClick="{{ bar.tap }}" onPointerDown="{{ bar.down }}" onPointerUp="{{ bar.up }}" onPointerLeave="{{ bar.up }}" onPointerCancel="{{ bar.up }}" onContextMenu="{{ bar.context }}" style="{{ bar.style }}">
               <sc-if value="{{ bar.text }}"><span style="{{ bar.textStyle }}">{{ bar.text }}</span></sc-if>
               <sc-if value="{{ bar.ending }}"><span style="position:absolute;left:2px;right:4px;top:-18px;height:15px;border-top:1.5px solid var(--ink);border-left:1.5px solid var(--ink);font-family:Fortegn,Edwin,Georgia,serif;font-size:14px;line-height:15px;padding-left:4px;text-align:left">{{ bar.ending }}</span></sc-if>
-              <sc-if value="{{ bar.keyBox }}"><span style="{{ bar.keyStyle }}">{{ bar.keyBox }}</span></sc-if>
+              <sc-if value="{{ bar.keyBox }}"><span style="{{ bar.keyStyle }}"><span data-cap="1" style="display:block;line-height:1;text-box:trim-both cap alphabetic">{{ bar.keyBox }}</span></span></sc-if>
               <sc-if value="{{ bar.stop }}"><span style="position:absolute;left:50%;transform:translateX(-50%);top:-16px;line-height:15px;font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:15px">Stopp</span></sc-if>
               <sc-if value="{{ bar.times }}"><span style="position:absolute;right:7px;top:-16px;line-height:15px;font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:15px">{{ bar.times }}</span></sc-if>
               <sc-if value="{{ bar.sigTop }}"><span style="{{ bar.sigStyle }}">{{ bar.sigTop }}<br>{{ bar.sigBottom }}</span></sc-if>
@@ -241,11 +266,11 @@ const MAL=`<div style="{{ rootStyle }}">
         <sc-if value="{{ plainPads }}"><button aria-label="Pause" onClick="{{ pause }}" style="{{ pauseStyle }}"><svg aria-hidden="true" width="12" height="26" viewBox="0 0 14 30"><path d="M3 3l7 8.5c-3 2.5 -3 5.5 .5 9.5c-4.5 -1.5 -7 1 -4 6c-5.5 -4 -5 -9 0 -9l-3 -4c3 -2.5 3 -5 -.5 -11z" fill="currentColor"></path></svg><sc-if value="{{ pauseWord }}"><span>Pause</span></sc-if></button></sc-if>
         <sc-if value="{{ plainPads }}"><button aria-label="N.C., ingen akkord" onClick="{{ noChord }}" style="{{ ncStyle }}">N.C.</button></sc-if>
         <sc-if value="{{ writing }}"><button onClick="{{ again }}" style="{{ againStyle }};color:{{ againInk }}"><svg aria-hidden="true" width="20" height="18" viewBox="0 0 26 24"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg>Som forrige</button></sc-if>
-        <button onClick="{{ undo }}" style="{{ rowKey }};margin-left:auto;color:{{ undoInk }}">↶ Angre</button>
+        <button onClick="{{ undo }}" style="{{ undoStyle }};color:{{ undoInk }}">↶ Angre</button>
       </div>
       <div style="{{ actsStyle }}">
-        <button aria-label="Ny del" onClick="{{ padPart }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><b style="color:var(--blue);font-size:21px">+</b><span style="{{ boxed }}">B</span></span><span>Ny del</span></button>
-        <button aria-label="Flytt" onClick="{{ toOrder }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><span style="{{ boxed }}">A</span><span style="color:var(--blue);font-size:17px">⇄</span><span style="{{ boxed }}">B</span></span><span>Flytt</span></button>
+        <button aria-label="Ny del" onClick="{{ padPart }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><b style="color:var(--blue);font-size:21px">+</b><span style="{{ boxed }}"><span data-cap="1" style="display:block;line-height:1;text-box:trim-both cap alphabetic">B</span></span></span><span>Ny del</span></button>
+        <button aria-label="Flytt" onClick="{{ toOrder }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><span style="{{ boxed }}"><span data-cap="1" style="display:block;line-height:1;text-box:trim-both cap alphabetic">A</span></span><span style="color:var(--blue);font-size:17px">⇄</span><span style="{{ boxed }}"><span data-cap="1" style="display:block;line-height:1;text-box:trim-both cap alphabetic">B</span></span></span><span>Flytt</span></button>
         <button aria-label="Takten" onClick="{{ barMenu }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><svg width="46" height="24" viewBox="0 0 46 24"><path d="M2 2V22M44 2V22" stroke="currentColor" stroke-width="2"></path><rect x="10" y="4" width="26" height="16" rx="5" style="fill:var(--tint);stroke:var(--blue)" stroke-width="1.8"></rect><circle cx="17" cy="12" r="1.9" style="fill:var(--blue)"></circle><circle cx="23" cy="12" r="1.9" style="fill:var(--blue)"></circle><circle cx="29" cy="12" r="1.9" style="fill:var(--blue)"></circle></svg></span><span>Takten</span></button>
         <button aria-label="Toneart" onClick="{{ padShift }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><span style="font-family:Fortegn,Edwin,Georgia,serif;font-size:23px">♭♯</span></span><span>Toneart</span></button>
         <button aria-label="Taktart" onClick="{{ padMeter }}" style="{{ actStyle }}"><span aria-hidden="true" style="{{ iconRow }}"><span style="font-family:Fortegn,Edwin,Georgia,serif;font-weight:700;font-size:15px;line-height:13px;text-align:center">3<br>4</span></span><span>Taktart</span></button>
@@ -1838,13 +1863,11 @@ class Arket {
     // little height. «z» are the measures of the keys.
     const ph = !!g.phone, low = ph && (g.wide || g.h < 760), k = g.k || 1, top = ph ? 62 : 82;
     const edge = ph ? g.sheetX + g.seenW : g.sheetX + g.sheetW, middle = ph ? g.sheetX + g.seenW / 2 : g.sheetX + g.sheetW / 2;
-    const z = ph
-      ? { key: low ? 46 : 56, mod: low ? 40 : 44, row: low ? 40 : 44, act: low ? 46 : 56, head: low ? 36 : 40, beat: low ? 42 : 46, pad: low ? 8 : 10, gap: low ? 6 : 8, font: 23, bass: 40 }
-      : { key: 66, mod: 48, row: 48, act: 66, head: 34, beat: 54, pad: 14, gap: 10, font: g.wide ? 21 : 27, bass: 44 };
+    const z = measures(g);
     const fineNow = !!atWork && this.fine(atWork);
     // lying, with two rows of 16ths, everything is a little lower, so that the row at the foot is still there
     if (low && fineNow) Object.assign(z, { key: 42, mod: 38, row: 38, act: 44, head: 34, beat: 36 });
-    const phonePad = () => 2 * z.pad + (z.head + 16 + (fineNow ? 2 * z.beat + 5 : z.beat)) + (d.bass ? Math.max(3 * z.bass + 10, 2 * z.key + 8) : 2 * z.key + 8) + (2 * z.mod + 8) + z.row + (z.act + 11) + 4 * z.gap;
+    const phonePad = () => 2 * z.pad + (z.head + 16 + (fineNow ? 2 * z.beat + 5 : z.beat)) + (d.bass ? Math.max(3 * z.bass + 10, 2 * z.key + 8) : 2 * z.key + 8) + (2 * z.mod + 8) + z.row + (z.act + 1 + z.gap) + 4 * z.gap;
     const padH = ordering ? (ph ? 72 : 84) : ph ? Math.min(phonePad(), g.h - 130) : fineNow ? 547 : 488;
     const lineAim = editing && !ordering && d.parts.length ? (d.slot !== null ? lineTops[d.cur.p + ':' + d.cur.b] : aimY) || 0 : 0;
     const toBar = d.adv && d.parts.length ? this.target() : d.cur;
@@ -2155,10 +2178,11 @@ class Arket {
       plainPads: !d.bass && !others,
       pauseWord: !g.wide && g.w >= 600,
       pauseStyle: 'height:' + z.row + 'px;min-width:0;padding:0;border-radius:12px;background:var(--key);display:flex;align-items:center;justify-content:center;gap:8px',
-      againStyle: 'height:' + z.row + 'px;min-width:0;padding:0;border-radius:12px;background:var(--key);display:flex;align-items:center;justify-content:center;gap:' + (ph ? 6 : 8) + 'px;white-space:nowrap;' + (ph ? 'font-size:15px;' : ''),
+      againStyle: 'height:' + z.row + 'px;min-width:0;padding:0;border-radius:12px;background:var(--key);display:flex;align-items:center;justify-content:center;gap:' + (ph || g.wide ? 5 : 8) + 'px;' + (ph || g.wide ? 'font-size:' + (ph ? 15 : 16) + 'px;line-height:16px;text-align:left' : 'white-space:nowrap'),
       rowKey: 'height:' + z.row + 'px;padding:0 14px;border-radius:12px;background:var(--key);white-space:nowrap;' + (ph ? 'font-size:15px;' : ''),
+      undoStyle: 'height:' + z.row + 'px;min-width:0;border-radius:12px;background:var(--key);white-space:nowrap;' + (ph ? 'font-size:15px;' : '') + (!d.bass && !others ? 'padding:0' : 'padding:0 14px;margin-left:auto'),
       nextRow: !d.bass && !others
-        ? 'display:grid;gap:' + (ph ? 6 : 8) + 'px;grid-template-columns:' + (g.wide || ph ? 'minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.5fr) minmax(0,1.1fr)' : 'repeat(4,minmax(0,1fr))')
+        ? 'display:grid;gap:' + z.rgap + 'px;grid-template-columns:repeat(4,minmax(0,1fr))'
         : 'display:flex;align-items:center;gap:' + (ph ? 8 : 10) + 'px;min-height:' + z.row + 'px',
       // beside the sheet each group has its own line (signs, endings, the rest); below it they share one
       // m 7 maj7 sus4 · 6 add9 / bass Flere: one line, two on a phone and in the panel beside the sheet
@@ -2214,7 +2238,9 @@ class Arket {
       askStyle: 'position:absolute;left:' + (g.w - Math.min(360, g.w - 24)) / 2 + 'px;top:' + Math.max(ph ? 40 : 90, g.h / 2 - 160) + 'px;width:' + Math.min(360, g.w - 24) + 'px;box-sizing:border-box;background:var(--card);border-radius:22px;box-shadow:0 14px 44px rgba(17,19,22,.34);padding:20px;display:flex;flex-direction:column;gap:18px',
       heading: d.title || this.ctx.untitled || 'Ny låt',
       // the title ends before «Endre låt», which on a phone is the pencil alone
-      headRoom: 'padding:0 ' + (editing ? (ph ? '46px' : '138px') : ph ? '8px' : '16px') + ' 0 ' + (ph ? '8px' : '16px'),
+      // (beside the keys on a small phone lying down there is no room for it: «Ferdig» would go under the keys. The
+      // title on the sheet opens «Endre låt» there.)
+      headRoom: ph && g.wide && g.seenW < 300 ? 'padding:0;visibility:hidden' : 'padding:0 ' + (editing ? (ph ? '46px' : '138px') : ph ? '8px' : '16px') + ' 0 ' + (ph ? '8px' : '16px'),
       headSize: ph ? 'font-size:17px' : 'font-size:19px',
       topBar: 'position:absolute;display:flex;' + (ph ? 'left:6px;right:' + (g.wide ? g.w - edge : 6) + 'px;top:6px;height:50px;gap:6px' : 'left:10px;right:10px;top:10px;height:62px;gap:10px'),
       topGroup: 'background:var(--card);border-radius:31px;display:flex;align-items:center;box-shadow:0 2px 10px rgba(17,19,22,.12);' + (ph ? 'gap:2px;padding:0 4px' : 'gap:4px;padding:0 8px'),
@@ -2722,22 +2748,9 @@ function resume(saved){
   return state;
 }
 function fit(){
-  const vw=window.innerWidth,vh=window.innerHeight,wide=vw>vh*1.1;
-  // with a mouse the eyes are further from the screen than from an iPad, and the hand is precise: a little smaller
-  const small=window.matchMedia?.('(hover:hover) and (pointer:fine)').matches?.84:1;
-  const sheetW=740;
-  // a phone, either way up (and any window that small): the keys and menus at their own size, only the sheet made smaller
-  if(vw<600||vh<500){
-    const panW=wide?Math.min(460,Math.max(400,Math.round(vw*.52))):0,seenW=wide?vw-panW-18:vw-12;
-    const k=Math.min(1,seenW/sheetW),formW=Math.min(wide?840:560,vw-12);
-    now.scale=1;now.geo={w:vw,h:vh,wide,phone:true,k,panW,seenW:sheetW*k,sheetX:6,sheetW,sheetH:Math.round((vh-62-(wide?6:0))/k),formX:(vw-formW)/2,formW};
-    now.root.style.cssText='position:absolute;left:0;top:0';
-    return;
-  }
-  const scale=small*(wide?Math.min(vw/1180,vh/800,1.3):Math.min(vw/820,vh/1100,1.3)),w=vw/scale,h=vh/scale;
-  const sheetX=Math.max(10,wide?(w-sheetW-420)/2:(w-sheetW)/2);
-  now.scale=scale;now.geo={w,h,wide,sheetX,sheetW,sheetH:h-92,formX:(w-700)/2};
-  now.root.style.cssText=`position:absolute;left:0;top:0;transform-origin:0 0;transform:scale(${scale})`;
+  const{scale,geo}=screen(window.innerWidth,window.innerHeight,window.matchMedia?.('(hover:hover) and (pointer:fine)').matches);
+  now.scale=scale;now.geo=geo;
+  now.root.style.cssText='position:absolute;left:0;top:0'+(geo.phone?'':`;transform-origin:0 0;transform:scale(${scale})`);
 }
 function paint(){
   const{root,arket,geo}=now,asked=root.querySelector('input[maxlength="20"]');
@@ -2813,6 +2826,6 @@ function close(){
 // a message on the chart itself, while it is open
 const tell=text=>now&&now.arket.set({toast:text,canUndo:false,keep:null});
 
-const Skjema={Arket,keyed,isChord,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
+const Skjema={Arket,keyed,measures,screen,isChord,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
 if(typeof module!=='undefined')module.exports=Skjema;else window.Skjema=Skjema;
 })();

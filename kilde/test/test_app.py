@@ -3031,6 +3031,94 @@ async def new_in_13(browser, url, songs, shots):
     await context.close()
 
 
+async def same_keys(browser, url, songs, shots):
+    """tastaturet i akkordskjemaet og i «Rediger akkorder» er det samme: samme mål og samme plass, på alle enheter"""
+    errors = []
+    # the keys the two have in common: where each stands, how large it is and how large its letters are
+    read = """sels=>Object.fromEntries(Object.entries(sels).map(([name,sel])=>[name,[...document.querySelectorAll(sel)]
+        .filter(b=>b.offsetParent&&!b.closest('[data-sheet]')).map(b=>{const r=b.getBoundingClientRect();
+        return[r.x,r.y,r.width,r.height,parseFloat(getComputedStyle(b).fontSize)*(b.closest('#chart-editor')?Skjema.screen(innerWidth,innerHeight,matchMedia('(hover:hover) and (pointer:fine)').matches).scale:1)]})]))"""
+    chart = {'akkordene': '#chart-editor [data-pads] button', 'slagene': '#chart-editor button[data-beat]',
+             'endelsene': '#chart-editor [data-mods] button', 'N.C.': '#chart-editor button[aria-label^="N.C."]',
+             'lyd': '#chart-editor button[aria-label="Lyd på akkordene"]'}
+    fixing = {'akkordene': '#ed-keys button', 'slagene': '#ed-beats button', 'endelsene': '#ed-mods button',
+              'N.C.': '#ed-nc', 'lyd': '#ed-sound'}
+    sizes = [(834, 1110, 'iPad'), (1180, 820, 'iPad liggende'), (402, 812, 'telefon'), (874, 402, 'telefon liggende'),
+             (375, 647, 'liten telefon'), (667, 375, 'liten telefon liggende')]
+    for width, height, name in sizes:
+        got = {}
+        for which in ('skjema', 'retting'):
+            context = await browser.new_context(viewport={'width': width, 'height': height}, has_touch=True, service_workers='block')
+            page = await context.new_page()
+            page.on('pageerror', lambda e: errors.append(str(e)))
+            await page.goto(url)
+            await page.wait_for_timeout(1500)
+            if which == 'skjema':
+                await to_list(page)
+                await page.click('#add-file')
+                await page.click('#new-chart')
+                await page.wait_for_timeout(500)
+                await page.locator('#chart-editor button', has_text='Opprett').click()
+                await page.wait_for_timeout(600)
+                await chart_press(page, 'C')
+                await page.wait_for_timeout(500)
+                got[which] = await page.evaluate(read, chart)
+                got['fra-' + which] = await page.evaluate("document.querySelector('#chart-editor [data-pads]').parentElement.getBoundingClientRect().y")
+                # the buttons at the top are in sight and can be hit: the keys never lie over them
+                got['topp'] = await page.evaluate("""()=>['Avbryt','Ferdig'].map(t=>{const b=[...document.querySelectorAll('#chart-editor button')]
+                    .find(b=>b.offsetParent&&b.textContent.trim()===t),r=b.getBoundingClientRect();
+                    return[t,b.contains(document.elementFromPoint(r.right-6,r.y+r.height/2))]})""")
+                got['angre'] = await page.evaluate("""()=>[...document.querySelectorAll('#chart-editor button')]
+                    .filter(b=>b.offsetParent&&!b.closest('[data-sheet]')&&/Pause|N\\.C\\.|Som forrige|Angre/.test(b.textContent+b.getAttribute('aria-label')))
+                    .map(b=>{const r=b.getBoundingClientRect();return[r.x,r.y,r.width,b.scrollWidth<=b.clientWidth+1]})""")
+                got['bokstaver'] = await page.evaluate("""()=>[...document.querySelectorAll('#chart-editor [data-cap]')].filter(e=>e.offsetParent).map(e=>{
+                    const a=e.getBoundingClientRect(),b=e.parentElement.getBoundingClientRect();
+                    return[e.textContent,+((a.top+a.bottom-b.top-b.bottom)/2).toFixed(2),+(a.height*e.parentElement.offsetHeight/b.height/parseFloat(getComputedStyle(e).fontSize)).toFixed(2)]})""")
+            else:
+                await page.set_input_files('#file', str(songs / 'dur.mscz'))
+                await page.wait_for_function('songs.length==1', timeout=120000)
+                await settled(page)
+                await page.click('#m-chords')
+                await settled(page)
+                await page.evaluate("$('edit').click()")
+                await page.wait_for_timeout(1500)
+                if not await page.locator('#editor').is_visible():
+                    await page.mouse.click(*await page.evaluate("""()=>{const info=infoNow(),h=info.hits[0][0],c=h.chords[0],fit=fitOf(info.page),
+                        r=view.pages[0].getBoundingClientRect();return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}"""))
+                    await page.wait_for_timeout(800)
+                await page.wait_for_timeout(1500)
+                got[which] = await page.evaluate(read, fixing)
+                got['fra-' + which] = await page.evaluate("$('editor').getBoundingClientRect().y")
+                got['rad'] = await page.evaluate("""()=>['ed-nc','ed-undo'].map(id=>{const r=$(id).getBoundingClientRect();return[r.x,r.y,r.width]})""")
+                got['piler'] = await page.evaluate("""()=>['ed-sound','ed-prev','ed-next'].map(id=>{const r=$(id).getBoundingClientRect();return[r.x,r.y]})""")
+            await page.screenshot(path=str(shots / f'lik-{which}-{width}.png'))
+            await context.close()
+        a, b = got['skjema'], got['retting']
+        # beside the sheet each keyboard begins level with its own sheet (a few points apart): counted from its top
+        lower = got['fra-retting'] - got['fra-skjema'] if width > height else 0
+        check(f'{name}: tastaturet begynner omtrent like høyt', abs(got['fra-retting'] - got['fra-skjema']) <= 12,
+              (got['fra-skjema'], got['fra-retting']))
+        b = {part: [[x, y - lower] + rest for x, y, *rest in rows] for part, rows in b.items()}
+        for part in chart:
+            # (the sound button has «16-deler» beside it in the one and ‹ › in the other: its place along the line differs)
+            off = [(i, [round(v) for v in x], [round(v) for v in y]) for i, (x, y) in enumerate(zip(a[part], b[part]))
+                   if any(abs(m - n) > 3 for m, n in list(zip(x, y))[1 if part == 'lyd' else 0:])]
+            check(f'{name}: {part} er like store og står på samme plass i de to', len(a[part]) == len(b[part]) > 0 and not off,
+                  (len(a[part]), len(b[part]), off[:3]))
+        row = got['angre']
+        check(f'{name}: pause, N.C., «Som forrige» og «Angre» er like brede, og ordene får plass',
+              len(row) == 4 and max(r[2] for r in row) - min(r[2] for r in row) < 1.5 and all(r[3] for r in row), row)
+        check(f'{name}: N.C. og «Angre» på samme plass i «Rediger akkorder»',
+              all(abs(x[0] - y[0]) <= 3 and abs(x[1] - y[1]) <= 3 and abs(x[2] - y[2]) <= 3 for x, y in zip([row[1], row[3]], [[x, y - lower, w] for x, y, w in got['rad']])), (row, got['rad']))
+        sound, before, after = got['piler']
+        check(f'{name}: ‹ › ved lydknappen', abs(before[1] - sound[1]) < 2 and abs(after[1] - sound[1]) < 2 and sound[0] < before[0] < after[0], got['piler'])
+        check(f'{name}: «Avbryt» og «Ferdig» er fri for tastaturet', all(free for _, free in got['topp']), got['topp'])
+        # Edwin sets its capitals high in the line: a letter in a ring or a box is centred by its own height
+        check(f'{name}: bokstavene står midt i ringen eller boksen', len(got['bokstaver']) >= 3
+              and all(abs(off) <= 1 and .6 < tall < .85 for _, off, tall in got['bokstaver']), got['bokstaver'])
+    check('ingen feil', not errors, errors)
+
+
 async def new_in_16(browser, url, songs, shots):
     """v.16: de sju akkordene i tonearten på tastene, og et eget oppsett i full størrelse på telefon"""
     errors = []
@@ -3878,6 +3966,8 @@ async def main(shots):
             await new_in_15(browser, url, songs, shots)
             print('Nytt i v.16')
             await new_in_16(browser, url, songs, shots)
+            print('Samme tastatur i de to')
+            await same_keys(browser, url, songs, shots)
             print('Eksempellåtene på testadressen')
             await example_songs(browser, url, songs, shots)
 

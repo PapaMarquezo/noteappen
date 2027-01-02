@@ -280,7 +280,14 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   correcting alike: in C `C F G Am / Dm Em Hm7♭5`, in A minor `Am Dm E G / C F Hm7♭5` (`pads` in `skjema.js`,
   `DIATONIC` in `app/index.html`). No chord from outside the key has a key of its own.
 - From the top, on every device: where (text, sound, «16-deler», the beats), which chord, the endings, what else can
-  stand on the beat (Pause, N.C., «Som forrige», «Angre»; while correcting ‹ ›, N.C., «Angre»), and last the form.
+  stand on the beat (Pause, N.C., «Som forrige», «Angre», four of the same width), and last the form.
+- The keyboard of the chart editor and of «Rediger akkorder» is the same one to look at: same measures and same places.
+  The measures are in one table (`measures` and `screen` in `skjema.js`), which the correcting takes as CSS variables
+  (`sizeKeys`, `--k-…`): change a size there, never in the CSS of the one. While correcting, the places of Pause and
+  «Som forrige» are empty, and ‹ › stand by the sound button, where the editor has «16-deler». `same_keys` in
+  `test_app.py` compares the two on six screen sizes. Show both when one of them is sketched.
+- A letter in a ring or a box stands in the middle of it: Edwin sets its capitals high in the line, so the letter is
+  in a span of its own with `text-box:trim-both cap alphabetic` (`data-cap`).
 - A phone (narrower than 600 px or lower than 500 px) has the same things in the same order at their own size: only
   the sheet is made smaller (`fit` in `skjema.js`), never the keys or menus. Lying down, the keys stand beside the
   sheet with the whole height, and the new chart form stands in two columns. Chord keys are at least 44 px high.

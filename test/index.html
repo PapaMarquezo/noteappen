@@ -294,22 +294,34 @@ button.icon svg{display:block}
 .keys .lab{width:2.6em;align-self:center;font-size:13px;color:var(--soft)}
 .panel>*{flex:none}
 .panel.side{left:auto;top:8px;bottom:8px;max-height:none;margin:0}
-.panel.pad{background:var(--card);border:0;border-radius:24px;box-shadow:0 2px 18px rgba(17,19,22,.3);padding:12px 14px 14px;gap:9px;max-height:88%}
+/* The measures are those of the chart editor: «sizeKeys» sets them from the one table in skjema.js, so that the two
+   keyboards are the same on every device. Change a measure there, never here. */
+.panel.pad{background:var(--card);border:0;border-radius:var(--k-radius);box-shadow:0 2px 18px rgba(17,19,22,.3);padding:var(--k-pad);gap:var(--k-gap);max-height:88%}
+.panel.pad:not(.side){left:var(--k-side);right:var(--k-side);max-width:none}
+.panel.pad:not(.side):not(.top){bottom:var(--k-side)}
 .panel.pad.side{max-height:none}
 .pad .pad-top{display:flex;align-items:center;gap:8px}
 .pad button{background:var(--key);border-radius:12px;padding:0 12px;white-space:nowrap}
 .pad-head{display:flex;align-items:center;gap:8px}
-.pad-head #ed-sound{flex:none;width:56px;padding:0;display:flex;align-items:center;justify-content:center}
-/* the line under the endings: a quarter each, as in the chart editor; for another note or a bass it holds the way back */
-.pad-row>button{flex:1 1 0;min-width:0;padding:0}
-.pad-row>#ed-prev,.pad-row>#ed-next{font-size:24px}
-.pad .pad-row>#ed-nc{font:400 21px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+/* the beats stand as close under their line as in the chart editor */
+#editor>#ed-beats{margin-top:calc(6px * var(--k-u) - var(--k-gap))}
+.pad-head button{flex:none;min-height:0;height:var(--k-head);padding:0;display:flex;align-items:center;justify-content:center}
+.pad-head #ed-sound{width:calc(44px * var(--k-u))}
+.pad-head #ed-prev,.pad-head #ed-next{width:calc(52px * var(--k-u));font-size:calc(24px * var(--k-u))}
+/* the line under the endings, as in the chart editor: four of the same width, N.C. second and «Angre» last (where
+   the editor has the rest and «Som forrige» there is nothing here). For another note or a bass it holds the way back. */
+.pad .pad-row{gap:var(--k-rgap);min-height:var(--k-row)}
+.pad .pad-row:has(>#ed-nc:not([hidden])){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pad .pad-row>button{min-width:0;min-height:0;height:var(--k-row);font-size:var(--k-modfont)}
+.pad .pad-row>#ed-nc{grid-column:2;padding:0;font:400 var(--k-ncfont)/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad .pad-row>#ed-undo{grid-column:4;margin-left:auto}
+.pad .pad-row:has(>#ed-nc:not([hidden]))>#ed-undo{margin-left:0;padding:0}
+.pad .pad-row>#ed-undo:disabled{opacity:1;color:var(--faint)}
 .pad-row>[hidden]{display:none}
-.pad .pad-row>#ed-back,.pad .pad-row>#ed-undo{flex:none;padding:0 14px}
-.pad .pad-row:has(#ed-nc:not([hidden]))>#ed-undo{flex:1 1 0;padding:0}
 .pad-where{flex:1;min-width:0;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
-#editor>.pad-head{flex:none;min-height:44px;padding:0 2px}
-#editor .pad-row>#ed-undo{margin-left:auto}
+#editor>.pad-head{flex:none;min-height:var(--k-head);padding:0}
+/* the same columns as in the chart editor */
+.pad:not(.side) #ed-mods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) repeat(2,minmax(0,1.3fr))}
 /* beside the sheet the keys are narrow: the endings stand in two lines of four */
 .pad.side #ed-mods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 /* the list of changes has its name and «Ferdig» on one line */
@@ -322,44 +334,20 @@ button.icon svg{display:block}
 /* the keys lie over the row under the sheet: nothing of it sticks out beside them */
 body:has(:is(#editor,#fixes):not([hidden]):not(.side)) :is(#edit-row,#tools){visibility:hidden}
 /* a phone: the beats in two rows, and the long names fit their keys */
-@media(max-width:599px){#ed-beats>div{flex-basis:calc(50% - 3px)}.pad .pad-top{gap:6px}.pad .pad-head #ed-sound{width:48px}.panel.pad #ed-keys button{height:52px;font-size:20px !important;letter-spacing:-.3px}.panel.pad #ed-beats button{height:46px}.panel.pad #ed-acts button{height:56px}.pad #ed-mods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}}
-/* a phone lying down: little height, so the keys are lower, and stand beside the sheet with the whole height */
+@media(max-width:599px){#ed-beats>div{flex-basis:calc(50% - 3px)}.pad .pad-top{gap:6px}.pad:not(.side) #ed-mods{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* a phone lying down: the keys stand beside the sheet with the whole height */
 @media(max-height:500px) and (orientation:landscape){
-.panel.pad{gap:6px;padding:8px 10px 10px}
-.panel.pad #ed-keys button{height:46px;font-size:21px}
-.panel.pad #ed-beats button{height:42px}
-.pad .pad-row>button{min-height:40px;height:40px}
-.panel.pad #ed-acts{padding-top:6px}
-.panel.pad #ed-acts button{height:48px;font-size:13px;gap:1px}
-#editor>.pad-head{min-height:36px}
-.pad .pad-head #ed-sound{min-height:36px;height:36px}
-#ed-mods{gap:6px}
-.panel.pad #ed-mods .pair{height:40px}
-.panel.pad #ed-mods .pair button{min-height:34px;height:34px}
-.panel.pad #ed-mods>button{min-height:40px;height:40px;font-size:15px}
 .panel.pad.side #ed-mods{grid-template-columns:minmax(0,2fr) repeat(5,minmax(0,1fr)) repeat(2,minmax(0,1.4fr))}
-.panel.pad.side #ed-acts{bottom:-10px;margin-bottom:-10px;padding-bottom:10px}
 #song.dock .top{margin-right:var(--dock-r);flex-wrap:wrap;justify-content:space-between}
 #song.dock .top .pill.name{display:none}
 #song.dock .top .seg button{padding:0 9px;font-size:15px}
 #song.dock #done-edit{padding:0 12px}
 #song.dock .top button.icon{width:40px}
 }
-/* a low phone held upright: lower keys, as in the chart editor */
-@media(max-width:599px) and (max-height:759px){
-.panel.pad{gap:6px;padding:8px 10px 10px}
-.panel.pad #ed-keys button{height:46px}
-.panel.pad #ed-beats button{height:42px}
-.pad .pad-row>button{min-height:40px;height:40px}
-.panel.pad #ed-acts button{height:48px}
-.panel.pad #ed-mods .pair{height:40px}
-.panel.pad #ed-mods .pair button{min-height:34px;height:34px}
-.panel.pad #ed-mods>button{min-height:40px;height:40px}
-}
-.panel.pad #ed-keys button.other{font-size:14px!important;letter-spacing:0}
+.panel.pad #ed-keys button.other{font-size:14px;letter-spacing:0;gap:2px;padding:0 2px}
 .pad button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
-#ed-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.pad #ed-keys button{min-width:0;height:64px;padding:0;border-radius:14px;background:var(--shade1);font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+#ed-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--k-kgap)}
+.pad #ed-keys button{min-width:0;min-height:0;height:var(--k-key);padding:0;border-radius:14px;background:var(--shade1);font:400 var(--k-font)/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad #ed-keys button.other{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--key);font-size:14px;line-height:15px;white-space:normal}
 /* a long name is made smaller in a narrow key, never cut */
 .pad #ed-keys button{container-type:inline-size}
@@ -370,13 +358,13 @@ body:has(:is(#editor,#fixes):not([hidden]):not(.side)) :is(#edit-row,#tools){vis
 .pad #ed-keys.notes button.black{grid-row:1;background:var(--key)}
 #editor .pad-top{flex-wrap:wrap}
 .pad #ed-acc{display:flex;gap:3px;background:var(--key);border-radius:14px;padding:3px}
-.pad #ed-acc button{width:56px;height:38px;min-height:38px;padding:0;border-radius:11px;background:transparent;font:400 24px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad #ed-acc button{width:var(--k-acc);height:calc(var(--k-row) - 6px);min-height:0;padding:0;border-radius:11px;background:transparent;font:400 24px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad #ed-acc button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
 .pad #ed-acc[hidden],.pad #ed-back[hidden]{display:none}
 .pad #ed-bassline{display:flex;align-items:center;gap:12px;min-width:0;color:var(--blue)}
 .pad #ed-bassline[hidden]{display:none}
 #ed-basskeys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-.pad #ed-basskeys button{min-width:0;height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--tint2);font:700 22px/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad #ed-basskeys button{min-width:0;min-height:0;height:var(--k-bass);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--tint2);font:700 var(--k-bassfont)/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad #ed-basskeys button.acc{background:var(--tint);font-weight:400}
 .pad #ed-basskeys button.tone{box-shadow:inset 0 0 0 2px var(--blue)}
 #ed-basskeys small{font-size:12px;line-height:12px;color:var(--blue)}
@@ -400,26 +388,26 @@ html.typing-chord #chart-editor [data-menu]>:first-child,html.typing-chord #char
 #ed-type{display:flex;gap:8px}
 #ed-use{flex:none;padding:0 18px;border-radius:12px;background:var(--fill);color:#fff;font-weight:700}
 #ed-type input{flex:1;min-width:0;height:48px;box-sizing:border-box;border:2px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px}
-#ed-mods{display:flex;flex-wrap:wrap;gap:8px}
+#ed-mods{display:flex;flex-wrap:wrap;gap:var(--k-mgap)}
 /* «Dur | m», the two in one track; the one that holds is white */
-#ed-mods .pair{flex:1.3 1 0;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;height:48px;border-radius:14px;background:var(--key)}
-.pad #ed-mods .pair button{min-height:42px;height:42px;border-radius:11px;background:transparent;color:var(--soft)}
-.pad #ed-mods .pair button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
-.pad #ed-mods button{flex:1 1 0;min-width:0;padding:0}
+#ed-mods .pair{flex:1.3 1 0;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;height:var(--k-mod);border-radius:14px;background:var(--key)}
+.pad #ed-mods .pair button{min-height:0;height:calc(var(--k-mod) - 6px);border-radius:11px;background:transparent;color:var(--soft);font-size:17px}
+.pad #ed-mods .pair button[aria-pressed="true"]{background:var(--lift);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
+.pad #ed-mods button{flex:1 1 0;min-width:0;min-height:0;height:var(--k-mod);padding:0;font-size:var(--k-modfont)}
 .pad #ed-mods button.wide{flex-grow:1.3}
 .pad #ed-mods button.maj{font-family:Trekant,'Atkinson Hyperlegible',system-ui,sans-serif}
-#ed-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--desk);padding-top:10px}
+#ed-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--k-rgap);border-top:1px solid var(--desk);padding-top:var(--k-gap)}
 /* on a low screen beside the sheet, «Fjern» stays in sight while the keys are scrolled */
-.pad.side #ed-acts{flex:none;position:sticky;bottom:-14px;z-index:1;margin-bottom:-14px;padding-bottom:14px;background:var(--card)}
-.pad #ed-acts button{height:66px;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);font-size:15px}
+.pad.side #ed-acts{flex:none;position:sticky;bottom:calc(var(--k-pad) * -1);z-index:1;margin-bottom:calc(var(--k-pad) * -1);padding-bottom:var(--k-pad);background:var(--card)}
+.pad #ed-acts button{height:var(--k-act);min-height:0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);font-size:var(--k-actfont)}
 #fx-list{margin:0}
 #fx-list li{flex:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;margin:0 0 6px;border:0;border-radius:14px;background:var(--shade4)}
 #fx-list li span{flex:1;min-width:0}
 .pad #fx-all{flex:none;height:52px;background:var(--redbg);color:var(--red2)}
 /* the places of the bar, eighth by eighth: the whole beats are the grey ones */
-#ed-beats{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--desk);padding-bottom:9px}
-#ed-beats>div{display:flex;gap:6px;flex:1 0 auto}
-.pad #ed-beats button{container-type:inline-size;flex:1 0 38px;min-width:38px;height:54px;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge4)}
+#ed-beats{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--desk);padding-bottom:9px}
+#ed-beats>div{display:flex;gap:5px;flex:1 1 0}
+.pad #ed-beats button{container-type:inline-size;flex:1 1 0;min-width:30px;min-height:0;height:var(--k-beat);padding:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge4)}
 .pad #ed-beats button.whole{flex-grow:1.35;background:var(--shade1);box-shadow:none}
 #ed-beats small{font-size:12px;line-height:13px;color:var(--soft)}
 #ed-beats b{font:400 21px/24px Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;min-height:24px}
@@ -675,17 +663,17 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
-      <p class="note" id="version">Noteappen v.16 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
+      <p class="note" id="version">Noteappen v.16.1 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
       <p class="note">Notemotor: <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
     </div>
   </div>
   <div class="panel pad" id="editor" hidden>
-    <div class="pad-head"><div class="pad-where"><b id="ed-chord"></b><span id="ed-where"></span></div><button id="ed-sound" aria-label="Lyd på akkordene" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path id="ed-waves"></path></svg></button></div>
+    <div class="pad-head"><div class="pad-where"><b id="ed-chord"></b><span id="ed-where"></span></div><button id="ed-sound" aria-label="Lyd på akkordene" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path id="ed-waves"></path></svg></button><button id="ed-prev" aria-label="Slaget før">‹</button><button id="ed-next" aria-label="Slaget etter">›</button></div>
     <div id="ed-beats" role="group" aria-label="Velg slag"></div>
     <div id="ed-keys"></div>
     <div id="ed-basskeys" hidden></div>
     <div id="ed-mods"></div>
-    <div class="pad-top pad-row"><button id="ed-prev" aria-label="Slaget før">‹</button><button id="ed-next" aria-label="Slaget etter">›</button><button id="ed-nc" aria-label="N.C., ingen akkord">N.C.</button><div id="ed-bassline" hidden><b id="ed-basstitle"></b><button id="ed-nobass">Uten bass</button></div><button id="ed-back" hidden>Tilbake</button><div id="ed-acc" role="group" aria-label="♭ eller ♯" hidden><button type="button" data-acc="-1" aria-label="♭">♭</button><button type="button" data-acc="1" aria-label="♯">♯</button></div><button id="ed-undo">↶ Angre</button></div>
+    <div class="pad-top pad-row"><button id="ed-nc" aria-label="N.C., ingen akkord">N.C.</button><div id="ed-bassline" hidden><b id="ed-basstitle"></b><button id="ed-nobass">Uten bass</button></div><button id="ed-back" hidden>Tilbake</button><div id="ed-acc" role="group" aria-label="♭ eller ♯" hidden><button type="button" data-acc="-1" aria-label="♭">♭</button><button type="button" data-acc="1" aria-label="♯">♯</button></div><button id="ed-undo">↶ Angre</button></div>
     <div id="ed-acts"><button id="ed-del" aria-label="Fjern akkord"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="12" r="9.5"></circle><path d="M10.5 12h9"></path></svg><span>Fjern</span></button><button id="ed-reset" aria-label="Tilbake til fila"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9H5V3M5.5 9a9.5 9.5 0 1 1 0 6"></path></svg><span>Fra fila</span></button><button id="ed-list"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h13M11 12h13M11 18h13M6 6h.01M6 12h.01M6 18h.01"></path></svg><span id="ed-count">Endringer</span></button></div>
   </div>
   <button id="flere-back" aria-label="Lukk menyen" hidden></button>
@@ -5391,6 +5379,14 @@ function dockGeo(){
   return{x,width:Math.max(344,Math.round(vw-2*x-750*scale)),foot:10*scale};
 }
 const docked=()=>$('song').classList.contains('dock');
+// the measures of the keys, from the table the chart editor uses, at the scale it draws the whole editor in
+function sizeKeys(){
+  const{scale,geo}=Skjema.screen(innerWidth,innerHeight,matchMedia('(hover:hover) and (pointer:fine)').matches),z=Skjema.measures(geo);
+  const root=document.documentElement.style;
+  for(const[name,value]of Object.entries(z))root.setProperty('--k-'+name,value*scale+'px');
+  root.setProperty('--k-radius',22*scale+'px');root.setProperty('--k-u',scale);
+}
+sizeKeys();addEventListener('resize',sizeKeys);
 function docking(){
   const song=$('song'),geo=song.classList.contains('editing')?dockGeo():null;
   song.classList.toggle('dock',!!geo);
@@ -5486,7 +5482,7 @@ function padDraw(){
   const keys=$('ed-keys');keys.textContent='';keys.className=otherOpen?'notes':'';
   // a name in a key, made smaller where the key is narrow
   const fitted=(b,text)=>{const w=document.createElement('span');w.className='fit';w.textContent=text;w.style.fontSize=`min(1em, calc((100cqi - 8px) / ${(text.length*.62).toFixed(2)}))`;b.textContent='';b.append(w);return b;};
-  $('ed-back').hidden=$('ed-acc').hidden=!otherOpen;$('ed-prev').hidden=$('ed-next').hidden=otherOpen||bassOpen;$('ed-nc').hidden=otherOpen||bassOpen;
+  $('ed-back').hidden=$('ed-acc').hidden=!otherOpen;$('ed-nc').hidden=otherOpen||bassOpen;
   if(otherOpen){
     // the black keys are named after the chosen chord, else after the key, until you choose
     const acc=spot.acc??(rooted&&now.r>=20?1:rooted&&now.r<=12?-1:f>0?1:-1);

@@ -2,6 +2,14 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.16.1 – 2.1.2027
+Tastaturet er det samme i akkordskjemaet og i «Rediger akkorder».
+- Like store taster og knapper på samme plass, på alle enheter.
+- ‹ › står ved lydknappen, og N.C. og «Angre» står på samme plass i begge.
+- Pause, N.C., «Som forrige» og «Angre» er like brede.
+- Bokstavene står midt i ringene og boksene.
+- Liten telefon liggende: «Ferdig» havnet delvis bak tastene.
+
 ## v.16 – 2.1.2027
 Ny rekkefølge på akkordtastene, og et eget oppsett på telefon.
 - Tastene er de sju akkordene i tonearten, og «Annen tone» som den åttende. I C: C F G Am og Dm Em Hm7♭5.
