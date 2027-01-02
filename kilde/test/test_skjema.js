@@ -709,4 +709,54 @@ for (const [name, cur] of [['en tom takt til slutt', { p: 0, b: 1, h: 0 }], ['en
   same('åpnes igjen med markøren på ' + name, [again.renderVals().lines.length > 0, again.d().cur], [true, { p: 0, b: 0, h: 0 }]);
 }
 
+// «2 per takt»: the chords go on the first beat and halfway, without tapping the beat
+a = start();
+a.toggleTwo();
+write(a, 'Dm', 'G', 'C', 'Am');
+same('to akkorder i hver takt', names(a), ['Dm G', 'C Am']);
+same('på slag 1 og 3', made(a).data.bars[0].chords.map(c => c.at), made(a).data.bars[0].chords.map((c, i) => i * 960));
+a = start();
+a.toggleTwo();
+write(a, 'C', 'C', 'F');
+same('samme akkord to ganger er én akkord i takta', [names(a)[0], a.d().parts[0].bars[0].c.length], ['C', 1]);
+same('og den neste venter på slag 3', a.waiting(), 4);
+a.again();
+same('«Som forrige» går til takta etter, ikke over akkorden', a.d().parts[0].bars.slice(1, 3).map(x => [x.c.filter(Boolean).length, x.hold]), [[1, false], [0, true]]);
+a = start();
+a.toggleTwo();
+write(a, 'Dm');
+a.mode('moll');
+same('en endelse endrer akkorden og flytter ikke markøren', a.waiting(), 4);
+write(a, 'G'); a.undo();
+same('«Angre» venter på slag 3 igjen', [a.waiting(), a.d().parts[0].bars[0].c.length], [4, 1]);
+write(a, 'G');
+same('og neste akkord havner der', names(a)[0].split(' ').length, 2);
+a = start({ meter: '3/4' });
+a.toggleTwo();
+same('3/4 kan ikke deles i to', [!!a.d().two, a.d().toast], [false, 'Takta kan ikke deles i to']);
+a = start({ meter: '6/8' });
+a.toggleTwo();
+write(a, 'C', 'F', 'G');
+same('6/8 deles på fjerde åttedel', names(a), ['C F', 'G']);
+// Space on a computer goes half a bar
+a = start();
+a.toggleTwo();
+const typeKeys = text => { for (const k of text) S.keyed({ key: k, preventDefault() {} }, a.typist()); };
+typeKeys('dm g c c g ');
+same('mellomrom går en halv takt', names(a), ['Dm G', 'C', 'G']);
+same('valget følger låta', [S.kept(a.d()).two, S.resume(S.kept(a.d())).two], [true, true]);
+same('men teller ikke som en endring i skjemaet', S.signature(a.d()), S.signature(Object.assign({}, a.d(), { two: false, sign: 1 })));
+
+// ♭ or ♯ under «Annen tone» is kept for the song
+a = start();
+write(a, 'C');
+a.openOther(); a.renderVals().useSharps(); a.set({ other: null });
+a.openOther();
+same('♯ står igjen neste gang', [a.renderVals().sharpOn, a.d().sign, S.kept(a.d()).sign], [true, 1, 1]);
+
+// the signs of the jazz look, as chosen on the device
+const shown = signs => { const x = new S.Arket(S.fresh(), signs ? { signs } : {}); x.set({ look: 'jazz' }); return ['maj7', 'm7♭5', 'dim', 'm'].map(q => x.qText(q)); };
+same('jazztegn fra start', shown(), ['△7', 'm7♭5', '°', 'm']);
+same('og de andre valgene', shown({ maj: 'maj', half: 'ring', dim: 'dim' }), ['maj7', 'ø', 'dim', 'm']);
+
 console.log(`Alt gikk bra (${n} prøver).`);

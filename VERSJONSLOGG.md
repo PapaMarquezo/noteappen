@@ -2,6 +2,13 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.17 – 2.1.2027
+Raskere å skrive, og du velger akkordtegnene selv.
+- «2 per takt» over akkordtastene: akkordene havner på slag 1 og 3, takt etter takt. Samme akkord to ganger blir én akkord over hele takta. På en datamaskin går mellomrom da en halv takt.
+- ♭ eller ♯ under «Annen tone» huskes for låta.
+- Under «Innstillinger» velger du △ eller maj7, ø eller m7♭5, og ° eller dim i Jazz-stil. Fra start: △, m7♭5 og °.
+- På en bred skjerm blar et trykk på kanten av arket, eller ved siden av det. Midt i arket skjuler knappene.
+
 ## v.16.4 – 2.1.2027
 - Bryteren «Tekst under akkordene» er tatt bort. All tekst står fortsatt under notene.
 

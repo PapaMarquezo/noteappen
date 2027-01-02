@@ -1721,9 +1721,12 @@ async def practice(browser, url, songs, shots):
     check('bare piler nederst, og den som går til en annen låt er blå', await page.inner_text('#next') == '›'
           and 'song' in await page.get_attribute('#next', 'class') and await page.is_disabled('#prev'))
 
+    # where on the sheet (not on the window: on a wide screen there is much room beside it)
     async def tap(x):
         box = await page.locator('#stage').bounding_box()
-        await page.mouse.click(box['x'] + box['width'] * x, box['y'] + box['height'] * .6)
+        sheet = await page.locator('#spread > *').first.bounding_box()
+        left, right = max(box['x'], sheet['x']), min(box['x'] + box['width'], sheet['x'] + sheet['width'])
+        await page.mouse.click(left + (right - left) * x, box['y'] + box['height'] * .6)
         await page.wait_for_timeout(400)
         await settled(page)
 
@@ -3031,6 +3034,56 @@ async def new_in_13(browser, url, songs, shots):
     await context.close()
 
 
+async def new_in_17(browser, url, songs, shots):
+    """v.17: trykk måles av arket på brede skjermer, «2 per takt», husket ♭/♯ i rettingen og valg av jazztegn"""
+    errors = []
+    context = await browser.new_context(viewport={'width': 1440, 'height': 900}, service_workers='block')
+    page = await context.new_page()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.goto(url)
+    await page.wait_for_timeout(1500)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    await settled(page)
+    sheet = await page.evaluate("(()=>{const r=$('spread').firstElementChild.getBoundingClientRect();return[r.left,r.width,r.top,r.height]})()")
+    left, width, y = sheet[0], sheet[1], sheet[2] + sheet[3] / 2
+
+    # a tap that does not hide the buttons is one that turns the page
+    async def hides(x):
+        await page.mouse.click(x, y)
+        await page.wait_for_timeout(500)
+        hidden = await page.evaluate("$('song').classList.contains('focus')")
+        if hidden:
+            await page.mouse.click(left + width / 2, y)
+            await page.wait_for_timeout(500)
+        return hidden
+
+    check('arket er smalere enn halve vinduet her', width < 720, width)
+    got = [await hides(left + width * at) for at in (.1, .9)] + [await hides(left + width + 40), await hides(left - 40)]
+    check('kantene av arket og plassen utenfor blar, også nær midten av vinduet', not any(got), got)
+    got = [await hides(left + width * at) for at in (.35, .65)]
+    check('midt i arket skjuler knappene', all(got), got)
+
+    # the signs of the jazz look
+    said = await page.evaluate("['maj7','^7','m7b5','0','dim7','o','m(maj7)','m7','sus4'].map(signed)")
+    check('fra start: trekant, m7♭5 og ring', said == ['^7', '^7', 'm7b5', 'm7b5', 'o7', 'o', 'm^7', 'm7', 'sus4'], said)
+    await page.click('#more-open')
+    await page.click('#settings-open')
+    await page.wait_for_timeout(500)
+    await page.screenshot(path=str(shots / 'v17-innstillinger.png'))
+    for kind, value in (('maj', 'maj'), ('half', 'ring'), ('dim', 'dim')):
+        await page.click(f'[data-sign="{kind}"] button[data-v="{value}"]')
+        await page.wait_for_timeout(300)
+    said = await page.evaluate("['^','^7','^9','m7b5','o','o7','m^7','omit5'].map(signed)")
+    check('og det man velger', said == ['maj7', 'maj7', 'maj9', '0', 'dim', 'dim7', 'm(maj7)', 'omit5'], said)
+    await page.reload()
+    await page.wait_for_timeout(1500)
+    kept = await page.evaluate('jazzMarks')
+    check('valget huskes på enheten', kept == {'maj': 'maj', 'half': 'ring', 'dim': 'dim'}, kept)
+    check('ingen feil i konsollen', not errors, errors)
+    await context.close()
+
+
 async def one_at_a_time(browser, url, songs, shots):
     """slagfeltene er like i de to (bare den valgte ruta er blå, 16-deler er lavere), og bare én redigering er åpen"""
     errors = []
@@ -3995,6 +4048,7 @@ async def main(shots):
             await same_keys(browser, url, songs, shots)
             print('Slagfeltene og én redigering')
             await one_at_a_time(browser, url, songs, shots)
+            await new_in_17(browser, url, songs, shots)
             print('Eksempellåtene på testadressen')
             await example_songs(browser, url, songs, shots)
 

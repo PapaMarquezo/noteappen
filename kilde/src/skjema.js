@@ -235,6 +235,7 @@ const MAL=`<div style="{{ rootStyle }}">
             <sc-if value="{{ canBind }}"><button aria-label="⌒ Bindebue" onClick="{{ bindOver }}" style="{{ bindStyle }}">{{ bindLabel }}</button></sc-if>
             <sc-if value="{{ canRemove }}"><button aria-label="{{ removeName }}" onClick="{{ removeChord }}" style="{{ removeStyle }}">{{ removeLabel }}</button></sc-if>
             <button aria-label="Lyd på akkordene" aria-pressed="{{ soundPressed }}" onClick="{{ toggleSound }}" style="{{ soundStyle }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="{{ soundWaves }}"></path></svg></button>
+            <button aria-pressed="{{ twoPressed }}" onClick="{{ toggleTwo }}" style="{{ twoStyle }}">2 per takt</button>
             <button aria-pressed="{{ sixPressed }}" onClick="{{ toggleSix }}" style="{{ sixStyle }}">16-deler</button>
           </div>
           <div style="{{ beatGrid }}">
@@ -474,6 +475,8 @@ class Arket {
     if ((patch.cur || patch.parts || patch.screen) && patch.slot === undefined) next.slot = null;
     // the keyboard's own place is left when another place is chosen in another way
     if ((patch.cur || patch.parts || patch.screen || patch.slot !== undefined) && patch.kpos === undefined) { next.kpos = null; next.kroll = false; next.typing = null; }
+    // a bar waits for its second chord («2 per takt») only as long as nothing else is chosen
+    if ((patch.cur || patch.screen || patch.slot !== undefined || patch.adv !== undefined) && patch.half === undefined) next.half = false;
     if (patch.cur || patch.parts) next = this.swept(next);
     this.state = next;
     if (patch.parts || patch.meter) this.stamp(next.parts, next.meter);
@@ -494,13 +497,13 @@ class Arket {
   commit(patch) {
     const d = this.d();
     if (patch.parts) this.sync(patch.parts);
-    this.set(Object.assign({ hist: d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, setup: { meter: d.meter } }]).slice(-60), canUndo: false, toast: '', keep: null }, patch));
+    this.set(Object.assign({ hist: d.hist.concat([{ parts: d.parts, cur: d.cur, adv: d.adv, half: d.half, setup: { meter: d.meter } }]).slice(-60), canUndo: false, toast: '', keep: null }, patch));
   }
   undo() {
     const d = this.d();
     if (!d.hist.length) { this.set({ toast: 'Ingenting å angre', canUndo: false }); return; }
     const last = d.hist[d.hist.length - 1];
-    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false, picked: null }, last.setup || {}));
+    this.set(Object.assign({ parts: last.parts, cur: last.cur, adv: last.adv, half: !!last.half, hist: d.hist.slice(0, -1), menu: null, bass: false, toast: '', canUndo: false, picked: null }, last.setup || {}));
   }
   copy(x) { return JSON.parse(JSON.stringify(x)); }
   filled(bar) { return !!bar && (bar.hold || bar.c.some(Boolean)); }
@@ -603,7 +606,13 @@ class Arket {
     return c;
   }
   // jazz writing: a triangle for maj7, a slashed ring for half diminished
-  qText(q) { return this.d().look === 'jazz' ? ({ 'maj7': '△7', 'maj9': '△9', 'm(maj7)': 'm△7', 'm(maj9)': 'm△9', 'm7♭5': 'ø7', 'dim': '°', 'dim7': '°7' }[q] || q) : q; }
+  qText(q) {
+    if (this.d().look !== 'jazz') return q;
+    const s = (this.ctx && this.ctx.signs) || { maj: 'tri', half: 'm7', dim: 'ring' };
+    const maj = s.maj === 'tri' ? { 'maj7': '△7', 'maj9': '△9', 'm(maj7)': 'm△7', 'm(maj9)': 'm△9' } : {};
+    const dim = s.dim === 'ring' ? { 'dim': '°', 'dim7': '°7' } : {};
+    return maj[q] || dim[q] || (q === 'm7♭5' && s.half === 'ring' ? 'ø' : q);
+  }
   chordName(c, K) { return c.rest ? '' : c.nc ? 'N.C.' : this.noteName(c.i, K, c.s) + this.qText(c.q) + (c.bass === null ? '' : '/' + this.noteName(c.bass, K, c.bs)); }
   nameOfKey(f, minor) {
     const name = minor ? ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'H', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'][f + 7] + 'm'
@@ -847,15 +856,41 @@ class Arket {
     this.commit({ parts: parts, cur: cur, adv: !this.filledAfter(parts, cur), bass: false });
     this.hear();
   }
+  // «2 per takt»: the chords go on the first beat and halfway through, one after the other. Null for a bar that
+  // cannot be shared so (3/4, 9/8, 5/4).
+  halfway(bar) { const N = this.slotsIn(bar); return N / 2 % this.beatOf(bar) === 0 ? N / 2 : null; }
+  // the place in the bar that waits for its second chord, or null
+  waiting() {
+    const d = this.d(), part = d.parts[d.cur.p], bar = part && !part.ref ? part.bars[d.cur.b] : null;
+    return d.two && d.half && d.adv && d.slot === null && bar && bar.c.length === 1 && bar.c[0] ? this.halfway(bar) : null;
+  }
+  sameChord(a, b) { return !!a && !!b && a.i === b.i && (a.q || '') === (b.q || '') && a.bass === b.bass && !!a.nc === !!b.nc && !!a.rest === !!b.rest; }
+  second(item) {
+    const d = this.d(), parts = this.copy(d.parts), bar = parts[d.cur.p].bars[d.cur.b];
+    // the same chord twice is one chord over the whole bar
+    let h = 0;
+    if (!this.sameChord(bar.c[0], item)) { h = 1; bar.c.push(item); this.setPlaces(bar, [0, this.halfway(bar)]); delete bar.tie; }
+    const cur = { p: d.cur.p, b: d.cur.b, h: h };
+    this.commit({ parts: parts, cur: cur, adv: !this.filledAfter(parts, cur), half: false, bass: false });
+    this.hear();
+  }
+  toggleTwo() {
+    const d = this.d(), part = d.parts[d.cur.p], bar = part && !part.ref ? part.bars[d.cur.b] : null;
+    if (!d.two && bar && this.halfway(bar) === null) { this.set({ toast: 'Takta kan ikke deles i to', canUndo: false }); return; }
+    this.set({ two: !d.two, half: false, toast: '' });
+  }
   put(item) {
     if (this.d().slot !== null) { this.insert(item); return; }
+    if (this.waiting() !== null) { this.second(item); return; }
     const d = this.d(), parts = this.copy(d.parts), t = this.target();
     if (t.b >= parts[t.p].bars.length) this.grow(parts, t.p);
-    const bar = parts[t.p].bars[t.b];
+    const bar = parts[t.p].bars[t.b], first = d.adv || !bar.c.some(Boolean);
     if (d.adv) { bar.c = [item]; delete bar.at; delete bar.tie; } else bar.c[t.h] = item;
     bar.hold = false;
     const cur = { p: t.p, b: t.b, h: d.adv ? 0 : t.h };
-    this.commit({ parts: parts, cur: cur, adv: !this.filledAfter(parts, cur), bass: false });
+    // the first chord of a bar, with «2 per takt»: the next one goes halfway through the same bar
+    const half = !!d.two && first && this.halfway(bar) !== null;
+    this.commit({ parts: parts, cur: cur, adv: half || !this.filledAfter(parts, cur), half: half, bass: false });
     this.hear();
   }
   // is there a bar before this one to say «the same» about?
@@ -1016,6 +1051,7 @@ class Arket {
     const d = this.d();
     if (d.kpos !== null && d.kpos !== undefined) return { p: d.cur.p, b: d.cur.b, pos: d.kpos };
     if (d.slot !== null) return { p: d.cur.p, b: d.cur.b, pos: d.slot };
+    if (this.waiting() !== null) return { p: d.cur.p, b: d.cur.b, pos: this.waiting() };
     if (d.adv) { const t = this.target(); return { p: t.p, b: t.b, pos: 0 }; }
     const bar = d.parts[d.cur.p].bars[d.cur.b];
     return { p: d.cur.p, b: d.cur.b, pos: this.places(bar)[Math.min(d.cur.h, bar.c.length - 1)] || 0 };
@@ -1059,7 +1095,8 @@ class Arket {
       return;
     }
     const step = this.fine(bar) ? .5 : 1;
-    const n = { beat: beat, half: beat === 3 ? 1 : beat / 2, right: step, left: -step }[how];
+    // with «2 per takt» Space goes from one chord to the next: half a bar
+    const n = { beat: (d.two && this.halfway(bar)) || beat, half: beat === 3 ? 1 : beat / 2, right: step, left: -step }[how];
     let p = c.p, b = c.b, pos = c.pos + n, rolled = false;
     if (pos >= N) {
       const t = this.nextBar({ p: p, b: b });
@@ -1081,7 +1118,8 @@ class Arket {
     } else {
       const at = this.places(bar).slice();
       h = at.indexOf(pos);
-      if (h >= 0) { bar.c[h] = chord; if (h === at.length - 1) delete bar.tie; } else {
+      if (d.two && h < 0 && pos === this.halfway(bar) && bar.c.length === 1 && this.sameChord(bar.c[0], chord)) h = 0; // one chord over the bar
+      else if (h >= 0) { bar.c[h] = chord; if (h === at.length - 1) delete bar.tie; } else {
         h = at.findIndex((x) => x > pos);
         if (h < 0) { h = at.length; delete bar.tie; }
         at.splice(h, 0, pos);
@@ -1697,7 +1735,7 @@ class Arket {
           const { b, bar, ghost, no, same, received, many, sig, names, after, isLast, left, edge, notes, at, keyBox } = it;
           const isCur = editing && !ordering && !ghost && d.cur.p === p && d.cur.b === b;
           const picked = ordering && !!d.picked && no - 1 >= d.picked[0] && no - 1 <= d.picked[1];
-          const isNext = !!target && d.adv && d.slot === null && target.p === p && target.b === b;
+          const isNext = !!target && d.adv && d.slot === null && this.waiting() === null && target.p === p && target.b === b;
           const isMenu = !!d.menu && !d.menu.pad && d.menu.p === p && d.menu.b === b;
           if (isCur) curNo = no;
           if (!!d.menu && d.menu.p === p && d.menu.b === b) menuNo = no;
@@ -1794,7 +1832,7 @@ class Arket {
           const right = after ? '' : isLast ? 'border-right:5px double var(--ink);' : k === row.items.length - 1 && !ghost ? 'border-right:1.5px solid var(--ink);' : '';
           const rounded = isCur || isMenu || isNext;
           return {
-            work: isNext || (isCur && (!d.adv || d.slot !== null)) ? '1' : '',
+            work: isNext || (isCur && (!d.adv || d.slot !== null || this.waiting() !== null)) ? '1' : '',
             label: ghost ? 'Neste takt' : 'Takt ' + no,
             keyBox: keyBox,
             keyStyle: 'position:absolute;left:0;top:' + (bar && bar.ending ? -46 : -28) + 'px;height:23px;box-sizing:border-box;display:flex;align-items:center;padding:0 6px;border:1.5px solid var(--ink);background:var(--card);white-space:nowrap;font-family:Fortegn,Edwin,Georgia,serif;font-size:16px',
@@ -1871,7 +1909,7 @@ class Arket {
     const phonePad = () => 2 * z.pad + (z.head + 16 + (fineNow ? 2 * z.beat + 5 : z.beat)) + (d.bass ? Math.max(3 * z.bass + 10, 2 * z.key + 8) : 2 * z.key + 8) + (2 * z.mod + 8) + z.row + (z.act + 1 + z.gap) + 4 * z.gap;
     const padH = ordering ? (ph ? 72 : 84) : ph ? Math.min(phonePad(), g.h - 130) : fineNow ? 547 : 488;
     const lineAim = editing && !ordering && d.parts.length ? (d.slot !== null ? lineTops[d.cur.p + ':' + d.cur.b] : aimY) || 0 : 0;
-    const toBar = d.adv && d.parts.length ? this.target() : d.cur;
+    const toBar = d.adv && d.parts.length && this.waiting() === null ? this.target() : d.cur;
     const padKey = d.parts.length ? this.keyAt(d.parts, toBar.p, toBar.b) : { key: d.key, minor: d.minor };
     const scale = padKey.minor
       // the seven chords of the key, the ones used most on the first line; «Annen tone» takes the eighth place
@@ -1890,7 +1928,7 @@ class Arket {
     const others = editing && !!d.parts.length && this.otherShown();
     // ♭ or ♯: as chosen here, else as the chosen chord is written, else as the key
     const signHere = sel ? this.accOf(sel.c.i, this.mod(this.majorLetter(sel.K) + this.stepOf(sel.c.i, sel.K, sel.c.s), 7), sel.K) : 0;
-    const acc = others ? d.other.acc || signHere || (padKey.key > 0 ? 1 : -1) : 0;
+    const acc = others ? d.other.acc || d.sign || signHere || (padKey.key > 0 ? 1 : -1) : 0;
     const half = (on) => 'width:' + (g.wide || ph ? 44 : 56) + 'px;height:' + (z.row - 6) + 'px;padding:0;border-radius:11px;font-family:Fortegn,' + '\'Atkinson Hyperlegible\',system-ui,sans-serif;font-size:24px;' + (on ? 'background:var(--lift);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:var(--soft2)');
     const notes = [];
     if (others) {
@@ -1915,7 +1953,7 @@ class Arket {
     const q = sel ? sel.c.q : null, lit = sel ? { m: this.modeOf(q) === 'moll', '7': ['7', 'm7', '7sus4'].includes(q), maj7: q === 'maj7' || q === 'm(maj7)', sus4: /sus4/.test(q), '6': q === '6' || q === 'm6', add9: q === 'add9' || q === 'madd9', '/': d.bass || sel.c.bass !== null } : {};
     const blank = this.blankBar();
     const seg = (on, ink) => 'flex:1;min-width:0;height:' + (z.mod - 6) + 'px;border-radius:11px;padding:0;' + (on ? 'background:var(--lift);color:var(--ink);font-weight:700;box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:' + (ink ? 'var(--soft)' : 'var(--faint)'));
-    const mods = [['m', 'm'], ['7', '7'], ['maj7', d.look === 'jazz' ? '△7' : 'maj7'], ['sus4', 'sus4'], ['6', '6'], ['add9', 'add9'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
+    const mods = [['m', 'm'], ['7', '7'], ['maj7', this.qText('maj7')], ['sus4', 'sus4'], ['6', '6'], ['add9', 'add9'], ['/', '/ bass'], ['other', 'Flere …']].map((x) => ({
       label: x[1], on: !!lit[x[0]],
       pick: () => this.modify(x[0]),
       style: 'min-width:0;width:100%;height:' + z.mod + 'px;border-radius:12px;padding:0;white-space:nowrap;' + (ph ? 'font-size:15px;' : '') + 'font-family:' + (x[0] === 'maj7' ? 'Trekant,system-ui,sans-serif' : 'inherit') + ';' + (lit[x[0]] ? 'background:var(--tint);color:var(--blue);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--blue)' : 'background:var(--key);color:' + (sel || (x[0] === 'other' && (d.slot !== null || blank)) ? 'var(--ink)' : 'var(--faint)'))
@@ -2072,6 +2110,7 @@ class Arket {
       beatName = !sel ? '' : sel.rest ? 'pausen' : this.chordName(sel, hereKey);
       beatHint = d.slot !== null ? 'Ny akkord på ' + where(d.slot)
         : !written ? (here.hold ? 'Som forrige' : 'Velg akkord')
+          : this.waiting() !== null ? 'Neste akkord på ' + where(this.waiting())
           : d.adv ? 'Neste akkord i ny takt'
             : (sel.rest ? 'Pausen' : beatName) + ' på ' + where(at[h]) + ' er valgt';
       canRemove = !!sel && n > 1;
@@ -2087,14 +2126,16 @@ class Arket {
         const under = d.kpos === i && starts < 0, typed = d.typing && (d.kpos === i) ? d.typing : null;
         const picked = d.slot === i || under, chosen = picked || (d.slot === null && written && holds === h && (d.kpos === null || d.kpos === i || starts !== h)), head = picked || (chosen && starts === h);
         const off = eighths ? i % 1 !== 0 : i % 2 !== 0;
+        // where the second chord of the bar will go («2 per takt»)
+        const due = this.waiting() === i && starts < 0;
         return {
           i: i,
           drag: starts >= 0 && here.c[starts] ? 'beat:' + starts : '',
           num: count(i),
           label: where(i).replace(/^./, (c) => c.toUpperCase()),
-          text: typed ? typed.text : starts < 0 ? (picked ? '?' : off ? '' : '–') : !here.c[starts] ? (here.hold ? '%' : '?') : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
-          style: 'height:' + (i % 1 ? Math.round(z.beat * .8) : z.beat) + 'px;align-self:end;min-width:0;padding:0 ' + (ph ? 1 : 3) + 'px;border-radius:' + z.brad + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (head ? 'var(--tint)' : off ? 'var(--card)' : 'var(--shade1)') + (picked ? ';border:2px dashed var(--blue)' : head ? ';box-shadow:inset 0 0 0 2px var(--blue)' : off ? ';box-shadow:inset 0 0 0 1px var(--edge4)' : ''),
-          textStyle: 'font-family:' + keyFont + ';font-size:' + (ph ? 17 : fine ? 19 : 21) + 'px;line-height:24px;min-height:24px;pointer-events:none;color:' + (typed ? (typed.bad ? 'var(--bad)' : 'var(--blue)') : starts < 0 ? (picked ? 'var(--blue)' : 'var(--line)') : 'var(--ink)'),
+          text: typed ? typed.text : starts < 0 ? (picked || due ? '?' : off ? '' : '–') : !here.c[starts] ? (here.hold ? '%' : '?') : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
+          style: 'height:' + (i % 1 ? Math.round(z.beat * .8) : z.beat) + 'px;align-self:end;min-width:0;padding:0 ' + (ph ? 1 : 3) + 'px;border-radius:' + z.brad + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (head ? 'var(--tint)' : off ? 'var(--card)' : 'var(--shade1)') + (picked || due ? ';border:2px dashed var(--blue)' : head ? ';box-shadow:inset 0 0 0 2px var(--blue)' : off ? ';box-shadow:inset 0 0 0 1px var(--edge4)' : ''),
+          textStyle: 'font-family:' + keyFont + ';font-size:' + (ph ? 17 : fine ? 19 : 21) + 'px;line-height:24px;min-height:24px;pointer-events:none;color:' + (typed ? (typed.bad ? 'var(--bad)' : 'var(--blue)') : starts < 0 ? (picked || due ? 'var(--blue)' : 'var(--line)') : 'var(--ink)'),
           tap: () => {
             // a chord is chosen, to be changed; an empty place is chosen, for one more chord
             if (starts >= 0) { this.set({ cur: { p: d.cur.p, b: d.cur.b, h: starts }, adv: false, slot: null, bass: false, toast: '' }); this.hear(); }
@@ -2147,6 +2188,9 @@ class Arket {
       sixPressed: fine ? 'true' : 'false',
       sixStyle: 'flex:none;height:' + z.head + 'px;padding:0 ' + (ph ? 10 : 12) + 'px;border-radius:10px;font-size:15px;white-space:nowrap;' + (fine ? 'background:var(--tint);color:var(--blue);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--blue)' : 'background:var(--key)'),
       toggleSix: () => this.toggleSix(),
+      twoPressed: d.two ? 'true' : 'false',
+      twoStyle: 'flex:none;height:' + z.head + 'px;padding:0 ' + (ph ? 8 : 12) + 'px;border-radius:10px;font-size:15px;white-space:nowrap;' + (d.two ? 'background:var(--tint);color:var(--blue);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--blue)' : 'background:var(--key);color:' + (hasBeats && this.halfway(d.parts[d.cur.p].bars[d.cur.b] || this.bar()) === null ? 'var(--faint)' : 'var(--ink)')),
+      toggleTwo: () => this.toggleTwo(),
       beats: beats,
       beatHint: beatHint,
       beatName: beatName,
@@ -2173,8 +2217,8 @@ class Arket {
       notes: notes,
       otherNotes: () => this.openOther(),
       otherBack: () => this.set({ other: null }),
-      useFlats: () => this.set({ other: Object.assign({}, d.other, { acc: -1 }) }),
-      useSharps: () => this.set({ other: Object.assign({}, d.other, { acc: 1 }) }),
+      useFlats: () => this.set({ other: Object.assign({}, d.other, { acc: -1 }), sign: -1 }),
+      useSharps: () => this.set({ other: Object.assign({}, d.other, { acc: 1 }), sign: 1 }),
       flatOn: acc < 0, sharpOn: acc > 0, flatsStyle: half(acc < 0), sharpsStyle: half(acc > 0),
       plainPads: !d.bass && !others,
       pauseWord: !g.wide && g.w >= 600,
@@ -2417,7 +2461,7 @@ class Arket {
 // a chart with nothing on it is not worth keeping
 const isEmpty=s=>!(s.title||'').trim()&&!(s.parts||[]).some(p=>!p.ref&&p.bars.some(b=>b.c.some(Boolean)));
 // what a chart says, without where you are in it
-const signature=state=>{const t=trim(Object.assign(fresh(),JSON.parse(JSON.stringify(kept(state)))));return JSON.stringify(KEPT.filter(k=>k!=='cur'&&k!=='adv').map(k=>t[k]??null));};
+const signature=state=>{const t=trim(Object.assign(fresh(),JSON.parse(JSON.stringify(kept(state)))));return JSON.stringify(KEPT.filter(k=>!['cur','adv','two','sign'].includes(k)).map(k=>t[k]??null));};
 // without the empty bars and parts at the very end, where writing stopped
 function trim(state){
   const a=new Arket(state),parts=a.copy(state.parts);
@@ -2730,11 +2774,11 @@ function dragging(box){
 /* ---------- open and close ---------- */
 let now=null; // {box, root, arket, opts, geo, scale, sig}
 // an empty chart, at the form
-const fresh=()=>({screen:'form',title:'',composer:'',key:0,minor:false,meter:'4/4',parts:[],cur:{p:0,b:0,h:0},adv:false,slot:null,kpos:null,kroll:false,typing:null,six:false,hist:[],menu:null,bass:false,toast:'',
+const fresh=()=>({screen:'form',title:'',composer:'',key:0,minor:false,meter:'4/4',parts:[],cur:{p:0,b:0,h:0},adv:false,slot:null,kpos:null,kroll:false,typing:null,six:false,two:false,half:false,sign:0,hist:[],menu:null,bass:false,toast:'',
   canUndo:false,tempo:0,feel:'Straight',sub:8,tempoOpen:false,typing:null,top:4,unit:4,one:false,meterNow:'4/4',keys:false,keysFor:null,setup:null,look:'std',keep:null,partName:'',
   order:false,picked:null,asking:false});
 // what of the state is the chart itself, and worth keeping
-const KEPT=['title','composer','noted','key','minor','meter','look','tempo','feel','sub','parts','cur','adv'];
+const KEPT=['title','composer','noted','key','minor','meter','look','tempo','feel','sub','parts','cur','adv','two','sign'];
 const kept=state=>JSON.parse(JSON.stringify(Object.fromEntries(KEPT.map(k=>[k,state[k]])),unstamped));
 // a chart that was kept, ready to go on with: the cursor on the last bar written
 function resume(saved){

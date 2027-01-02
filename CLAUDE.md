@@ -70,7 +70,8 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - The layout is close to forScore, but the app is not a copy of it: the owner wants it to have its own face (beat
   numbers that count, the tempo written as over the notes). White groups float on a grey desk, the page between them.
   Top left «Låter» and «Setlister», the title in the middle, top right Noter/Akkorder, the headphones («Avspilling»)
-  and ⋯ («Flere valg»). A tap in the middle of the page (half its width; a quarter at each side turns) hides and
+  and ⋯ («Flere valg»). A tap in the middle of the page (half its width; a quarter at each side turns, measured on the sheet and
+  not the window, and beside the sheet turns too: `sheetSpan`) hides and
   shows the controls. The note icon opens the songs and the list icon the setlists; the same icon closes. What is
   added, is added with the round «+» at the bottom of the panel. From inside a setlist the list icon goes to all of
   them first, and the next tap back to the song.
@@ -306,6 +307,13 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Avbryt» leaves at once when nothing is changed, and asks first otherwise.
 - «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or
   the engine drops them.
+- «2 per takt» (by «16-deler»): the chords go on the first beat and halfway through, bar after bar; the same chord twice
+  is one chord over the bar, and Space on a computer goes half a bar. Grey where a bar cannot be shared so (3/4, 9/8,
+  5/4). Kept with the chart (`two`); not a change to «Avbryt». The bar that waits shows «?» on the beat (`waiting`).
+- ♭ or ♯ chosen under «Annen tone» is kept for the song: with the chart (`sign`), and on the device for the correcting
+  (`noteapp-fortegn`).
+- The signs of the jazz look are chosen under «Innstillinger» (`noteapp-tegn`): △|maj7, ø|m7♭5, °|dim, from the start △,
+  m7♭5 and °. Only what is shown changes (`signed`, `qText`): the keys, the chart and the notes alike, never the files.
 - Space starts and stops only while the playback box or the metronome shows; otherwise it turns the page.
 - Test as little as gives a safe result. For the test address: `python3 -I kilde/test/bare.py <groups>` (the quick
   logic tests and the groups of `test_app.py` that touch what changed; `--liste` names them) and a look at the test

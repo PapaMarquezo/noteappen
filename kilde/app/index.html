@@ -635,6 +635,9 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <button id="settings-back">‹ Innstillinger</button>
       <div class="line"><span>Mitt instrument</span><div class="seg" id="inst"><button data-inst="C">C</button><button data-inst="B">B♭</button><button data-inst="Ess">E♭</button></div></div>
       <div class="line"><span>Tonenavn</span><div class="seg" id="hb"><button data-hb="H">A, H, C</button><button data-hb="B">A, B, C</button></div></div>
+      <div class="line"><span>Stor septim i Jazz</span><div class="seg" data-sign="maj"><button data-v="tri">△</button><button data-v="maj">maj7</button></div></div>
+      <div class="line"><span>Halvforminsket i Jazz</span><div class="seg" data-sign="half"><button data-v="ring">ø</button><button data-v="m7">m7♭5</button></div></div>
+      <div class="line"><span>Forminsket i Jazz</span><div class="seg" data-sign="dim"><button data-v="ring">°</button><button data-v="dim">dim</button></div></div>
       <div class="line"><span>Utseende</span><div class="seg" id="theme"><button data-theme-choice="auto">Auto</button><button data-theme-choice="lys">Lyst</button><button data-theme-choice="mork">Mørkt</button></div></div>
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
@@ -897,6 +900,19 @@ function calmSlurs(xml){
 }
 // The triangle and the ring of a diminished chord, large and raised as in your PDFs. Only for the drawing: the names
 // in the file stay as they are, for the chord sheet and the key changes.
+// The signs of a jazz sheet as chosen under «Innstillinger» (kept on the device). Only for what is shown: the names
+// in the files and in the corrections stay as they are.
+const SIGNS='noteapp-tegn';
+const jazzMarks={maj:'tri',half:'m7',dim:'ring'};
+try{Object.assign(jazzMarks,JSON.parse(localStorage.getItem(SIGNS)));}catch(e){}
+function signed(name){
+  let n=String(name);
+  n=jazzMarks.maj==='tri'?n.replace(/^m\(maj(\d*)\)|^mmaj(\d*)/,(a,x,y)=>'m^'+(x??y)).replace(/^(maj|t(?=\d|$))/,'^')
+    :n.replace(/^m[\^t](\d*)/,(a,d)=>'m(maj'+(d||7)+')').replace(/^[\^t](?!\d)/,'maj7').replace(/^[\^t]/,'maj');
+  n=jazzMarks.half==='ring'?n.replace(/^(m7b5|\u00f87?)/,'0'):n.replace(/^[0\u00f8](7(?!\d)|(?!\d))/,'m7b5');
+  return jazzMarks.dim==='ring'?n.replace(/^(dim|\u00b0)/,'o'):n.replace(/^(o(?!mit)|\u00b0)/,'dim');
+}
+const signedXml=x=>x.replace(/<Harmony>[\s\S]*?<\/Harmony>/g,h=>h.replace(/<name>([^<]*)<\/name>/,(all,n)=>'<name>'+signed(n)+'</name>'));
 const jazzSigns=x=>x.replace(/<Harmony>[\s\S]*?<\/Harmony>/g,h=>h.replace(/<name>(\^|o(?=\d*<))/,(all,sign)=>'<name>'+(sign==='^'?'\u25b3':'\u00b0')));
 // ids of the staves whose instrument is written in another key than it sounds
 // the numbers of the staves of the parts that pass the test. Newer files give no number inside the part: they are counted
@@ -1081,7 +1097,7 @@ async function fitPages(stored,key,want,change,again=2){
   // one engraving with the notes set closer or smaller; drawn only when `use` says so
   const attempt=async([space,size,down=1],chord,use)=>{
     const tight={...files};
-    if(jazz)tight[name]=jazzSigns(files[name]);
+    if(jazz)tight[name]=jazzSigns(signedXml(files[name]));
     for(const n of Object.keys(tight))if(n.endsWith('.mss')){
       let s=setStyle(files[n],'measureSpacing',(styleNumber(files[n],'measureSpacing',1.5)*space).toFixed(3));
       s=setStyle(s,'Spatium',(styleNumber(files[n],'Spatium',1.74978)*size).toFixed(5));
@@ -1303,7 +1319,7 @@ const moveTpc=(v,d,key)=>{v=capTpc(v+d);if([6,7,25,26].includes(v)&&(v<13+key||v
 const NATURAL={F:13,C:14,G:15,D:16,A:17,E:18,B:19,H:19};
 const letter=(tpc,german)=>{const a=Math.floor((tpc-13)/7),l='FCGDAEB'[mod(tpc-13,7)];return(german&&l==='B'&&a>=0?'H':l)+(a>0?'♯'.repeat(a):'♭'.repeat(-a));};
 const pretty=n=>n.replace(/\^/g,'△').replace(/^0/,'ø').replace(/^o(?!mit)/,'°').replace(/b(?=\d)/g,'♭').replace(/#/g,'♯');
-const chordName=(c,jazz,german)=>(c.r==null?'':letter(c.r,german))+pretty((c.n||'').trim())+(c.b==null?'':'/'+letter(c.b,german));
+const chordName=(c,jazz,german)=>(c.r==null?'':letter(c.r,german))+pretty(jazz?signed((c.n||'').trim()):(c.n||'').trim())+(c.b==null?'':'/'+letter(c.b,german));
 const ALT=['b5','#5','b9','#9','#11','b13'],ADD=['alt','add2','add4','add9','add11','add13','no3','no5'];
 const bare=()=>({type:'',num:'',maj:false,alts:[],adds:[]});
 // a chord name taken apart into the pieces the buttons stand for; null when it holds something they don't
@@ -1645,12 +1661,13 @@ async function drawSigns(files,items){
   const all=[probe(''),{kind:'text',x:'H',size:20},probe(STYLE_B),...items];
   const hide=(...d)=>d.map(t=>`<Rest><visible>0</visible><durationType>${t}</durationType></Rest>`).join('');
   const whole='<Rest><visible>0</visible><durationType>measure</durationType><duration>4/4</duration></Rest>';
+  const inJazz=/<chordSymbolAFontFace>MuseJazz/.test(files[style]);
   const after={whole:[],half:['half'],quarter:['quarter','half'],eighth:['eighth','quarter','half'],'16th':['16th','eighth','quarter','half']};
   const bars=all.map((item,i)=>{
     const id=i+1,color=`<autoplace>0</autoplace><color r="0" g="${id>>8}" b="${id&255}" a="255"/>`;
     let body;
     // last inside the chord: a text style named after the colour would set it back to black (his «Harmony B»)
-    if(item.kind==='chord')body=item.x.replace('</Harmony>',()=>color+'</Harmony>')+whole;
+    if(item.kind==='chord')body=(inJazz?jazzSigns(signedXml(item.x)):item.x).replace('</Harmony>',()=>color+'</Harmony>')+whole;
     else if(item.kind==='rest')body=item.x==='whole'?`<Rest>${color}<durationType>measure</durationType><duration>4/4</duration></Rest>`
       :`<Rest>${color}<durationType>${item.x}</durationType></Rest>`+hide(...after[item.x]);
     else body=`<StaffText>${color}<text><font face="Edwin"/><font size="${item.size}"/>${item.bold?'<b>':''}${item.x}${item.bold?'</b>':''}</text></StaffText>`+whole;
@@ -4267,7 +4284,18 @@ function shownChoices(){
   for(const b of document.querySelectorAll('[data-hb]'))b.setAttribute('aria-pressed',b.dataset.hb===hb);
   let theme='auto';try{theme=localStorage.getItem('noteapp-tema')||'auto';}catch(e){}
   for(const b of document.querySelectorAll('[data-theme-choice]'))b.setAttribute('aria-pressed',b.dataset.themeChoice===theme);
+  for(const b of document.querySelectorAll('[data-sign] button'))b.setAttribute('aria-pressed',b.dataset.v===jazzMarks[b.parentNode.dataset.sign]);
 }
+for(const b of document.querySelectorAll('[data-sign] button'))b.onclick=()=>{
+  const kind=b.parentNode.dataset.sign;
+  if(jazzMarks[kind]===b.dataset.v)return;
+  jazzMarks[kind]=b.dataset.v;try{localStorage.setItem(SIGNS,JSON.stringify(jazzMarks));}catch(err){}
+  shownChoices();
+  // every page drawn with the other sign is drawn anew
+  for(const entry of opened.values())drop(entry);
+  opened.clear();renderSets();
+  if(view.song)redraw();else blank();
+};
 for(const b of document.querySelectorAll('[data-theme-choice]'))b.onclick=()=>{
   try{localStorage.setItem('noteapp-tema',b.dataset.themeChoice);}catch(err){}
   applyTheme();shownChoices();
@@ -4297,7 +4325,14 @@ $('oct-down').onclick=()=>setOctave(-1);$('oct-up').onclick=()=>setOctave(1);
 $('m-notes').onclick=()=>view.song?setMode(view.song.views.includes('score')?'score':'notes'):hint('Velg en låt først');
 $('m-chords').onclick=()=>view.song?setMode('chords'):hint('Velg en låt først');
 $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
-// tap the left or right part to turn the page, the middle to hide or show the buttons
+// the width the taps are measured on: the sheet, not the window, which may be much wider
+function sheetSpan(){
+  const stage=$('stage').getBoundingClientRect();
+  const pages=[...$('spread').children].map(e=>e.getBoundingClientRect()).filter(r=>r.width);
+  const left=Math.max(stage.left,Math.min(...pages.map(r=>r.left))),right=Math.min(stage.right,Math.max(...pages.map(r=>r.right)));
+  return right>left?{left,width:right-left}:stage;
+}
+// tap the left or right part of the sheet, or beside it, to turn the page, the middle to hide or show the buttons
 $('stage').onclick=e=>{
   if(e.target.closest('#guide button'))return;
   // laid over a song, a tap anywhere takes the first screen away again
@@ -4312,7 +4347,7 @@ $('stage').onclick=e=>{
     if(folds)layout();
     return;
   }}
-  const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+  const r=sheetSpan(),x=(e.clientX-r.left)/r.width;
   if(x<.25)turn(-1);else if(x>.75)turn(1);
   // with the box of the player up, a tap on the page folds it to the small bar, and every bar can be tapped
   else if(play.open&&play.full){play.full=false;playUi();layout();}
@@ -5219,7 +5254,7 @@ const padSay=t=>{$('ed-msg').textContent=t;$('ed-msg').hidden=!t;};
 function padDraw(){
   if(!spot)return;
   const{german,jazz}=spot.info,now=spot.now,rooted=!!now&&now.r!=null,q=rooted?spell(now.n):'',f=keyHere();
-  const name=n=>pretty(notate(n,jazz)),noteName=t=>letter(t,german);
+  const name=n=>pretty(jazz?signed(notate(n,jazz)):n),noteName=t=>letter(t,german);
   $('ed-chord').textContent=now?chordName(now,jazz,german):'';
   const where=placeName(spot.pos,spot.beat); // no bar number: the sheet has none
   $('ed-where').textContent=(spot.no===0?'Opptakt, '+where:where[0].toUpperCase()+where.slice(1))+(spot.layer==='easy'?' · Enkel':'')+(spot.carried?' · fortsetter fra takten før':'');
@@ -5241,7 +5276,7 @@ function padDraw(){
   $('ed-back').hidden=$('ed-acc').hidden=!otherOpen;$('ed-nc').hidden=otherOpen||bassOpen;
   if(otherOpen){
     // the black keys are named after the chosen chord, else after the key, until you choose
-    const acc=spot.acc??(rooted&&now.r>=20?1:rooted&&now.r<=12?-1:f>0?1:-1);
+    const acc=spot.acc??keptSigns()[view.song.rec.id]??(rooted&&now.r>=20?1:rooted&&now.r<=12?-1:f>0?1:-1);
     for(const b of $('ed-acc').children)b.setAttribute('aria-pressed',Number(b.dataset.acc)===acc);
     const note=(t,column,black)=>{const b=make(keys,noteName(t),()=>{
         // the ending stays; a bass note belongs to the chord that was there
@@ -5281,7 +5316,7 @@ function padDraw(){
   const suffix=$('ed-suffix');suffix.textContent='';
   if(moreOpen)for(const row of SUFFIX_ROWS)row.forEach((base,i)=>{
     const x=modeOf(q)==='moll'&&base in TO_MINOR?TO_MINOR[base]:base;
-    const b=make(suffix,pretty(notate(base,jazz)),()=>{spot.more=false;put({...now,n:notate(x,jazz)});});
+    const b=make(suffix,pretty(jazz?signed(notate(base,jazz)):base),()=>{spot.more=false;put({...now,n:notate(x,jazz)});});
     if(!i)b.style.gridColumnStart=1;
     on(b,x===q);
   });
@@ -5300,7 +5335,7 @@ function padDraw(){
     on(make(pair,label,()=>{if(!is)put({...now,n:notate(toMode(mode),jazz)});}),is).disabled=!rooted;
   }
   const endings=[['7','7',minor?(q==='m7'?'m':'m7'):({'7':'',sus4:'7sus4','7sus4':'sus4','m7b5':'m7b5'}[q]??'7'),['7','m7','7sus4'].includes(q)],
-    [jazz?'△7':'maj7','maj7',minor?(q==='m(maj7)'?'m':'m(maj7)'):(q==='maj7'?'':'maj7'),q==='maj7'||q==='m(maj7)'],
+    [jazz&&jazzMarks.maj==='tri'?'△7':'maj7','maj7',minor?(q==='m(maj7)'?'m':'m(maj7)'):(q==='maj7'?'':'maj7'),q==='maj7'||q==='m(maj7)'],
     ['sus4','sus4',{sus4:'','7':'7sus4','7sus4':'7'}[q]??'sus4',/sus4/.test(q)],
     ['6','6',minor?(q==='m6'?'m':'m6'):(q==='6'?'':'6'),q==='6'||q==='m6'],
     ['add9','add9',minor?(q==='madd9'?'m':'madd9'):(q==='add9'?'':'add9'),q==='add9'||q==='madd9']];
@@ -5491,7 +5526,12 @@ $('ed-nc').onclick=()=>put({r:null,n:'N.C.',b:null});
 $('ed-sound').onclick=()=>{setChordSound(!chordSound);padDraw();};
 $('ed-nobass').onclick=()=>{spot.bass=false;put({...spot.now,b:null});};
 $('ed-back').onclick=()=>{spot.other=false;spot.acc=null;padDraw();};
-for(const b of $('ed-acc').children)b.onclick=()=>{spot.acc=Number(b.dataset.acc);padDraw();};
+for(const b of $('ed-acc').children)b.onclick=()=>{
+  spot.acc=Number(b.dataset.acc);
+  // kept for the song, on the device
+  try{localStorage.setItem(SHARPS,JSON.stringify({...keptSigns(),[view.song.rec.id]:spot.acc}));}catch(e){}
+  padDraw();
+};
 $('flere-back').onclick=()=>{if(spot){spot.more=false;padDraw();}};
 $('ed-type').onsubmit=e=>{
   e.preventDefault();
@@ -5987,6 +6027,8 @@ const CHORDSOUND='noteapp-akkordlyd';
 let chordSound=false;try{chordSound=localStorage.getItem(CHORDSOUND)==='1';}catch(e){}
 const setChordSound=on=>{chordSound=on;try{localStorage.setItem(CHORDSOUND,on?'1':'0');}catch(e){}if(on)wake();};
 let chordAt=-1e9; // when a chord last sounded
+const SHARPS='noteapp-fortegn';
+const keptSigns=()=>{try{return JSON.parse(localStorage.getItem(SHARPS))||{};}catch(e){return{};}};
 const soundChord=chord=>{
   wake(!sounding()&&performance.now()-chordAt>15000);chordAt=performance.now();
   const down=pc=>pc===null?null:mod(pc-7*INSTRUMENTS[instrument],12);
@@ -5999,7 +6041,7 @@ function editChart(info,chart){
   if(view.editing)$('edit').onclick(); // one editing at a time: the correcting ends first
   closeLib();closePlayer();closePanels();closeMenu();unguide();
   writing=info;
-  Skjema.open({state:chart,hb,sound:soundChord,soundOn:()=>chordSound,setSound:setChordSound,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
+  Skjema.open({state:chart,hb,signs:jazzMarks,sound:soundChord,soundOn:()=>chordSound,setSound:setChordSound,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
 }
 const keepDraft=chart=>{try{localStorage.setItem(DRAFT,JSON.stringify({info:{id:writing.id,orig:writing.orig,opened:writing.opened,set:writing.set,base:writing.base},chart}));}catch(e){}};
 const dropDraft=()=>{try{localStorage.removeItem(DRAFT);}catch(e){}};
