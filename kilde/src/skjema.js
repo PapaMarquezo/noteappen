@@ -51,7 +51,8 @@ function measures(geo){
     ?{key:low?46:56,mod:low?40:44,row:low?40:44,act:low?46:56,head:low?36:40,beat:low?42:46,pad:low?8:10,gap:low?6:8,font:23,bass:40}
     :{key:66,mod:48,row:48,act:66,head:34,beat:54,pad:14,gap:10,font:wide?21:27,bass:44};
   return Object.assign(z,{side:ph?6:10,kgap:ph?8:10,rgap:ph?6:8,mgap:ph&&wide?6:8,modfont:ph?15:17,actfont:ph?13:15,ncfont:ph?17:19,
-    bassfont:wide||ph?19:24,acc:wide||ph?44:56});
+    bassfont:wide||ph?19:24,acc:wide||ph?44:56,
+    brad:ph?10:12,short:Math.round(z.beat*.8)});
 }
 // The screen as the keys see it: the room there is, and how much the whole is scaled.
 function screen(vw,vh,fine){
@@ -2092,7 +2093,7 @@ class Arket {
           num: count(i),
           label: where(i).replace(/^./, (c) => c.toUpperCase()),
           text: typed ? typed.text : starts < 0 ? (picked ? '?' : off ? '' : '–') : !here.c[starts] ? (here.hold ? '%' : '?') : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
-          style: 'height:' + z.beat + 'px;min-width:0;padding:0 ' + (ph ? 1 : 3) + 'px;border-radius:' + (ph ? 10 : 12) + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (chosen ? 'var(--tint)' : off ? 'var(--card)' : 'var(--shade1)') + (picked ? ';border:2px dashed var(--blue)' : head ? ';box-shadow:inset 0 0 0 2px var(--blue)' : off && !chosen ? ';box-shadow:inset 0 0 0 1px var(--edge4)' : ''),
+          style: 'height:' + (i % 1 ? Math.round(z.beat * .8) : z.beat) + 'px;align-self:end;min-width:0;padding:0 ' + (ph ? 1 : 3) + 'px;border-radius:' + z.brad + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (head ? 'var(--tint)' : off ? 'var(--card)' : 'var(--shade1)') + (picked ? ';border:2px dashed var(--blue)' : head ? ';box-shadow:inset 0 0 0 2px var(--blue)' : off ? ';box-shadow:inset 0 0 0 1px var(--edge4)' : ''),
           textStyle: 'font-family:' + keyFont + ';font-size:' + (ph ? 17 : fine ? 19 : 21) + 'px;line-height:24px;min-height:24px;pointer-events:none;color:' + (typed ? (typed.bad ? 'var(--bad)' : 'var(--blue)') : starts < 0 ? (picked ? 'var(--blue)' : 'var(--line)') : 'var(--ink)'),
           tap: () => {
             // a chord is chosen, to be changed; an empty place is chosen, for one more chord

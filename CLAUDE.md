@@ -286,6 +286,10 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   (`sizeKeys`, `--k-…`): change a size there, never in the CSS of the one. While correcting, the places of Pause and
   «Som forrige» are empty, and ‹ › stand by the sound button, where the editor has «16-deler». `same_keys` in
   `test_app.py` compares the two on six screen sizes. Show both when one of them is sketched.
+- The places of a bar («Velg slag») look the same in both: only the chosen one is blue (dashed when empty), never the
+  length of its chord (tried and turned down, as were a ruler of heights, dark filled cells and a line under). Whole
+  beats are grey, 8ths white with an edge, 16ths white and lower, all on the same bottom line. The count is not bold.
+- One editing at a time: opening the chart editor ends the correcting (`editChart`).
 - A letter in a ring or a box stands in the middle of it: Edwin sets its capitals high in the line, so the letter is
   in a span of its own with `text-box:trim-both cap alphabetic` (`data-cap`).
 - A phone (narrower than 600 px or lower than 500 px) has the same things in the same order at their own size: only

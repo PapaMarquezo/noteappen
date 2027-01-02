@@ -3031,6 +3031,59 @@ async def new_in_13(browser, url, songs, shots):
     await context.close()
 
 
+async def one_at_a_time(browser, url, songs, shots):
+    """slagfeltene er like i de to (bare den valgte ruta er blå, 16-deler er lavere), og bare én redigering er åpen"""
+    errors = []
+    context = await browser.new_context(viewport={'width': 1180, 'height': 820}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.goto(url)
+    await page.wait_for_timeout(1500)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    await settled(page)
+    await page.click('#m-chords')
+    await settled(page)
+    await page.evaluate("$('edit').click()")
+    await page.wait_for_timeout(1500)
+    weight = await page.evaluate("getComputedStyle(document.querySelector('#ed-beats button[aria-pressed=true] small')).fontWeight") \
+        if await page.locator('#editor').is_visible() else 'ingen rute'
+    check('tallet i den valgte ruta er ikke fet under retting', weight == '400', weight)
+    await to_list(page)
+    await page.click('#add-file')
+    await page.click('#new-chart')
+    await page.wait_for_timeout(600)
+    check('et nytt akkordskjema avslutter rettingen', await page.evaluate('!view.editing'))
+    await page.locator('#chart-editor button', has_text='Avbryt').first.click()
+    await page.wait_for_timeout(900)
+    check('og «Avbryt» går tilbake til låta uten retting', await page.evaluate(
+        "!view.editing&&!Skjema.isOpen()&&$('editor').hidden&&!!view.song"))
+    await to_list(page)
+    await page.click('#add-file')
+    await page.click('#new-chart')
+    await page.wait_for_timeout(600)
+    await page.locator('#chart-editor button', has_text='Opprett').click()
+    await page.wait_for_timeout(700)
+    await chart_press(page, 'C')
+    await page.wait_for_timeout(600)
+    await page.locator('#chart-editor button[data-beat="0"]').click()
+    await page.wait_for_timeout(600)
+    read = """()=>[...document.querySelectorAll('#chart-editor button[data-beat]')].map(b=>[Number(b.dataset.beat),
+        b.style.background,Math.round(b.offsetHeight),Math.round(b.offsetTop+b.offsetHeight)])"""
+    cells = await page.evaluate(read)
+    check('bare den valgte ruta er blå, ikke hele lengden', [c[0] for c in cells if 'tint' in c[1]] == [0], cells)
+    await page.locator('#chart-editor button', has_text='16-deler').click()
+    await page.wait_for_timeout(700)
+    cells = await page.evaluate(read)
+    whole = {c[2] for c in cells if c[0] % 1 == 0}
+    short = {c[2] for c in cells if c[0] % 1}
+    check('16-deler er lavere enn de andre', short and max(short) < min(whole), (whole, short))
+    check('og står på samme linje nederst', len({c[3] for c in cells}) == 2, sorted({c[3] for c in cells}))
+    await page.screenshot(path=str(shots / 'slagfelt-16.png'))
+    await context.close()
+    check('ingen feil', not errors, errors)
+
+
 async def same_keys(browser, url, songs, shots):
     """tastaturet i akkordskjemaet og i «Rediger akkorder» er det samme: samme mål og samme plass, på alle enheter"""
     errors = []
@@ -3968,6 +4021,8 @@ async def main(shots):
             await new_in_16(browser, url, songs, shots)
             print('Samme tastatur i de to')
             await same_keys(browser, url, songs, shots)
+            print('Slagfeltene og én redigering')
+            await one_at_a_time(browser, url, songs, shots)
             print('Eksempellåtene på testadressen')
             await example_songs(browser, url, songs, shots)
 

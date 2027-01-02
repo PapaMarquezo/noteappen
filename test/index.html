@@ -406,10 +406,11 @@ html.typing-chord #chart-editor [data-menu]>:first-child,html.typing-chord #char
 .pad #fx-all{flex:none;height:52px;background:var(--redbg);color:var(--red2)}
 /* the places of the bar, eighth by eighth: the whole beats are the grey ones */
 #ed-beats{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--desk);padding-bottom:9px}
-#ed-beats>div{display:flex;gap:5px;flex:1 1 0}
-.pad #ed-beats button{container-type:inline-size;flex:1 1 0;min-width:30px;min-height:0;height:var(--k-beat);padding:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge4)}
+#ed-beats>div{display:flex;gap:5px;flex:1 1 0;align-items:flex-end}
+.pad #ed-beats button{container-type:inline-size;flex:1 1 0;min-width:30px;min-height:0;height:var(--k-beat);padding:0;border-radius:var(--k-brad);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge4)}
 .pad #ed-beats button.whole{flex-grow:1.35;background:var(--shade1);box-shadow:none}
-#ed-beats small{font-size:12px;line-height:13px;color:var(--soft)}
+.pad #ed-beats button.short{height:var(--k-short)}
+#ed-beats small{font-size:12px;line-height:13px;font-weight:400;color:var(--soft)}
 #ed-beats b{font:400 21px/24px Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;min-height:24px}
 #ed-beats b.faint{color:var(--line)}
 .pad #ed-beats button[aria-pressed="true"]{background:var(--tint);color:var(--ink);box-shadow:inset 0 0 0 2px var(--blue)}
@@ -663,7 +664,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
-      <p class="note" id="version">Noteappen v.16.1 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
+      <p class="note" id="version">Noteappen v.16.2 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
       <p class="note">Notemotor: <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
     </div>
   </div>
@@ -5583,7 +5584,7 @@ function beatRow(jazz,german){
     const there=chosen?spot.now:chord?.p,carried=chosen?spot.carried:chord?.carried;
     const whole=spot.beat===720||step===spot.beat?pos%step===0:pos%spot.beat===0;
     const b=document.createElement('button');b.type='button';
-    b.className=[whole?'whole':'',there?'':'empty'].join(' ').trim();
+    b.className=[whole?'whole':'',pos%eighthOf(spot.beat)?'short':'',there?'':'empty'].filter(Boolean).join(' ');
     b.setAttribute('aria-pressed',chosen);b.setAttribute('aria-label',placeName(pos,spot.beat).replace(/^./,c=>c.toUpperCase()));
     b.dataset.pos=pos;if(there&&!carried)b.dataset.drag=pos; // a chord that stands here can be dragged
     b.innerHTML='<small></small><b></b>';
@@ -6240,6 +6241,7 @@ const soundChord=chord=>{
   clockRuns().then(()=>{if(play.ctx!==ctx)strike();});
 };
 function editChart(info,chart){
+  if(view.editing)$('edit').onclick(); // one editing at a time: the correcting ends first
   closeLib();closePlayer();closePanels();closeMenu();unguide();
   writing=info;
   Skjema.open({state:chart,hb,sound:soundChord,soundOn:()=>chordSound,setSound:setChordSound,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});

@@ -2,6 +2,12 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.16.2 – 2.1.2027
+Tydeligere slagfelt, og én redigering om gangen.
+- Bare den valgte ruta er blå. Akkordens lengde farges ikke lenger.
+- Slagene er grå, 8-delene hvite, og 16-delene hvite og lavere.
+- «Nytt akkordskjema» avslutter «Rediger akkorder», så du ikke kommer tilbake midt i en retting.
+
 ## v.16.1 – 2.1.2027
 Tastaturet er det samme i akkordskjemaet og i «Rediger akkorder».
 - Like store taster og knapper på samme plass, på alle enheter.
