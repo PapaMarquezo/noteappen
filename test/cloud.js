@@ -297,8 +297,11 @@
         await done(fb.deleteDoc(fixedPlace()));
         show(null,'Den faste lenken er stengt.');
       });
+      const sure=()=>open('Stenge den faste lenken?',make('p',{textContent:'Alle som bruker den, mister tilgangen.'}),msg,
+        make('div',{className:'ends'},make('button',{type:'button',textContent:'Behold lenken',onclick:()=>show(f)}),
+          make('button',{type:'button',className:'red',textContent:'Steng lenken',onclick:stop})));
       open('Fast lenke',box,msg,make('div',{},make('button',{type:'button',className:'main',textContent:'Kopier',onclick:copy}),
-        make('button',{type:'button',textContent:'Steng den faste lenken',onclick:stop}),shut()));
+        make('button',{type:'button',textContent:'Steng den faste lenken',onclick:sure}),shut()));
     };
     open('Fast lenke',msg,make('div',{},shut()));
     act(async()=>show(await fixedCode()));

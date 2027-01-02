@@ -45,6 +45,8 @@ page = page.replace('</style>', '''.filesheet{position:fixed;inset:0;z-index:100
 .cloudsheet>div>div:last-child,.cloudsheet form>div{display:flex;gap:10px;flex-wrap:wrap}
 .cloudsheet button{min-height:48px;padding:0 16px;border-radius:12px}
 .cloudsheet button.main{flex:1}
+.cloudsheet button.red{background:var(--red);color:var(--card);font-weight:700}
+.cloudsheet>div>div.ends:last-child{justify-content:flex-end}
 .cloudsheet form{display:flex;flex-direction:column;gap:14px}
 .cloudsheet label{display:flex;flex-direction:column;gap:6px}
 .cloudsheet input{font:inherit;font-size:18px;min-height:48px;border:2px solid var(--line);border-radius:10px;padding:0 10px;width:100%;box-sizing:border-box}

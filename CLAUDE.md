@@ -304,6 +304,15 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Annen tone» turns the keys into the black and white keys of a piano, with ♭|♯ and «Tilbake». Another tone keeps the
   ending of the chord.
 - A chart with no title is «Ny låt», «Ny låt 2» …; the composer is marked «(valgfritt)».
+- Brackets round chords are `open`/`close` on a chord (one alone is allowed, so a run can go over bar lines): «( foran»
+  and «) etter» at the foot of «Flere …», and ( and ) on a computer, the same in the chart editor and the correcting.
+  They only change what is shown. MusicXML has no sign for them, and the engine writes none in the export.
+- While editing on a touch screen a swipe always scrolls. A chord or a bar comes up only after the finger has held
+  still a moment (`LIFT`, 200 ms); mouse and pencil drag at once. The keys stand at the foot or docked at the side,
+  never at the top: the sheet gets room under it (`scrollRoom`) and scrolls to the chosen chord.
+- What one usually wants is the large button to the right; what deletes is small red text to the left («Slett låta»,
+  «Fjern alle endringer»). What cannot be undone and reaches others asks first («Steng den faste lenken»).
+- A chart made in the app has a small grid after its title in the lists (`GRID`).
 - «Avbryt» leaves at once when nothing is changed, and asks first otherwise.
 - «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or
   the engine drops them.

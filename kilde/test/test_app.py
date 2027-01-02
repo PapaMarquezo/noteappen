@@ -2696,6 +2696,7 @@ async def new_in_15(browser, url, songs, shots):
         return[r.left+(fit.left+x*fit.k)/794*r.width,r.top+y*fit.k/1123*r.height,!!chordUnder({here:info.hits[0],x,y})]}""")
     end = await page.evaluate(spot_of, other)
     await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': low[0], 'y': low[1]}]})
+    await wait(450)
     for i in range(1, 11):
         await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [
             {'x': low[0] + (end[0] - low[0]) * i / 10, 'y': low[1] + (end[1] - low[1]) * i / 10}]})
@@ -3363,6 +3364,176 @@ async def new_in_16(browser, url, songs, shots):
           not await page.evaluate("$('song').classList.contains('dock')"))
     await context.close()
     check('ingen feil i konsollen', not errors, errors[:5])
+
+
+async def new_in_18(browser, url, songs, shots):
+    """v.18: parenteser rundt akkorder, sveip mens man redigerer, slettevalg og merket på egne skjemaer"""
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block',
+                                        accept_downloads=True)
+    page = await context.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: m.type == 'error' and errors.append(m.text))
+    await page.goto(url)
+    await page.wait_for_timeout(800)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    editor = page.locator('#chart-editor')
+    await to_list(page)
+    await page.click('#add-file')
+    await page.click('#new-chart')
+    await page.wait_for_timeout(300)
+    await editor.locator('input').first.fill('Runde')
+    for c in ('Opprett', 'C', 'Am', 'F', 'G'):
+        await chart_press(page, c)
+    sheet = lambda: page.evaluate("document.querySelector('#chart-editor [data-sheet]').innerText.replace(/\\s+/g,' ')")
+
+    async def key(*names):
+        for name in names:
+            await page.keyboard.press(name)
+            await page.wait_for_timeout(200)
+
+    await key('Shift+Space')
+    await chart_press(page, 'Flere …')
+    await page.screenshot(path=str(shots / 'p-flere.png'))
+    await chart_press(page, ') etter')
+    check('«) etter» under «Flere …» setter parentesen, og vinduet lukkes',
+          'G)' in await sheet() and not await editor.locator('input[aria-label="Skriv akkord"]').count(), await sheet())
+    await key('Shift+Space', 'Shift+Space', '(')
+    check('«(» på datatastaturet setter parentes på den valgte akkorden', '(Am' in await sheet(), await sheet())
+    await key('(')
+    check('og en gang til tar den bort', '(Am' not in await sheet(), await sheet())
+    await key('(')
+    # G7 typed with «(» over a chord that has it keeps it
+    await key('(', 'g', '7', 'Enter')
+    check('en akkord skrevet med «(» over en annen får parentesen', '(G7' in await sheet(), await sheet())
+    await page.keyboard.type('am')
+    await key('Space')
+    await key(')')
+    check('«)» etter at akkorden er satt, hører til den', 'Am)' in await sheet(), await sheet())
+    await page.keyboard.type('(e7)')
+    await key('Space')
+    check('«(E7)» kan skrives rett inn på datamaskin', '(E7)' in await sheet(), await sheet())
+    await chart_press(page, 'Flere …')
+    await editor.locator('input[aria-label="Skriv akkord"]').fill('(Dm7b5)')
+    await chart_press(page, 'Bruk')
+    await page.wait_for_timeout(400)
+    check('og i feltet «Skriv akkord»', '(Dm7♭5)' in await sheet(), await sheet())
+    await chart_press(page, 'Avbryt')
+    check('spørsmålet etter «Avbryt» har «Rediger videre»',
+          await page.get_by_role('button', name='Rediger videre').count() >= 1 and 'Fortsett' not in await editor.inner_text())
+    await page.get_by_role('button', name='Rediger videre').last.click()
+    await page.wait_for_timeout(300)
+    await chart_press(page, 'Ferdig')
+    await page.wait_for_function('!Skjema.isOpen()', timeout=60000)
+    await settled(page)
+    await page.wait_for_timeout(500)
+    await page.screenshot(path=str(shots / 'p-ark.png'))
+    names = await page.evaluate('infoNow().hits.flat().flatMap(h=>h.chords.map(c=>chordName(c.p,false,false)))')
+    check('parentesene står på det lagrede arket', names[1].startswith('(') and names[-1].endswith(')')
+          and '(E7)' in names, names)
+    await page.click('#up')
+    await settled(page)
+    up = await page.evaluate('infoNow().hits.flat().flatMap(h=>h.chords.map(c=>chordName(c.p,false,false)))')
+    check('og følger med når det transponeres', [n.startswith('(') for n in up] == [n.startswith('(') for n in names]
+          and up != names, up)
+
+    # «Om låta»: «Ferdig» is the button at the foot, «Slett låta» is small at the other side
+    await page.click('#about-open')
+    await page.wait_for_timeout(400)
+    box = lambda s: page.locator(s).bounding_box()
+    done, gone = await box('#about-done'), await box('#about-del')
+    check('i «Om låta» står «Ferdig» nederst til høyre, og «Slett låta» til venstre',
+          gone['x'] + gone['width'] < done['x'] and abs((gone['y'] + gone['height'] / 2) - (done['y'] + done['height'] / 2)) < 4
+          and gone['height'] < done['height'], (gone, done))
+    await page.click('#about-done')
+    await to_list(page)
+    marks = await page.evaluate("[...document.querySelectorAll('#list .open')].map(b=>[b.querySelector('b').textContent,!!b.querySelector('b .made')])")
+    check('skjemaet har rutemerket etter tittelen, filene ikke', ['Runde', True] in marks and [m for _, m in marks].count(True) == 1, marks)
+    await context.close()
+
+    # a phone: a swipe scrolls while correcting, and a chord comes up only when the finger holds still a moment
+    context = await browser.new_context(viewport={'width': 390, 'height': 750}, has_touch=True, is_mobile=True, service_workers='block')
+    page = await context.new_page()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.goto(url)
+    await page.wait_for_timeout(800)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    await page.wait_for_timeout(1000)
+    if not await page.evaluate('!!view.song'):
+        await to_list(page)
+        await page.locator('#list .open').first.click()
+    await settled(page)
+    await tool(page, '#edit')
+    await page.wait_for_timeout(1500)
+    at = lambda n: page.evaluate("""n=>{const info=infoNow(),all=info.hits[0].flatMap(h=>h.chords.map(c=>({h,c}))),{h,c}=all[n],fit=fitOf(info.page),
+        r=view.pages[0].getBoundingClientRect();return[r.left+(fit.left+(c.x+c.w/2)*fit.k)/794*r.width,r.top+(h.base-h.sp)*fit.k/1123*r.height]}""", n)
+    await page.touchscreen.tap(*await at(0))
+    await page.wait_for_timeout(900)
+    covered = await page.evaluate("""(()=>{$('stage').scrollTop=1e6;const keys=$('editor').getBoundingClientRect(),
+        lines=infoNow().hits[0].map(h=>h.base),fit=fitOf(infoNow().page),r=view.pages[0].getBoundingClientRect(),
+        last=r.top+(Math.max(...lines)+1)*fit.k/1123*r.height,out=[keys.bottom>innerHeight-40,Math.round(last),Math.round(keys.top)];
+        $('stage').scrollTop=0;return out})()""")
+    check('på telefon står tastaturet nederst, og nederste linje kan rulles opp over det',
+          covered[0] and covered[1] < covered[2], covered)
+    chords = "JSON.stringify(infoNow().hits[0].flatMap(h=>h.chords.map(c=>[h.at,c.pos,c.p.r,c.p.n])))"
+    before = await page.evaluate(chords)
+    a = await at(1)
+    await finger(page, a, (a[0], a[1] - 160))
+    await page.wait_for_timeout(600)
+    top = await page.evaluate("$('stage').scrollTop")
+    check('et sveip over en akkord ruller, og flytter den ikke', top > 60 and before == await page.evaluate(chords), top)
+    await page.screenshot(path=str(shots / 'p-telefon-rullet.png'))
+    await page.evaluate("$('stage').scrollTop=0")
+    await page.wait_for_timeout(300)
+    a, b = await at(1), await at(3)
+    cdp = await page.context.new_cdp_session(page)
+    point = lambda p: [{'x': p[0], 'y': p[1]}]
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': point(a)})
+    await page.wait_for_timeout(450)
+    check('et kort hold løfter akkorden', await page.locator('#carried').count() == 1)
+    for i in range(1, 9):
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': point([x + (y - x) * i / 8 for x, y in zip(a, b)])})
+        await page.wait_for_timeout(20)
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    await page.wait_for_timeout(1500)
+    await page.wait_for_function('!drawing', timeout=60000)
+    check('og så dras den dit den skal, uten at arket ruller', before != await page.evaluate(chords)
+          and await page.evaluate("$('stage').scrollTop") == 0 and await page.locator('#carried').count() == 0)
+    await page.click('#ed-undo')
+    await page.wait_for_timeout(1500)
+    await page.wait_for_function('!drawing', timeout=60000)
+    check('«Angre» legger den tilbake', before == await page.evaluate(chords))
+    a = await at(2)
+    await finger(page, a, a)
+    check('et trykk velger fortsatt akkorden', await page.evaluate("spot.pos===infoNow().hits[0].flatMap(h=>h.chords)[2].pos"))
+    # brackets in the correcting, and the red text under the changes
+    await chart_press_in(page, '#editor', 'Flere …')
+    await page.locator('#ed-parens button[aria-label="( foran"]').click()
+    await page.wait_for_timeout(900)
+    await page.wait_for_function('!drawing', timeout=60000)
+    check('«( foran» i «Rediger akkorder»', await page.evaluate("spot.now.open===true"))
+    await page.keyboard.press(')')
+    await page.wait_for_timeout(900)
+    await page.wait_for_function('!drawing', timeout=60000)
+    got = await page.evaluate("chordName(spot.now,false,false)")
+    check('og «)» fra tastaturet', got.startswith('(') and got.endswith(')'), got)
+    await page.locator('#editor button', has_text='Endringer').click()
+    await page.wait_for_timeout(500)
+    said = await page.inner_text('#fixes')
+    check('endringen står i lista med parentesene', got in said, said)
+    size = await page.evaluate("[$('fx-all').getBoundingClientRect().left-$('fixes').getBoundingClientRect().left,"
+                               "$('fx-all').getBoundingClientRect().width,getComputedStyle($('fx-all')).backgroundColor]")
+    check('«Fjern alle endringer» er rød tekst til venstre', size[0] < 30 and size[1] < 240 and size[2] == 'rgba(0, 0, 0, 0)', size)
+    await page.screenshot(path=str(shots / 'p-endringer.png'))
+    check('ingen feil i konsollen', not errors, errors[:5])
+    await context.close()
+
+
+async def chart_press_in(page, where, text):
+    await page.locator(f'{where} button', has_text=text).first.click()
+    await page.wait_for_timeout(300)
 
 
 async def main(shots):
@@ -4086,6 +4257,8 @@ async def main(shots):
             print('Slagfeltene og én redigering')
             await one_at_a_time(browser, url, songs, shots)
             await new_in_17(browser, url, songs, shots)
+            print('v.18')
+            await new_in_18(browser, url, songs, shots)
             print('Eksempellåtene på testadressen')
             await example_songs(browser, url, songs, shots)
 

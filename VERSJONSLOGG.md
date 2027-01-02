@@ -2,6 +2,16 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.18 – 2.1.2027
+Parenteser rundt akkorder, og lettere å rette på telefonen.
+- Under «Flere …» står «( foran» og «) etter», så du kan sette parentes rundt én akkord eller en hel rekke, for eksempel en turnaround. På en datamaskin kan du skrive ( og ) rett inn.
+- Parentesene vises på arket og i PDF-en. De kommer ikke med i MusicXML-fila, for formatet har ikke noe tegn for dem.
+- Mens du redigerer på telefon eller iPad, ruller et sveip arket. Hold fingeren stille et lite øyeblikk på en akkord eller takt for å flytte den.
+- Tastaturet står nå alltid nederst (eller på siden), og arket ruller til den valgte akkorden.
+- Slettevalgene er gjort mindre og flyttet bort fra plassen der man trykker for å gå videre. I «Om låta» står «Ferdig» nederst til høyre.
+- «Steng den faste lenken» spør før lenken stenges.
+- Akkordskjemaer du har laget i appen, har et lite rutemerke etter tittelen i listene.
+
 ## v.17.2 – 2.1.2027
 - «2 per takt» deler nå takta du står i, ikke først den neste.
 - Sirkelen er borte. Det striplete feltet viser alene hvor neste akkord kommer.

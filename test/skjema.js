@@ -19,17 +19,36 @@ function quality(raw){
   return q.replace(/b(?=\d)/g,'♭').replace(/#/g,'♯');
 }
 const WRITTEN=/^([A-Ha-h])(b|#|♭|♯)?(.*?)(?:\/([A-Ha-h])(b|#|♭|♯)?)?$/;
+// A chord can stand in brackets, or be the first or the last of a run in brackets: «(G7)», «(Am7», «G7)».
+// The brackets of an ending belong to the ending: G7(b9) has none round it.
+function peel(text){
+  let t=String(text??'').replace(/\s+/g,'');
+  const open=t.startsWith('(');
+  if(open)t=t.slice(1);
+  let close=false;
+  while(t.endsWith(')')&&t.split(')').length>t.split('(').length){close=true;t=t.slice(0,-1);}
+  return{t,open,close};
+}
 // «nc», or a chord as it is typed with letters
-const isChord=text=>{const m=String(text).match(WRITTEN);return /^nc$/i.test(text)||!!m&&quality(m[3])!==null;};
+const isChord=text=>{const t=peel(text).t,m=t.match(WRITTEN);return /^nc$/i.test(t)||!!m&&quality(m[3])!==null;};
 /* The keyboard of a computer, the same in the chart and in the correcting: the chord is typed, Space goes one beat on,
    «.» half a beat, Shift+Space to the chord before, Tab to the next bar (Shift+Tab back), the arrows one place,
    Backspace and Delete take away.
-   api: typed() → {text, bad}|null, show(text|null, bad), write(text) → false when it is no chord, go(how), erase(key) */
+   «(» and «)» put a bracket on the chosen chord, or take it off; they can also be typed with the chord.
+   api: typed() → {text, bad}|null, show(text|null, bad), write(text) → false when it is no chord, go(how), erase(key),
+   paren(side) → false when there is no chord to put it on */
+let opened=false;
+if(typeof addEventListener==='function')addEventListener('pointerdown',()=>{opened=false;},true);
 function keyed(e,api){
   if(e.metaKey||e.ctrlKey||e.altKey)return false;
   const k=e.key,now=api.typed(),text=now?now.text:'';
   const done=()=>{if(!text)return true;if(isChord(text)&&api.write(text))return true;api.show(text,true);return false;};
-  if(k.length===1&&(text?/^[a-z0-9#♭♯+\-()\/°ø△^,]$/i:/^[a-hn]$/i).test(k))api.show(text+k,false);
+  // (with nothing typed a bracket goes on the chord that is there; on an empty place «(» begins a new one)
+  if((k==='('||k===')')&&!text&&api.paren(k==='('?'open':'close')){e.preventDefault();opened=k==='(';return true;}
+  // «(g7» typed over a chord: the new chord has the bracket, also where «(» just took the old one off
+  const start=opened&&!text&&/^[a-hn]$/i.test(k)?'(':'';
+  if(k!=='Shift')opened=false;
+  if(k.length===1&&(text?/^[a-z0-9#♭♯+\-()\/°ø△^,]$/i:/^[a-hn(]$/i).test(k))api.show(start+text+k,false);
   else if(k===' '){if(done())api.go(e.shiftKey?'prev':'beat');}
   else if(k==='.'){if(done())api.go('half');}
   else if(k==='Tab'){if(done())api.go(e.shiftKey?'back':'bar');}
@@ -379,6 +398,11 @@ const MAL=`<div style="{{ rootStyle }}">
           <div data-choices="1" style="{{ choicesStyle }}">
             <sc-for list="{{ choices }}" as="ch"><button onClick="{{ ch.pick }}" style="{{ ch.style }}">{{ ch.label }}</button></sc-for>
           </div>
+          <sc-if value="{{ hasParens }}">
+            <div data-parens="1" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border-top:1px solid var(--key);padding-top:8px;margin-top:2px">
+              <sc-for list="{{ parenKeys }}" as="pk"><button aria-label="{{ pk.name }}" aria-pressed="{{ pk.on }}" onClick="{{ pk.pick }}" style="{{ pk.style }}"><b style="font-size:22px;font-weight:700">{{ pk.sign }}</b>{{ pk.label }}</button></sc-for>
+            </div>
+          </sc-if>
           <sc-if value="{{ canBack }}"><button onClick="{{ back }}" style="height:44px;background:transparent;color:var(--blue)">‹ Tilbake</button></sc-if>
         </div>
       </sc-if>
@@ -425,11 +449,11 @@ const MAL=`<div style="{{ rootStyle }}">
   </sc-if>
 
   <sc-if value="{{ asking }}">
-    <button aria-label="Fortsett" onClick="{{ keepOn }}" style="{{ backdrop }}"></button>
+    <button aria-label="Rediger videre" onClick="{{ keepOn }}" style="{{ backdrop }}"></button>
     <div role="alertdialog" aria-label="{{ askTitle }}" style="{{ askStyle }}">
       <b style="font-size:21px">{{ askTitle }}</b>
       <div style="display:flex;gap:10px;justify-content:flex-end">
-        <button onClick="{{ keepOn }}" style="height:52px;padding:0 20px;border-radius:12px;background:var(--key)">Fortsett</button>
+        <button onClick="{{ keepOn }}" style="height:52px;padding:0 20px;border-radius:12px;background:var(--key)">Rediger videre</button>
         <button onClick="{{ dropAll }}" style="height:52px;padding:0 20px;border-radius:12px;background:#c3261f;color:#fff;font-weight:700">{{ dropLabel }}</button>
       </div>
     </div>
@@ -618,7 +642,7 @@ class Arket {
     const dim = s.dim === 'ring' ? { 'dim': '°', 'dim7': '°7' } : {};
     return maj[q] || dim[q] || (q === 'm7♭5' && s.half === 'ring' ? 'ø' : q);
   }
-  chordName(c, K) { return c.rest ? '' : c.nc ? 'N.C.' : this.noteName(c.i, K, c.s) + this.qText(c.q) + (c.bass === null ? '' : '/' + this.noteName(c.bass, K, c.bs)); }
+  chordName(c, K) { return c.rest ? '' : c.nc ? 'N.C.' : (c.open ? '(' : '') + this.noteName(c.i, K, c.s) + this.qText(c.q) + (c.bass === null ? '' : '/' + this.noteName(c.bass, K, c.bs)) + (c.close ? ')' : ''); }
   nameOfKey(f, minor) {
     const name = minor ? ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'H', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'][f + 7] + 'm'
       : ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'H', 'F♯', 'C♯'][f + 7];
@@ -917,7 +941,7 @@ class Arket {
     const d = this.d(), parts = this.copy(d.parts), t = this.target();
     if (t.b >= parts[t.p].bars.length) this.grow(parts, t.p);
     const bar = parts[t.p].bars[t.b], first = d.adv || !bar.c.some(Boolean);
-    if (d.adv) { bar.c = [item]; delete bar.at; delete bar.tie; } else bar.c[t.h] = item;
+    if (d.adv) { bar.c = [item]; delete bar.at; delete bar.tie; } else bar.c[t.h] = this.bracketed(item, bar.c[t.h]);
     bar.hold = false;
     const cur = { p: t.p, b: t.b, h: d.adv ? 0 : t.h };
     // the first chord of a bar, with «2 per takt»: the next one goes halfway through the same bar
@@ -951,6 +975,44 @@ class Arket {
     if (this.d().slot !== null) return null;
     const d = this.d(), part = d.parts[d.cur.p], c = part && !part.ref && part.bars[d.cur.b] ? part.bars[d.cur.b].c[d.cur.h] : null;
     return c && !c.nc && !c.rest ? { c: c, K: this.keyAt(d.parts, d.cur.p, d.cur.b) } : null;
+  }
+  // the brackets belong to the place: a new chord where one in brackets stood is in them too
+  bracketed(chord, was) {
+    if (!chord || !was || chord.nc || chord.rest || was.nc || was.rest) return chord;
+    const out = Object.assign({}, chord);
+    if (was.open) out.open = true;
+    if (was.close) out.close = true;
+    return out;
+  }
+  // «( foran» and «) etter»: on the chosen chord, or off it. False when no chord is chosen.
+  paren(side) {
+    if (!this.chosen()) return false;
+    const d = this.d(), parts = this.copy(d.parts), c = parts[d.cur.p].bars[d.cur.b].c[d.cur.h];
+    if (c[side]) delete c[side]; else c[side] = true;
+    delete c.carried;
+    this.commit({ parts: parts, typing: null, kpos: d.kpos, kroll: d.kroll });
+    return true;
+  }
+  // «)» typed after the chord was set, with the cursor gone on: it belongs to the last chord before the cursor
+  parenBefore(side) {
+    const d = this.d(), from = this.cursor(), parts = this.copy(d.parts);
+    for (let p = from.p; p >= 0; p -= 1) {
+      if (parts[p].ref) continue;
+      for (let b = p === from.p ? from.b : parts[p].bars.length - 1; b >= 0; b -= 1) {
+        const bar = parts[p].bars[b];
+        if (!bar) continue;
+        const at = this.places(bar);
+        for (let h = bar.c.length - 1; h >= 0; h -= 1) {
+          const c = bar.c[h];
+          if (!c || c.nc || c.rest || (p === from.p && b === from.b && at[h] >= from.pos)) continue;
+          if (c[side]) delete c[side]; else c[side] = true;
+          // the cursor stays where it was: the next chord is written there
+          this.commit({ parts: parts, typing: null, slot: d.slot, kpos: d.kpos, kroll: d.kroll });
+          return true;
+        }
+      }
+    }
+    return false;
   }
   // the chosen chord, as it sounds (when the speaker is on)
   hear() {
@@ -1150,7 +1212,7 @@ class Arket {
     } else {
       const at = this.places(bar).slice();
       h = at.indexOf(pos);
-      if (h >= 0) { bar.c[h] = chord; if (h === at.length - 1) delete bar.tie; } else {
+      if (h >= 0) { bar.c[h] = this.bracketed(chord, bar.c[h]); if (h === at.length - 1) delete bar.tie; } else {
         h = at.findIndex((x) => x > pos);
         if (h < 0) { h = at.length; delete bar.tie; }
         at.splice(h, 0, pos);
@@ -1212,7 +1274,8 @@ class Arket {
         return !!chord;
       },
       go: (how) => this.keyGo(how),
-      erase: (key) => this.keyErase(key)
+      erase: (key) => this.keyErase(key),
+      paren: (side) => this.paren(side) || (side === 'close' && this.parenBefore(side))
     };
   }
   // what is typed and not yet set goes in when something else is touched
@@ -1223,7 +1286,7 @@ class Arket {
   }
   // a chord as it is written with letters, in the chart's own terms: null when it is not one
   parsed(text, K) {
-    const m = String(text || '').replace(/\s+/g, '').match(WRITTEN);
+    const typed = peel(text), m = typed.t.match(WRITTEN);
     if (!m) return null;
     const q = quality(m[3]);
     if (q === null) return null;
@@ -1235,6 +1298,8 @@ class Arket {
     };
     const root = note(m[1], m[2]), out = { i: root.i, s: root.s, q: q, bass: null };
     if (m[4]) { const low = note(m[4], m[5]); if (low.i !== root.i) { out.bass = low.i; out.bs = low.s; } }
+    if (typed.open) out.open = true;
+    if (typed.close) out.close = true;
     return out;
   }
   newPart(parts, at, name) {
@@ -1705,7 +1770,7 @@ class Arket {
         const tiedIn = same && carried ? carried : '';
         if (tiedIn) same = false;
         const received = !ghost && !!carried && (has || !!tiedIn);
-        if (!ghost) carried = bar.tie && bar.c.length > 1 && bar.c[bar.c.length - 1] ? this.chordName(bar.c[bar.c.length - 1], K) : '';
+        if (!ghost) carried = bar.tie && bar.c.length > 1 && bar.c[bar.c.length - 1] ? this.chordName(Object.assign({}, bar.c[bar.c.length - 1], { open: false, close: false }), K) : '';
         if (has) seen = true;
         const many = ghost ? 1 : bar.c.length;
         let sig = '';
@@ -2073,6 +2138,13 @@ class Arket {
         };
       }));
     }
+    // under the endings: a bracket before the chosen chord, and one after it
+    const inBar = menu && menu.sub === 'other' && d.slot === null ? d.parts[menu.p].bars[menu.b].c[d.cur.h] : null;
+    const parenKeys = !inBar || inBar.nc || inBar.rest ? [] : [['open', '(', 'foran'], ['close', ')', 'etter']].map((x) => ({
+      sign: x[1], label: x[2], name: x[1] + ' ' + x[2], on: inBar[x[0]] ? 'true' : 'false',
+      style: 'height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:8px;' + (inBar[x[0]] ? 'background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue)' : 'background:var(--shade1)'),
+      pick: () => { this.paren(x[0]); this.set({ menu: null }); }
+    }));
     const nameIt = () => {
       const name = (this.d().partName || '').trim();
       if (!name) return;
@@ -2477,6 +2549,8 @@ class Arket {
       back: () => this.set({ menu: Object.assign({}, menu, { sub: menu.sub === 'name' ? 'part' : menu.root || null }) }),
       menuName: !!menu && menu.sub === 'name',
       menuOther: !!menu && menu.sub === 'other',
+      hasParens: !!parenKeys.length,
+      parenKeys: parenKeys,
       typedChord: d.typedChord || '',
       typeChord: (e) => this.set({ typedChord: e.target.value }),
       chordKey: (e) => { if (e.key === 'Enter') this.useTyped(menu, e.target.value); },
@@ -2576,7 +2650,8 @@ function build(state,hb){
       const pos=at[h]*240;
       if(c.rest){(shape.pauses[i]??=[]).push(pos);if(!pos)shape.silent.push(i);return;}
       chords.push({at:pos,parts:c.nc?{r:null,n:'N.C.',b:null}
-        :{r:tpc(c.i,K,c.s),n:fileName(c.q,jazz),b:c.bass===null?null:tpc(c.bass,K,c.bs)}});
+        :{r:tpc(c.i,K,c.s),n:fileName(c.q,jazz),b:c.bass===null?null:tpc(c.bass,K,c.bs)},
+        ...(!c.nc&&c.open?{open:true}:{}),...(!c.nc&&c.close?{close:true}:{})});
     });
     const received=carried&&bar.c.some(Boolean);
     carried=!!bar.tie&&bar.c.length>1;
@@ -2805,7 +2880,8 @@ function dragging(box){
     drag.x=e.clientX;drag.y=e.clientY;
     const dx=drag.x-drag.x0,dy=drag.y-drag.y0;
     if(!drag.moved&&Math.hypot(dx,dy)<8)return;
-    if(drag.hold&&Math.abs(dy)>Math.abs(dx)){end(false);return;} // the finger is scrolling
+    // a finger that moves before it has come up is scrolling (a pencil only when it moves along the page)
+    if(drag.hold&&(drag.touch||Math.abs(dy)>Math.abs(dx))){end(false);return;}
     drag.moved=true;
     if(!drag.live)begin();
     follow();
@@ -2817,8 +2893,10 @@ function dragging(box){
     const el=e.target.closest?.('[data-drag]'),what=el?.getAttribute('data-drag');
     if(!what)return;
     const[kind,n]=what.split(':');
-    drag={id:e.pointerId,el,kind,n:Number(n),x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,live:false,moved:false,hold:null};
-    if(kind==='bar'&&e.pointerType!=='mouse')drag.hold=setTimeout(()=>{if(drag?.el===el){begin();follow();}},220);
+    const touch=e.pointerType==='touch';
+    drag={id:e.pointerId,el,kind,n:Number(n),x0:e.clientX,y0:e.clientY,x:e.clientX,y:e.clientY,touch,live:false,moved:false,hold:null};
+    // (the beats are among the keys, where nothing scrolls: they are dragged at once)
+    if(kind==='bar'&&e.pointerType!=='mouse')drag.hold=setTimeout(()=>{if(drag?.el===el){begin();follow();}},200);
     addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',cancel);
   });
   // while something is held, the page does not scroll under the finger
@@ -2929,6 +3007,6 @@ function close(){
 // a message on the chart itself, while it is open
 const tell=text=>now&&now.arket.set({toast:text,canUndo:false,keep:null});
 
-const Skjema={Arket,keyed,measures,screen,isChord,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
+const Skjema={Arket,keyed,peel,measures,screen,isChord,fresh,kept,resume,isEmpty,trim,build,shiftKey,signature,open,close,tell,isOpen:()=>!!now,state:()=>now&&now.arket.d(),MAL};
 if(typeof module!=='undefined')module.exports=Skjema;else window.Skjema=Skjema;
 })();

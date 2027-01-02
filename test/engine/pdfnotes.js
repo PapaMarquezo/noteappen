@@ -1099,7 +1099,7 @@ function placeFixes(sheet,data,fixes){
     const bar=data?.bars[f.bar];if(!bar)continue;
     const old=bar.chords.find(c=>c.at===f.pos),p=sheet.pages[bar.page];
     if(old){
-      const name=f.name===null?null:(old.open?'(':'')+f.name+(old.close?')':'');
+      const name=f.name===null?null:(f.open??old.open?'(':'')+f.name+(f.close??old.close?')':'');
       pages[bar.page].swap.set(old.el,name===null?null:{name});continue;
     }
     if(f.name===null)continue;
@@ -1113,7 +1113,7 @@ function placeFixes(sheet,data,fixes){
     for(const q of pts){if(q[0]<=f.pos)a=q;if(q[0]>=f.pos){b=q;break;}}
     const x=b[0]>a[0]?a[1]+(b[1]-a[1])*(f.pos-a[0])/(b[0]-a[0]):a[1];
     const near=p.chords.filter(c=>c.s===s),any=sheet.pages.filter(Boolean).flatMap(q=>q.chords.map(c=>q.page.els[c.el].glyphs[0].size));
-    pages[bar.page].add.push({s,x,y:near.length?middle(near.map(c=>c.y)):s.top-s.sp*2,size:any.length?middle(any):s.sp*2.2,name:f.name});
+    pages[bar.page].add.push({s,x,y:near.length?middle(near.map(c=>c.y)):s.top-s.sp*2,size:any.length?middle(any):s.sp*2.2,name:(f.open?'(':'')+f.name+(f.close?')':'')});
   }
   return pages;
 }

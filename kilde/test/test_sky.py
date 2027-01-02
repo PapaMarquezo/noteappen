@@ -317,6 +317,12 @@ async def main():
             await listed(2)
             await fixed_link()
             await page.get_by_role('button', name='Steng den faste lenken').click()
+            await page.get_by_role('button', name='Behold lenken').click()
+            all_ = await server()
+            check('å stenge den spør først, og «Behold lenken» lar den stå',
+                  'eier/fast' in all_ and await page.get_by_role('button', name='Steng den faste lenken').is_visible(), list(all_))
+            await page.get_by_role('button', name='Steng den faste lenken').click()
+            await page.get_by_role('button', name='Steng lenken').click()
             await page.get_by_text('Den faste lenken er stengt.').wait_for(timeout=60000)
             all_ = await server()
             check('eieren kan stenge den', 'eier/fast' not in all_ and f'bibliotek/{fixed}/songs/peker' not in all_, list(all_))
