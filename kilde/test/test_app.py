@@ -3080,6 +3080,18 @@ async def one_at_a_time(browser, url, songs, shots):
     check('16-deler er lavere enn de andre', short and max(short) < min(whole), (whole, short))
     check('og står på samme linje nederst', len({c[3] for c in cells}) == 2, sorted({c[3] for c in cells}))
     await page.screenshot(path=str(shots / 'slagfelt-16.png'))
+    # the cursor on an empty bar at «Ferdig»: the chart must open again, not as a blank page
+    await page.locator('#chart-editor button[data-beat="0"]').click()
+    await page.wait_for_timeout(500)
+    await page.keyboard.press('Tab')
+    await page.wait_for_timeout(500)
+    await page.locator('#chart-editor button', has_text='Ferdig').first.click()
+    await page.wait_for_function('!Skjema.isOpen()', timeout=60000)
+    await settled(page)
+    await page.evaluate("$('edit').click()")
+    await page.wait_for_timeout(1500)
+    check('et skjema som ble lagret med markøren på en tom takt, åpnes igjen',
+          await page.locator('#chart-editor button[data-beat]').count() > 0, errors)
     await context.close()
     check('ingen feil', not errors, errors)
 

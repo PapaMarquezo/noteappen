@@ -2741,7 +2741,9 @@ function resume(saved){
   const state=Object.assign(fresh(),JSON.parse(JSON.stringify(saved)),{screen:'edit'});
   modern(state.parts,state.meter);
   if(!state.parts.length)state.parts=[{name:'',bars:[new Arket(state).bar()]}];
-  if(!saved.cur){
+  // «Ferdig» takes the empty bars at the end away, and the cursor may have stood on one of them
+  const on=saved.cur&&state.parts[saved.cur.p];
+  if(!on||on.ref||!on.bars[saved.cur.b]){
     state.cur={p:0,b:0,h:0};
     state.parts.forEach((part,p)=>{if(!part.ref)part.bars.forEach((bar,b)=>{if(bar.c.some(Boolean)||bar.hold)state.cur={p,b,h:0};});});
     state.adv=state.parts.some(part=>!part.ref&&part.bars.some(bar=>bar.c.some(Boolean)));

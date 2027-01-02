@@ -700,4 +700,13 @@ const heads = a.renderVals().lines[0].bars[0].paths.map(p => /^M([\d.-]+) 25h5\.
 same('tre noter i takta', heads.length, 3);
 same('og luft etter de punkterte', [heads[1] - heads[0] >= 30, heads[2] - heads[1] >= 30], [true, true]);
 
+// the cursor stands on an empty bar at the end when the chart is finished: that bar is not kept, and the chart opens
+for (const [name, cur] of [['en tom takt til slutt', { p: 0, b: 1, h: 0 }], ['en del som er borte', { p: 3, b: 0, h: 0 }]]) {
+  a = start();
+  write(a, 'C');
+  const done = S.trim({ ...a.d(), cur, adv: false });
+  const again = new S.Arket(S.resume(S.kept(done)));
+  same('åpnes igjen med markøren på ' + name, [again.renderVals().lines.length > 0, again.d().cur], [true, { p: 0, b: 0, h: 0 }]);
+}
+
 console.log(`Alt gikk bra (${n} prøver).`);

@@ -2,6 +2,10 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.16.3 – 2.1.2027
+Et eget akkordskjema kunne åpnes som en blank side.
+- Det skjedde når markøren sto på en tom takt til slutt da du trykket «Ferdig». Skjemaene som er rammet, åpnes nå.
+
 ## v.16.2 – 2.1.2027
 Tydeligere slagfelt, og én redigering om gangen.
 - Bare den valgte ruta er blå. Akkordens lengde farges ikke lenger.
