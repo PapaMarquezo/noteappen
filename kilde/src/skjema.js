@@ -202,7 +202,7 @@ const MAL=`<div style="{{ rootStyle }}">
               <sc-if value="{{ bar.repEnd }}"><span aria-hidden="true" style="position:absolute;right:0;top:0;bottom:0;width:4px;background:var(--chip)"></span><span aria-hidden="true" style="position:absolute;right:6px;top:0;bottom:0;width:1px;background:var(--chip)"></span><span aria-hidden="true" style="position:absolute;right:11px;top:13px;font-size:20px;line-height:11px;font-weight:700">:</span></sc-if>
               <sc-if value="{{ bar.dblEnd }}"><span aria-hidden="true" style="position:absolute;right:0;top:0;bottom:0;width:1.5px;background:var(--chip)"></span><span aria-hidden="true" style="position:absolute;right:4px;top:0;bottom:0;width:1.5px;background:var(--chip)"></span></sc-if>
               <sc-for list="{{ bar.slots }}" as="slot"><span onClick="{{ slot.tap }}" style="{{ slot.style }}"><span style="position:relative;pointer-events:none">{{ slot.text }}<sc-if value="{{ slot.fermata }}"><svg aria-label="fermate" width="24" height="14" viewBox="0 0 24 14" style="position:absolute;left:50%;top:-15px;margin-left:-12px"><path d="M1 13C1 -3.5 23 -3.5 23 13C19.500000 1.500000 4.500000 1.500000 1 13Z" fill="#111316"></path><circle cx="12" cy="11" r="2.3" fill="#111316"></circle></svg></sc-if></span></span></sc-for>
-              <sc-for list="{{ bar.marks }}" as="mk"><span aria-hidden="true" data-mark="{{ mk.kind }}" onClick="{{ mk.tap }}" style="{{ mk.style }}"><sc-if value="{{ mk.ring }}"><span style="width:14px;height:14px;box-sizing:border-box;border:2px solid var(--blue);border-radius:7px;background:var(--card);pointer-events:none"></span></sc-if></span></sc-for>
+              <sc-for list="{{ bar.marks }}" as="mk"><span aria-hidden="true" data-mark="{{ mk.kind }}" onClick="{{ mk.tap }}" style="{{ mk.style }}"></span></sc-for>
               <sc-if value="{{ bar.hasRhythm }}"><svg aria-hidden="true" width="{{ bar.rhythmWidth }}" height="34" style="{{ bar.rhythmStyle }}"><sc-for list="{{ bar.paths }}" as="pt"><path d="{{ pt.d }}" style="{{ pt.style }}"></path></sc-for></svg></sc-if>
               <sc-if value="{{ bar.restOnly }}"><svg aria-label="helpause" width="30" height="16" viewBox="0 0 30 16" style="position:absolute;left:50%;top:50%;margin:-8px 0 0 -15px"><path d="M4 4H26" stroke="#111316" stroke-width="1.8"></path><path d="M8 4h14v8H8z" fill="#111316"></path></svg></sc-if>
               <sc-if value="{{ bar.same }}"><svg aria-hidden="true" width="26" height="24" viewBox="0 0 26 24" style="{{ bar.sameStyle }}"><path d="M5 21 L20 3" stroke="currentColor" stroke-width="3.5" fill="none"></path><circle cx="6" cy="7" r="3" fill="currentColor"></circle><circle cx="20" cy="17" r="3" fill="currentColor"></circle></svg></sc-if>
@@ -241,7 +241,7 @@ const MAL=`<div style="{{ rootStyle }}">
           </div>
           <div style="display:flex;gap:5px;align-items:flex-end">
             <div style="{{ beatGrid }}">
-              <sc-for list="{{ beats }}" as="bt"><button data-drag="{{ bt.drag }}" data-beat="{{ bt.i }}" aria-label="{{ bt.label }}" onClick="{{ bt.tap }}" style="{{ bt.style }}"><span style="font-size:12px;line-height:13px;color:var(--soft)">{{ bt.num }}</span><span style="{{ bt.textStyle }}">{{ bt.text }}<sc-if value="{{ bt.ring }}"><span data-ring="1" style="display:block;width:14px;height:14px;margin:5px auto;box-sizing:border-box;border:2px solid var(--blue);border-radius:7px;background:var(--card)"></span></sc-if></span></button></sc-for>
+              <sc-for list="{{ beats }}" as="bt"><button data-drag="{{ bt.drag }}" data-beat="{{ bt.i }}" aria-label="{{ bt.label }}" onClick="{{ bt.tap }}" style="{{ bt.style }}"><span style="font-size:12px;line-height:13px;color:var(--soft)">{{ bt.num }}</span><span style="{{ bt.textStyle }}">{{ bt.text }}</span></button></sc-for>
             </div>
             <button aria-label="Til neste takt" onClick="{{ goNext }}" style="{{ nextStyle }}"><svg aria-hidden="true" width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9H19M12 2l7 7-7 7"></path></svg></button>
           </div>
@@ -532,6 +532,7 @@ class Arket {
   target(onward) {
     const d = this.d();
     if (!d.adv || (d.slot !== null && !onward)) return d.cur;
+    if (!onward && this.waiting() !== null && this.filledAfter(d.parts, d.cur)) return d.cur;
     const t = this.nextBar(d.cur), bar = d.parts[t.p].bars[t.b], from = d.parts[d.cur.p].bars[d.cur.b];
     // the bar a tied chord went into is written already
     return this.after(d.parts, from.tie && bar && bar.c.length === 1 && bar.c[0] && bar.c[0].carried ? t : d.cur);
@@ -903,7 +904,12 @@ class Arket {
   toggleTwo() {
     const d = this.d(), part = d.parts[d.cur.p], bar = part && !part.ref ? part.bars[d.cur.b] : null;
     if (!d.two && bar && this.halfway(bar) === null) { this.set({ toast: 'Takta kan ikke deles i to', canUndo: false }); return; }
-    this.set({ two: !d.two, half: false, toast: '' });
+    const two = !d.two, patch = { two: two, half: false, toast: '' };
+    // a bar with one chord is split by the tap: the next chord goes halfway through it
+    if (two && bar && bar.c.length === 1 && bar.c[0]) Object.assign(patch, { cur: { p: d.cur.p, b: d.cur.b, h: 0 }, adv: true, half: true, slot: null, kpos: null, typing: null, bass: false });
+    // turned off while a bar waits: the next tap must not go on top of the bar after
+    else if (this.waiting() !== null) patch.adv = !this.filledAfter(d.parts, d.cur);
+    this.set(patch);
   }
   put(item) {
     if (this.d().slot !== null) { this.insert(item); return; }
@@ -1049,7 +1055,7 @@ class Arket {
   pickNote(i, s) {
     const d = this.d();
     this.set({ other: null });
-    if (d.slot === null && !d.adv && this.chosen()) {
+    if (d.slot === null && !d.adv && this.waiting() === null && this.chosen()) {
       this.changeChosen((c) => { if (c.i !== i || c.s !== s) { c.bass = null; delete c.bs; } c.i = i; c.s = s; });
     } else this.put({ i: i, s: s, q: '', bass: null });
   }
@@ -1866,10 +1872,10 @@ class Arket {
             const look = split === 2 || isCur ? 'background:var(--card);border:2px dashed var(--blue)' : 'background:var(--tint)';
             const from = split === 2 ? left + Math.max(at2, wide(names[0], px) + 10) - 3 : left - 6;
             const to = split === 2 ? width - Math.max(5, edge - 6) : left + at2 - 3;
-            marks.push({ kind: 'next', ring: true, style: box + look + ';left:' + from.toFixed(1) + 'px;width:' + Math.max(22, to - from).toFixed(1) + 'px',
+            marks.push({ kind: 'next', style: box + look + ';left:' + from.toFixed(1) + 'px;width:' + Math.max(22, to - from).toFixed(1) + 'px',
               // a tap on it changes nothing: that is where the next chord goes already
               tap: (e) => { if (split === 2 && e && e.stopPropagation) e.stopPropagation(); } });
-            if (split === 1) marks.push({ kind: 'line', ring: false, tap: () => {},
+            if (split === 1) marks.push({ kind: 'line', tap: () => {},
               style: 'position:absolute;top:8px;height:32px;left:' + (left + at2).toFixed(1) + 'px;border-left:1.5px dashed var(--blue);pointer-events:none' });
           }
           const before = ghost ? '' : bar.before;
@@ -1978,7 +1984,7 @@ class Arket {
     const half = (on) => 'width:' + (g.wide || ph ? 44 : 56) + 'px;height:' + (z.row - 6) + 'px;padding:0;border-radius:11px;font-family:Fortegn,' + '\'Atkinson Hyperlegible\',system-ui,sans-serif;font-size:24px;' + (on ? 'background:var(--lift);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)' : 'background:transparent;color:var(--soft2)');
     const notes = [];
     if (others) {
-      const tonic = this.majorLetter(padKey), there = d.slot === null && !d.adv && sel ? this.mod(this.pc(sel.K.key) + sel.c.i, 12) : null;
+      const tonic = this.majorLetter(padKey), there = d.slot === null && !d.adv && this.waiting() === null && sel ? this.mod(this.pc(sel.K.key) + sel.c.i, 12) : null;
       const note = (l, by, column, row) => {
         const semi = [0, 2, 4, 5, 7, 9, 11][l] + by, i = this.mod(semi - this.pc(padKey.key), 12), on = there === this.mod(semi, 12);
         notes.push({
@@ -2174,16 +2180,16 @@ class Arket {
         const off = eighths ? i % 1 !== 0 : i % 2 !== 0;
         // where the second chord of the bar will go («2 per takt»)
         const due = this.waiting() === i && starts < 0;
+        // a chord that is not there yet will go here: the blue dashed field says so, with no sign of its own
+        const next = picked || due || (starts >= 0 && !here.c[starts] && !here.hold);
         return {
           i: i,
           drag: starts >= 0 && here.c[starts] ? 'beat:' + starts : '',
           num: count(i),
           label: where(i).replace(/^./, (c) => c.toUpperCase()),
-          // a ring where a chord that is not there yet will go
-          ring: !typed && (starts < 0 ? picked || due : !here.c[starts] && !here.hold),
-          text: typed ? typed.text : starts < 0 ? (picked || due || off ? '' : '–') : !here.c[starts] ? (here.hold ? '%' : '') : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
-          style: 'height:' + (i % 1 ? Math.round(z.beat * .8) : z.beat) + 'px;align-self:end;min-width:0;padding:0 ' + (ph ? 1 : 3) + 'px;border-radius:' + z.brad + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (head ? 'var(--tint)' : off ? 'var(--card)' : 'var(--shade1)') + (picked || due ? ';border:2px dashed var(--blue)' : head ? ';box-shadow:inset 0 0 0 2px var(--blue)' : off ? ';box-shadow:inset 0 0 0 1px var(--edge4)' : ''),
-          textStyle: 'font-family:' + keyFont + ';font-size:' + (ph ? 17 : fine ? 19 : 21) + 'px;line-height:24px;min-height:24px;pointer-events:none;color:' + (typed ? (typed.bad ? 'var(--bad)' : 'var(--blue)') : starts < 0 ? (picked || due ? 'var(--blue)' : 'var(--line)') : 'var(--ink)'),
+          text: typed ? typed.text : starts < 0 ? (off ? '' : '–') : !here.c[starts] ? (here.hold ? '%' : '–') : here.c[starts].rest ? 'pause' : this.chordName(here.c[starts], hereKey),
+          style: 'height:' + (i % 1 ? Math.round(z.beat * .8) : z.beat) + 'px;align-self:end;min-width:0;padding:0 ' + (ph ? 1 : 3) + 'px;border-radius:' + z.brad + 'px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;background:' + (head ? 'var(--tint)' : off ? 'var(--card)' : 'var(--shade1)') + (next ? ';border:2px dashed var(--blue)' : head ? ';box-shadow:inset 0 0 0 2px var(--blue)' : off ? ';box-shadow:inset 0 0 0 1px var(--edge4)' : ''),
+          textStyle: 'font-family:' + keyFont + ';font-size:' + (ph ? 17 : fine ? 19 : 21) + 'px;line-height:24px;min-height:24px;pointer-events:none;color:' + (typed ? (typed.bad ? 'var(--bad)' : 'var(--blue)') : next ? 'var(--blue)' : starts < 0 ? 'var(--line)' : 'var(--ink)'),
           tap: () => {
             // a chord is chosen, to be changed; an empty place is chosen, for one more chord
             if (starts >= 0) { this.set({ cur: { p: d.cur.p, b: d.cur.b, h: starts }, adv: false, slot: null, bass: false, toast: '' }); this.hear(); }

@@ -2203,7 +2203,7 @@ async def correcting(browser, url, songs, shots):
     await cells.nth(3).click()
     await page.wait_for_timeout(500)
     empty = (await page.inner_text('#ed-where'), await cells.nth(3).get_attribute('aria-pressed'), await cells.nth(3).inner_text())
-    check('et trykk velger plassen mellom to slag', empty[0] == 'Slag 2-og' and empty[1] == 'true' and await cells.nth(3).locator('b.ring').count() == 1, empty)
+    check('et trykk velger plassen mellom to slag', empty[0] == 'Slag 2-og' and empty[1] == 'true' and await cells.nth(3).locator('b.ring').count() == 0, empty)
     await page.click('#ed-next')
     await page.wait_for_timeout(300)
     check('pila går videre derfra', await page.inner_text('#ed-where') == 'Slag 3', await page.inner_text('#ed-where'))
@@ -3081,7 +3081,7 @@ async def new_in_17(browser, url, songs, shots):
     kept = await page.evaluate('jazzMarks')
     check('valget huskes på enheten', kept == {'maj': 'maj', 'half': 'ring', 'dim': 'dim'}, kept)
 
-    # the ring and the arrow of «2 per takt»
+    # the field and the arrow of «2 per takt»
     await to_list(page)
     await page.click('#add-file')
     await page.click('#new-chart')
@@ -3095,9 +3095,19 @@ async def new_in_17(browser, url, songs, shots):
     arrow = page.locator('#chart-editor button[aria-label="Til neste takt"]')
     await chart_press(page, 'C')
     await page.wait_for_timeout(400)
-    got = [await page.evaluate(marks), await page.evaluate(bars), await page.locator('#chart-editor [data-ring]').count(),
+    dashed = await page.evaluate("[...document.querySelectorAll('#chart-editor button[data-beat]')].filter(b=>getComputedStyle(b).borderTopStyle==='dashed').map(b=>b.getAttribute('aria-label'))")
+    got = [await page.evaluate(marks), await page.evaluate(bars), dashed,
            await page.locator('#chart-editor button[aria-label="Ny takt etter valgt"]').count()]
-    check('mens slag 3 venter: én sirkel i takta og i raden, ingen tom takt etter og ingen «+»', got == [['Takt 1'], 1, 1, 0], got)
+    check('mens slag 3 venter: ett striplet felt i takta og ett i raden, ingen tom takt etter og ingen «+»', got == [['Takt 1'], 1, ['Slag 3'], 0], got)
+    signs = await page.evaluate("[...document.querySelectorAll('#chart-editor [data-mark=next]')].map(m=>m.textContent+m.childElementCount)")
+    check('feltet på arket har ikke noe tegn', signs == ['0'], signs)
+    # pressing the button on a bar with one chord splits that bar
+    two = page.locator('#chart-editor button', has_text='2 per takt')
+    await two.click()
+    await two.click()
+    await page.wait_for_timeout(300)
+    got = [await page.evaluate(marks), await page.evaluate(bars)]
+    check('«2 per takt» av og på igjen: den samme takta deles', got == [['Takt 1'], 1], got)
     last = await page.locator('#chart-editor button[data-beat]').last.bounding_box()
     beside = await arrow.bounding_box()
     check('pila står til høyre for siste «og»', beside['x'] > last['x'] + last['width'] and abs(beside['y'] + beside['height'] - last['y'] - last['height']) < 2

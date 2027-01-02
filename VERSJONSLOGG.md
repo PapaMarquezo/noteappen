@@ -2,6 +2,11 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.17.2 – 2.1.2027
+- «2 per takt» deler nå takta du står i, ikke først den neste.
+- Sirkelen er borte. Det striplete feltet viser alene hvor neste akkord kommer.
+- En rettet feil: akkorden etter kunne bli skrevet over når «2 per takt» ble slått av midt i låta.
+
 ## v.17.1 – 2.1.2027
 «2 per takt» viser hvor neste akkord havner.
 - Takta deles i to på arket, og en liten sirkel står der neste akkord kommer. Sirkelen har også tatt over for «?» i raden med slag.

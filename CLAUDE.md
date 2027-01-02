@@ -311,9 +311,12 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
   chord and nothing is guessed (two of the same are two; merging them was tried and turned down: Dm Dm7 could not be
   written). Space on a computer goes half a bar. Grey where a bar cannot be shared so (3/4, 9/8, 5/4). Kept with the
   chart (`two`); not a change to «Avbryt».
-- What the sheet shows says where the next chord lands: the bar is drawn in two with a small ring in the half that gets
-  it (`splitIn`), one ring at a time. While a bar waits for its second chord no empty bar and no «+» stand after it.
-- A small ring, never «?», marks a chord that is not there yet, in the beat row of both keyboards.
+- «2 per takt» works from the bar one stands in: a bar with one chord is split by the tap and waits for its second.
+  While it waits nothing goes on top of the bar after («Som forrige», or the button turned off again).
+- What the sheet shows says where the next chord lands: the bar is drawn in two with a blue dashed field in the half
+  that gets it (`splitIn`; in the dashed bar after, that half is tinted), one at a time. While a bar waits for its second chord no empty bar and no «+» stand after it.
+- The blue dashed field alone marks a chord that is not there yet, on the sheet and in the beat row of both keyboards,
+  with no sign in it («?», a small ring and «–» on the sheet were tried and turned down). An empty whole beat says «–».
 - The arrow right of the last «og» goes to beat 1 of the next bar (`goNext`): it is how a bar gets one chord with «2 per
   takt». Grey in an empty bar at the end. «Rediger akkorder» leaves its place empty, so that the beats match.
 - ♭ or ♯ chosen under «Annen tone» is kept for the song: with the chart (`sign`), and on the device for the correcting

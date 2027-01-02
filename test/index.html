@@ -413,7 +413,6 @@ html.typing-chord #chart-editor [data-menu]>:first-child,html.typing-chord #char
 #ed-beats small{font-size:12px;line-height:13px;font-weight:400;color:var(--soft)}
 #ed-beats b{font:400 21px/24px Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;min-height:24px}
 #ed-beats b.faint{color:var(--line)}
-#ed-beats b.ring::after{content:'';display:block;width:14px;height:14px;margin:5px auto;box-sizing:border-box;border:2px solid var(--blue);border-radius:7px;background:var(--card)}
 .pad #ed-beats button[aria-pressed="true"]{background:var(--tint);color:var(--ink);box-shadow:inset 0 0 0 2px var(--blue)}
 .pad #ed-beats button.empty[aria-pressed="true"]{box-shadow:none;border:2px dashed var(--blue);color:var(--blue)}
 .group{display:flex;gap:4px;align-items:center}
@@ -667,7 +666,7 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
-      <p class="note" id="version">Noteappen v.17.1 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
+      <p class="note" id="version">Noteappen v.17.2 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
       <p class="note">Notemotor: <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
     </div>
   </div>
@@ -5412,9 +5411,9 @@ function beatRow(jazz,german){
     b.innerHTML='<small></small><b></b>';
     b.firstChild.textContent=countAt(pos,spot.beat)||'\u00a0';
     const typed=chosen&&spot.typing;
-    b.lastChild.textContent=typed?typed.text:there?chordName({r:there.r,n:there.n,b:there.b},jazz,german):!chosen&&whole?'–':'';
-    // a ring where a chord that is not there yet will go
-    if(!typed&&!there&&chosen)b.lastChild.className='ring';
+    b.lastChild.textContent=typed?typed.text:there?chordName({r:there.r,n:there.n,b:there.b},jazz,german):whole?'–':'';
+    // a chord that is not there yet will go here: the blue dashed field says so, with no sign of its own
+    if(!typed&&!there&&chosen)b.lastChild.style.color='var(--blue)';
     if(typed)b.lastChild.style.color=typed.bad?'#b3261e':'var(--blue)';
     // a long name is made smaller in a narrow cell, never wider than it
     b.lastChild.style.fontSize=`min(21px, calc((100cqi - 4px) / ${(Math.max(1,b.lastChild.textContent.length)*.64).toFixed(2)}))`;
