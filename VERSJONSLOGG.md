@@ -2,6 +2,15 @@
 
 Nyeste øverst. Nummeret står også i appen, under «⋯» → «Innstillinger».
 
+## v.16 – 2.1.2027
+Ny rekkefølge på akkordtastene, og et eget oppsett på telefon.
+- Tastene er de sju akkordene i tonearten, og «Annen tone» som den åttende. I C: C F G Am og Dm Em Hm7♭5.
+- Rekkefølgen ovenfra er lik overalt: slaget, akkorden, endelsene, pause og N.C. («Som forrige» og «Angre»), og til
+  slutt formen (ny del, flytt, takten, toneart, taktart).
+- Det samme gjelder i «Rediger akkorder».
+- Telefon: knapper, taster og menyer er i full størrelse, og bare arket er gjort mindre.
+- Liggende telefon: tastene står ved siden av arket, i hele høyden.
+
 ## v.15.3 – 1.1.2027
 Ett vindu om gangen.
 - Trykker du på «⋯» eller hodetelefonene mens låter eller setlister er åpne, lukkes lista først.

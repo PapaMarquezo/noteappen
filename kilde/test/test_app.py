@@ -1202,7 +1202,7 @@ async def arranging(browser, url, songs, shots):
         got = await page.evaluate(crowded)
         check(f'på arket står {n} akkorder etter hverandre, inne i takta', fits(got, n), got)
         await page.screenshot(path=str(shots / name))
-    eight = [('F', 'maj7'), ('Am', '7'), ('Dm', '7'), ('G', 'sus4'), ('C', 'maj7'), ('F', 'maj7'), ('B♭', 'maj7')]
+    eight = [('F', 'maj7'), ('Am', '7'), ('Dm', '7'), ('G', 'sus4'), ('C', 'maj7'), ('F', 'maj7'), ('Em', '7')]
     await fill(range(1, 8), eight)
     check('åtte akkorder i en takt, uten melding om maks', await page.evaluate(bar + '.chords.length') == 8
           and await editor.get_by_text('Maks').count() == 0, await page.evaluate(bar + '.chords.length'))
@@ -2152,7 +2152,7 @@ async def correcting(browser, url, songs, shots):
         await page.click('#ed-nobass')
         await page.wait_for_function('!drawing', timeout=60000)
         check('«Uten bass»', await page.inner_text('#ed-chord') == 'C7♭9♯11', await page.inner_text('#ed-chord'))
-        await page.locator('#ed-keys button.nc').click()
+        await page.click('#ed-nc')
         await page.wait_for_function('!drawing', timeout=60000)
         await page.wait_for_timeout(400)
         check('N.C.', await page.inner_text('#ed-chord') == 'N.C.' and not await page.locator('#ed-del').is_disabled(), await page.inner_text('#ed-chord'))
@@ -3031,6 +3031,97 @@ async def new_in_13(browser, url, songs, shots):
     await context.close()
 
 
+async def new_in_16(browser, url, songs, shots):
+    """v.16: de sju akkordene i tonearten på tastene, og et eget oppsett i full størrelse på telefon"""
+    errors = []
+    # the chord keys of the chart editor in reading order, and what lies outside the screen or is too small to hit
+    keys = """names=>[...document.querySelectorAll('#chart-editor button')].filter(b=>b.offsetParent&&!b.closest('[data-sheet]'))
+        .map(b=>({n:b.textContent.trim(),r:b.getBoundingClientRect()})).filter(k=>names.includes(k.n))
+        .sort((a,b)=>Math.round(a.r.y)-Math.round(b.r.y)||a.r.x-b.r.x).map(k=>[k.n,Math.round(k.r.y),Math.round(k.r.height),Math.round(k.r.x)])"""
+    outside = """()=>[...document.querySelectorAll('#chart-editor button')].filter(b=>b.offsetParent&&!b.closest('[data-sheet]')).filter(b=>{
+        const r=b.getBoundingClientRect();return r.left<-1||r.right>innerWidth+1||r.top<-1||r.bottom>innerHeight+1}).map(b=>b.textContent.trim())"""
+    major = ['C', 'F', 'G', 'Am', 'Dm', 'Em', 'Hm7♭5', 'Annen tone']
+    minor = ['Am', 'Dm', 'E', 'G', 'C', 'F', 'Hm7♭5', 'Annen tone']
+    for width, height, name in [(834, 1110, 'iPad'), (402, 812, 'telefon'), (874, 402, 'telefon liggende')]:
+        context = await browser.new_context(viewport={'width': width, 'height': height}, has_touch=True, service_workers='block')
+        page = await context.new_page()
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        await page.goto(url)
+        await page.wait_for_timeout(1500)
+        await to_list(page)
+        await page.click('#add-file')
+        await page.click('#new-chart')
+        await page.wait_for_timeout(500)
+        await chart_press(page, 'Opprett')
+        await page.wait_for_timeout(500)
+        got = await page.evaluate(keys, major + ['B♭'])
+        check(f'{name}: sju akkorder i dur og «Annen tone», fire i hver rad', [k[0] for k in got] == major
+              and len({k[1] for k in got}) == 2, got)
+        if name != 'iPad':
+            check(f'{name}: akkordtastene er minst 44 punkter høye', min(k[2] for k in got) >= 44, got)
+            check(f'{name}: ingen knapper utenfor skjermen', not await page.evaluate(outside), await page.evaluate(outside))
+        order = await page.evaluate("""()=>['[data-beat]','Annen tone','/ bass','Som forrige','Ny del'].map(t=>{
+            const e=t[0]==='['?document.querySelector('#chart-editor '+t):[...document.querySelectorAll('#chart-editor button')]
+              .find(b=>!b.closest('[data-sheet]')&&b.textContent.replace(/\\s+/g,' ').trim().endsWith(t));
+            return Math.round(e.getBoundingClientRect().y)})""")
+        check(f'{name}: slag, akkorder, endelser, annet på slaget og formen, ovenfra og ned', order == sorted(order) and len(set(order)) == 5, order)
+        await page.screenshot(path=str(shots / f'16-{width}.png'))
+        if name == 'telefon liggende':
+            beat = await page.locator('#chart-editor [data-beat]').first.bounding_box()
+            sheet = await page.locator('#chart-editor [data-sheet]').bounding_box()
+            check('liggende telefon: tastene ved siden av arket, fra toppen', beat['x'] >= sheet['x'] + sheet['width'] - 2
+                  and beat['y'] < 80, (beat, sheet))
+        await context.close()
+
+    context = await browser.new_context(viewport={'width': 834, 'height': 1110}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.goto(url)
+    await page.wait_for_timeout(1500)
+    await to_list(page)
+    await page.click('#add-file')
+    await page.click('#new-chart')
+    await page.wait_for_timeout(500)
+    await page.locator('#chart-editor button', has_text='Moll').click()
+    await chart_press(page, 'Opprett')
+    await page.wait_for_timeout(500)
+    got = await page.evaluate(keys, minor + ['Em', 'B♭'])
+    check('sju akkorder i moll: Am Dm E G og C F Hm7♭5', [k[0] for k in got] == minor, got)
+    await context.close()
+
+    # correcting an imported song: the same order, and on a lying phone the keys beside the sheet
+    context = await browser.new_context(viewport={'width': 874, 'height': 402}, has_touch=True, service_workers='block')
+    page = await context.new_page()
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    await page.goto(url)
+    await page.wait_for_timeout(1000)
+    await page.set_input_files('#file', str(songs / 'dur.mscz'))
+    await page.wait_for_function('songs.length==1', timeout=120000)
+    await settled(page)
+    await page.click('#m-chords')
+    await settled(page)
+    await page.evaluate("$('edit').click()")
+    await page.wait_for_timeout(1500)
+    got = await page.locator('#ed-keys button').all_inner_texts()
+    check('«Rediger akkorder» har samme rekkefølge', [' '.join(x.split()) for x in got] ==
+          ['F', 'B♭', 'C', 'Dm', 'Gm', 'Am', 'Em7♭5', 'Annen tone'], got)
+    seen = await page.evaluate("""()=>{const r=e=>e.getBoundingClientRect(),ed=r($('editor'));
+        return{dock:$('song').classList.contains('dock'),left:ed.left,top:ed.top,right:ed.right,bottom:ed.bottom,
+          sheet:r($('stage')).right,done:r($('done-edit')).right,
+          low:Math.min(...[...document.querySelectorAll('#ed-keys button')].map(b=>r(b).height)),
+          out:[...$('editor').querySelectorAll('button')].filter(b=>b.offsetParent&&(r(b).bottom>innerHeight+1||r(b).right>innerWidth+1)).length}}""")
+    check('liggende telefon: tastene står ved siden av arket, i hele høyden', seen['dock'] and seen['top'] < 12
+          and seen['bottom'] > 390 and seen['sheet'] <= seen['left'] and seen['done'] <= seen['left'], seen)
+    check('med store nok taster, og alle på skjermen', seen['low'] >= 44 and seen['out'] == 0, seen)
+    await page.screenshot(path=str(shots / '16-retting-liggende.png'))
+    await page.set_viewport_size({'width': 402, 'height': 812})
+    await page.wait_for_timeout(1200)
+    check('snudd til stående ligger de ikke lenger ved siden av',
+          not await page.evaluate("$('song').classList.contains('dock')"))
+    await context.close()
+    check('ingen feil i konsollen', not errors, errors[:5])
+
+
 async def main(shots):
     songs = lag_testlater.main(tempfile.mkdtemp())
     with site() as (url, _):
@@ -3785,6 +3876,8 @@ async def main(shots):
             await keeps_going(browser, url, songs, shots)
             print('Nytt i v.15')
             await new_in_15(browser, url, songs, shots)
+            print('Nytt i v.16')
+            await new_in_16(browser, url, songs, shots)
             print('Eksempellåtene på testadressen')
             await example_songs(browser, url, songs, shots)
 

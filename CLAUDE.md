@@ -195,6 +195,7 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - Correcting the chords of an imported song is set up like the chart editor, with the same keyboard, words and places.
   On a wide screen (900 px or more, landscape) the keys stand in the panel of the chart editor, in the same place and as
   wide, for as long as one is correcting (the first chord is chosen at once), and the sheet moves to the left of them.
+  A phone lying down does the same (the keys with the whole height, the title gone meanwhile).
   Nothing stands under the sheet, and Esc ends the correcting. A rest is not added there: the notes come from the file.
 - One thing at a time: «Rediger akkorder» closes the playing and the metronome, and the headphones are gone until the
   correcting is done. «Ferdig» stands at the top right, where «⋯» stands otherwise, and ends the correcting in one tap;
@@ -275,14 +276,22 @@ Served by GitHub Pages from the branch `gh-pages` (this one). The owner writes i
 - «Som forrige» and «Angre» are grey when there is nothing to do, and a tap says why.
 - The round «+» stands at the chosen bar, on the foot of its bar line, and adds a bar right after it; it never covers a
   chord. Nothing to add before an empty bar, so it is not shown there.
-- Under the seven tones stands one row: «Dur | m», 7, maj7, sus4, 6, add9, «/ bass» and «Flere …» (on a wide screen
+- The keys are the seven chords of the key and «Annen tone» as the eighth, four across, in the chart editor and the
+  correcting alike: in C `C F G Am / Dm Em Hm7♭5`, in A minor `Am Dm E G / C F Hm7♭5` (`pads` in `skjema.js`,
+  `DIATONIC` in `app/index.html`). No chord from outside the key has a key of its own.
+- From the top, on every device: where (text, sound, «16-deler», the beats), which chord, the endings, what else can
+  stand on the beat (Pause, N.C., «Som forrige», «Angre»; while correcting ‹ ›, N.C., «Angre»), and last the form.
+- A phone (narrower than 600 px or lower than 500 px) has the same things in the same order at their own size: only
+  the sheet is made smaller (`fit` in `skjema.js`), never the keys or menus. Lying down, the keys stand beside the
+  sheet with the whole height, and the new chart form stands in two columns. Chord keys are at least 44 px high.
+- Under the seven chords stands one row: «Dur | m», 7, maj7, sus4, 6, add9, «/ bass» and «Flere …» (on a wide screen
   two lines). «Dur | m» is one of two, like other choices of one; ♭ and ♯ are in «Annen tone».
   A key with no chord to work on is grey. A minor chord stays minor when 7, maj7, 9 and the like are chosen.
   A long chord name is made smaller to fit its key, never wider than it.
 - On an empty beat that is chosen, the keys for endings are grey and change nothing; «Flere …» has only the field,
   and what is typed goes on that beat.
-- N.C. shares its place with «Annen tone», which turns the keys into the black and white keys of a piano, with ♭|♯ and
-  «Tilbake». Another tone keeps the ending of the chord. «Pause» stands beside «Som forrige».
+- «Annen tone» turns the keys into the black and white keys of a piano, with ♭|♯ and «Tilbake». Another tone keeps the
+  ending of the chord.
 - A chart with no title is «Ny låt», «Ny låt 2» …; the composer is marked «(valgfritt)».
 - «Avbryt» leaves at once when nothing is changed, and asks first otherwise.
 - «Eksporter MusicXML» (owner only) replaces the MuseScore file. Endings need both ends in the file (`scoreFrom`), or
