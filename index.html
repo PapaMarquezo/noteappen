@@ -128,7 +128,7 @@ button.icon svg{display:block}
 #more .line>.lab{font-size:17px;color:var(--ink)}
 #more .seg button{min-width:88px}
 #more .two{display:flex;gap:6px}
-#more .two button,#words{min-width:72px;font-weight:700}
+#more .two button{min-width:72px;font-weight:700}
 #edit-group .group{flex-direction:column;align-items:stretch;gap:6px}
 #edit-group .group button{text-align:left;padding:0 14px}
 /* playing: the choices in a box under the button, and a small bar at the bottom while it sounds */
@@ -294,14 +294,34 @@ button.icon svg{display:block}
 .keys .lab{width:2.6em;align-self:center;font-size:13px;color:var(--soft)}
 .panel>*{flex:none}
 .panel.side{left:auto;top:8px;bottom:8px;max-height:none;margin:0}
-.panel.pad{background:var(--card);border:0;border-radius:24px;box-shadow:0 2px 18px rgba(17,19,22,.3);padding:12px 14px 14px;gap:9px;max-height:88%}
+/* The measures are those of the chart editor: «sizeKeys» sets them from the one table in skjema.js, so that the two
+   keyboards are the same on every device. Change a measure there, never here. */
+.panel.pad{background:var(--card);border:0;border-radius:var(--k-radius);box-shadow:0 2px 18px rgba(17,19,22,.3);padding:var(--k-pad);gap:var(--k-gap);max-height:88%}
+.panel.pad:not(.side){left:var(--k-side);right:var(--k-side);max-width:none}
+.panel.pad:not(.side):not(.top){bottom:var(--k-side)}
 .panel.pad.side{max-height:none}
 .pad .pad-top{display:flex;align-items:center;gap:8px}
 .pad button{background:var(--key);border-radius:12px;padding:0 12px;white-space:nowrap}
-.pad-top #ed-prev,.pad-top #ed-next{width:56px;padding:0;font-size:24px}
+.pad-head{display:flex;align-items:center;gap:8px}
+/* the beats stand as close under their line as in the chart editor */
+#editor>#ed-beats{margin-top:calc(6px * var(--k-u) - var(--k-gap))}
+.pad-head button{flex:none;min-height:0;height:var(--k-head);padding:0;display:flex;align-items:center;justify-content:center}
+.pad-head #ed-sound{width:calc(44px * var(--k-u))}
+.pad-head #ed-prev,.pad-head #ed-next{width:calc(52px * var(--k-u));font-size:calc(24px * var(--k-u))}
+/* the line under the endings, as in the chart editor: four of the same width, N.C. second and «Angre» last (where
+   the editor has the rest and «Som forrige» there is nothing here). For another note or a bass it holds the way back. */
+.pad .pad-row{gap:var(--k-rgap);min-height:var(--k-row)}
+.pad .pad-row:has(>#ed-nc:not([hidden])){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pad .pad-row>button{min-width:0;min-height:0;height:var(--k-row);font-size:var(--k-modfont)}
+.pad .pad-row>#ed-nc{grid-column:2;padding:0;font:400 var(--k-ncfont)/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad .pad-row>#ed-undo{grid-column:4;margin-left:auto}
+.pad .pad-row:has(>#ed-nc:not([hidden]))>#ed-undo{margin-left:0;padding:0}
+.pad .pad-row>#ed-undo:disabled{opacity:1;color:var(--faint)}
+.pad-row>[hidden]{display:none}
 .pad-where{flex:1;min-width:0;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
-#editor>.pad-where{flex:none;min-height:32px;padding:0 2px}
-#editor .pad-top #ed-undo{margin-left:auto}
+#editor>.pad-head{flex:none;min-height:var(--k-head);padding:0}
+/* the same columns as in the chart editor */
+.pad:not(.side) #ed-mods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) repeat(2,minmax(0,1.3fr))}
 /* beside the sheet the keys are narrow: the endings stand in two lines of four */
 .pad.side #ed-mods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 /* the list of changes has its name and «Ferdig» on one line */
@@ -309,18 +329,26 @@ button.icon svg{display:block}
 #fixes.pad .pad-top .pad-where{order:0;flex-basis:auto}
 .pad-where b{font:400 26px/1.2 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad-where span{font-size:15px;color:var(--soft)}
-.pad-top #ed-sound{width:56px;padding:0;display:flex;align-items:center;justify-content:center}
 .pad-top #fx-close{flex:none;padding:0 18px;border-radius:24px;background:var(--fill);color:#fff;font-weight:700}
 .pad-top #fx-close.plain{background:var(--key);color:inherit}
 /* the keys lie over the row under the sheet: nothing of it sticks out beside them */
 body:has(:is(#editor,#fixes):not([hidden]):not(.side)) :is(#edit-row,#tools){visibility:hidden}
 /* a phone: the beats in two rows, and the long names fit their keys */
-@media(max-width:599px){#ed-beats>div{flex-basis:calc(50% - 3px)}.pad .pad-top{gap:6px}.pad .pad-top #ed-prev,.pad .pad-top #ed-next,.pad .pad-top #ed-sound{width:48px}.panel.pad #ed-keys button{height:52px;font-size:20px !important;letter-spacing:-.3px}.panel.pad #ed-beats button{height:46px}.panel.pad #ed-acts button{height:56px}.pad #ed-mods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:599px){#ed-beats>div{flex-basis:calc(50% - 3px)}.pad .pad-top{gap:6px}.pad:not(.side) #ed-mods{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* a phone lying down: the keys stand beside the sheet with the whole height */
+@media(max-height:500px) and (orientation:landscape){
+.panel.pad.side #ed-mods{grid-template-columns:minmax(0,2fr) repeat(5,minmax(0,1fr)) repeat(2,minmax(0,1.4fr))}
+#song.dock .top{margin-right:var(--dock-r);flex-wrap:wrap;justify-content:space-between}
+#song.dock .top .pill.name{display:none}
+#song.dock .top .seg button{padding:0 9px;font-size:15px}
+#song.dock #done-edit{padding:0 12px}
+#song.dock .top button.icon{width:40px}
+}
+.panel.pad #ed-keys button.other{font-size:14px;letter-spacing:0;gap:2px;padding:0 2px}
 .pad button[aria-pressed="true"]{background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 1.5px var(--blue);font-weight:700}
-#ed-keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.pad #ed-keys button{min-width:0;height:64px;padding:0;border-radius:14px;background:var(--shade1);font:400 26px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
-.pad #ed-keys button.nc{grid-column:5;grid-row:1;background:var(--key);font-size:21px}
-.pad #ed-keys button.other{grid-column:5;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--key);font-size:14px;line-height:15px;white-space:normal}
+#ed-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--k-kgap)}
+.pad #ed-keys button{min-width:0;min-height:0;height:var(--k-key);padding:0;border-radius:14px;background:var(--shade1);font:400 var(--k-font)/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad #ed-keys button.other{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:var(--key);font-size:14px;line-height:15px;white-space:normal}
 /* a long name is made smaller in a narrow key, never cut */
 .pad #ed-keys button{container-type:inline-size}
 #ed-keys button>.fit{display:block;white-space:nowrap}
@@ -328,16 +356,15 @@ body:has(:is(#editor,#fixes):not([hidden]):not(.side)) :is(#edit-row,#tools){vis
 #ed-keys.notes{grid-template-columns:repeat(14,minmax(0,1fr));column-gap:4px}
 .pad #ed-keys.notes button{grid-column-end:span 2;grid-row:2}
 .pad #ed-keys.notes button.black{grid-row:1;background:var(--key)}
-#ed-back{margin-left:auto}
 #editor .pad-top{flex-wrap:wrap}
 .pad #ed-acc{display:flex;gap:3px;background:var(--key);border-radius:14px;padding:3px}
-.pad #ed-acc button{width:56px;height:38px;min-height:38px;padding:0;border-radius:11px;background:transparent;font:400 24px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad #ed-acc button{width:var(--k-acc);height:calc(var(--k-row) - 6px);min-height:0;padding:0;border-radius:11px;background:transparent;font:400 24px/1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad #ed-acc button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
 .pad #ed-acc[hidden],.pad #ed-back[hidden]{display:none}
-.pad-top #ed-acc:not([hidden])~#ed-undo{margin-left:0}
-.pad #ed-bassline{display:flex;align-items:center;gap:12px;color:var(--blue)}
+.pad #ed-bassline{display:flex;align-items:center;gap:12px;min-width:0;color:var(--blue)}
+.pad #ed-bassline[hidden]{display:none}
 #ed-basskeys{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
-.pad #ed-basskeys button{min-width:0;height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--tint2);font:700 22px/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
+.pad #ed-basskeys button{min-width:0;min-height:0;height:var(--k-bass);padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--tint2);font:700 var(--k-bassfont)/1.1 Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif}
 .pad #ed-basskeys button.acc{background:var(--tint);font-weight:400}
 .pad #ed-basskeys button.tone{box-shadow:inset 0 0 0 2px var(--blue)}
 #ed-basskeys small{font-size:12px;line-height:12px;color:var(--blue)}
@@ -361,28 +388,29 @@ html.typing-chord #chart-editor [data-menu]>:first-child,html.typing-chord #char
 #ed-type{display:flex;gap:8px}
 #ed-use{flex:none;padding:0 18px;border-radius:12px;background:var(--fill);color:#fff;font-weight:700}
 #ed-type input{flex:1;min-width:0;height:48px;box-sizing:border-box;border:2px solid var(--line);border-radius:12px;padding:0 12px;font-size:17px}
-#ed-mods{display:flex;flex-wrap:wrap;gap:8px}
+#ed-mods{display:flex;flex-wrap:wrap;gap:var(--k-mgap)}
 /* «Dur | m», the two in one track; the one that holds is white */
-#ed-mods .pair{flex:1.3 1 0;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;height:48px;border-radius:14px;background:var(--key)}
-.pad #ed-mods .pair button{min-height:42px;height:42px;border-radius:11px;background:transparent;color:var(--soft)}
-.pad #ed-mods .pair button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
-.pad #ed-mods button{flex:1 1 0;min-width:0;padding:0}
+#ed-mods .pair{flex:1.3 1 0;min-width:0;display:flex;gap:3px;padding:3px;box-sizing:border-box;height:var(--k-mod);border-radius:14px;background:var(--key)}
+.pad #ed-mods .pair button{min-height:0;height:calc(var(--k-mod) - 6px);border-radius:11px;background:transparent;color:var(--soft);font-size:17px}
+.pad #ed-mods .pair button[aria-pressed="true"]{background:var(--lift);color:var(--ink);box-shadow:0 1px 4px rgba(17,19,22,.32)}
+.pad #ed-mods button{flex:1 1 0;min-width:0;min-height:0;height:var(--k-mod);padding:0;font-size:var(--k-modfont)}
 .pad #ed-mods button.wide{flex-grow:1.3}
 .pad #ed-mods button.maj{font-family:Trekant,'Atkinson Hyperlegible',system-ui,sans-serif}
-#ed-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--desk);padding-top:10px}
+#ed-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--k-rgap);border-top:1px solid var(--desk);padding-top:var(--k-gap)}
 /* on a low screen beside the sheet, «Fjern» stays in sight while the keys are scrolled */
-.pad.side #ed-acts{flex:none;position:sticky;bottom:-14px;z-index:1;margin-bottom:-14px;padding-bottom:14px;background:var(--card)}
-.pad #ed-acts button{height:66px;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);font-size:15px}
+.pad.side #ed-acts{flex:none;position:sticky;bottom:calc(var(--k-pad) * -1);z-index:1;margin-bottom:calc(var(--k-pad) * -1);padding-bottom:var(--k-pad);background:var(--card)}
+.pad #ed-acts button{height:var(--k-act);min-height:0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge);font-size:var(--k-actfont)}
 #fx-list{margin:0}
 #fx-list li{flex:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;margin:0 0 6px;border:0;border-radius:14px;background:var(--shade4)}
 #fx-list li span{flex:1;min-width:0}
 .pad #fx-all{flex:none;height:52px;background:var(--redbg);color:var(--red2)}
 /* the places of the bar, eighth by eighth: the whole beats are the grey ones */
-#ed-beats{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--desk);padding-bottom:9px}
-#ed-beats>div{display:flex;gap:6px;flex:1 0 auto}
-.pad #ed-beats button{container-type:inline-size;flex:1 0 38px;min-width:38px;height:54px;padding:0 3px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge4)}
+#ed-beats{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--desk);padding-bottom:9px}
+#ed-beats>div{display:flex;gap:5px;flex:1 1 0;align-items:flex-end}
+.pad #ed-beats button{container-type:inline-size;flex:1 1 0;min-width:30px;min-height:0;height:var(--k-beat);padding:0;border-radius:var(--k-brad);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge4)}
 .pad #ed-beats button.whole{flex-grow:1.35;background:var(--shade1);box-shadow:none}
-#ed-beats small{font-size:12px;line-height:13px;color:var(--soft)}
+.pad #ed-beats button.short{height:var(--k-short)}
+#ed-beats small{font-size:12px;line-height:13px;font-weight:400;color:var(--soft)}
 #ed-beats b{font:400 21px/24px Fortegn,'Atkinson Hyperlegible',system-ui,sans-serif;min-height:24px}
 #ed-beats b.faint{color:var(--line)}
 .pad #ed-beats button[aria-pressed="true"]{background:var(--tint);color:var(--ink);box-shadow:inset 0 0 0 2px var(--blue)}
@@ -621,7 +649,6 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
         <div class="line chordonly"><span class="lab">Akkorder</span><div class="seg"><button id="easy">Enkel</button><button id="full">Vanlig</button></div></div>
         <div class="line" id="look-group" hidden><span class="lab">Stil</span><div class="seg"><button data-look="std">Standard</button><button data-look="jazz">Jazz</button></div></div>
         <div class="line" id="size-group" hidden><span class="lab">Størrelse</span><div class="two"><button id="size-auto">Auto</button><button id="smaller" aria-label="Mindre akkorder">A−</button><button id="bigger" aria-label="Større akkorder">A+</button></div></div>
-        <div class="line" id="words-group" hidden><span class="lab">Tekst under akkordene</span><button id="words" aria-pressed="false" aria-label="Tekst under akkordene">Av</button></div>
       </div>
       <div id="edit-group"><span class="lab">Bare du som eier ser disse</span><div class="group"><button id="edit">Rediger akkorder</button><button id="fx-open" hidden></button><button id="pdf" hidden>Eksporter PDF</button><button id="xml" hidden>Eksporter MusicXML</button><button id="midi" hidden>Eksporter MIDI</button></div></div>
       <button class="go" id="settings-open">Innstillinger<span aria-hidden="true">›</span></button>
@@ -631,22 +658,24 @@ li.letter,#set-items li.letter{display:block;min-height:0;padding:12px 8px 3px;f
       <button id="settings-back">‹ Innstillinger</button>
       <div class="line"><span>Mitt instrument</span><div class="seg" id="inst"><button data-inst="C">C</button><button data-inst="B">B♭</button><button data-inst="Ess">E♭</button></div></div>
       <div class="line"><span>Tonenavn</span><div class="seg" id="hb"><button data-hb="H">A, H, C</button><button data-hb="B">A, B, C</button></div></div>
+      <div class="line"><span>Stor septim i Jazz</span><div class="seg" data-sign="maj"><button data-v="tri">△</button><button data-v="maj">maj7</button></div></div>
+      <div class="line"><span>Halvforminsket i Jazz</span><div class="seg" data-sign="half"><button data-v="ring">ø</button><button data-v="m7">m7♭5</button></div></div>
+      <div class="line"><span>Forminsket i Jazz</span><div class="seg" data-sign="dim"><button data-v="ring">°</button><button data-v="dim">dim</button></div></div>
       <div class="line"><span>Utseende</span><div class="seg" id="theme"><button data-theme-choice="auto">Auto</button><button data-theme-choice="lys">Lyst</button><button data-theme-choice="mork">Mørkt</button></div></div>
       <div id="backup-box" hidden><button id="backup">Last ned sikkerhetskopi</button><p class="note">Alle låter og setlister i én fil. Hentes inn med +.</p><p class="note" id="backup-when" hidden></p></div>
       <div id="cloud-box"></div>
       <p class="note" id="offline" role="status" hidden></p>
-      <p class="note" id="version">Noteappen v.15.3 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
+      <p class="note" id="version">Noteappen v.17 · <a href="https://github.com/PapaMarquezo/noteappen/blob/gh-pages/VERSJONSLOGG.md" target="_blank" rel="noopener">Hva er nytt?</a></p>
       <p class="note">Notemotor: <a href="https://github.com/LibreScore/webmscore" target="_blank" rel="noopener">webmscore</a> (GPL-3.0).</p>
     </div>
   </div>
   <div class="panel pad" id="editor" hidden>
-    <div class="pad-where"><b id="ed-chord"></b><span id="ed-where"></span></div>
+    <div class="pad-head"><div class="pad-where"><b id="ed-chord"></b><span id="ed-where"></span></div><button id="ed-sound" aria-label="Lyd på akkordene" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path id="ed-waves"></path></svg></button><button id="ed-prev" aria-label="Slaget før">‹</button><button id="ed-next" aria-label="Slaget etter">›</button></div>
     <div id="ed-beats" role="group" aria-label="Velg slag"></div>
-    <div class="pad-top"><button id="ed-sound" aria-label="Lyd på akkordene" aria-pressed="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"></path><path id="ed-waves"></path></svg></button><button id="ed-prev" aria-label="Slaget før">‹</button><button id="ed-next" aria-label="Slaget etter">›</button><button id="ed-back" hidden>Tilbake</button><div id="ed-acc" role="group" aria-label="♭ eller ♯" hidden><button type="button" data-acc="-1" aria-label="♭">♭</button><button type="button" data-acc="1" aria-label="♯">♯</button></div><button id="ed-undo">↶ Angre</button></div>
-    <div id="ed-bassline" hidden><b id="ed-basstitle"></b><button id="ed-nobass">Uten bass</button></div>
     <div id="ed-keys"></div>
     <div id="ed-basskeys" hidden></div>
     <div id="ed-mods"></div>
+    <div class="pad-top pad-row"><button id="ed-nc" aria-label="N.C., ingen akkord">N.C.</button><div id="ed-bassline" hidden><b id="ed-basstitle"></b><button id="ed-nobass">Uten bass</button></div><button id="ed-back" hidden>Tilbake</button><div id="ed-acc" role="group" aria-label="♭ eller ♯" hidden><button type="button" data-acc="-1" aria-label="♭">♭</button><button type="button" data-acc="1" aria-label="♯">♯</button></div><button id="ed-undo">↶ Angre</button></div>
     <div id="ed-acts"><button id="ed-del" aria-label="Fjern akkord"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="15" cy="12" r="9.5"></circle><path d="M10.5 12h9"></path></svg><span>Fjern</span></button><button id="ed-reset" aria-label="Tilbake til fila"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9H5V3M5.5 9a9.5 9.5 0 1 1 0 6"></path></svg><span>Fra fila</span></button><button id="ed-list"><svg aria-hidden="true" width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h13M11 12h13M11 18h13M6 6h.01M6 12h.01M6 18h.01"></path></svg><span id="ed-count">Endringer</span></button></div>
   </div>
   <button id="flere-back" aria-label="Lukk menyen" hidden></button>
@@ -900,6 +929,19 @@ function calmSlurs(xml){
 }
 // The triangle and the ring of a diminished chord, large and raised as in your PDFs. Only for the drawing: the names
 // in the file stay as they are, for the chord sheet and the key changes.
+// The signs of a jazz sheet as chosen under «Innstillinger» (kept on the device). Only for what is shown: the names
+// in the files and in the corrections stay as they are.
+const SIGNS='noteapp-tegn';
+const jazzMarks={maj:'tri',half:'m7',dim:'ring'};
+try{Object.assign(jazzMarks,JSON.parse(localStorage.getItem(SIGNS)));}catch(e){}
+function signed(name){
+  let n=String(name);
+  n=jazzMarks.maj==='tri'?n.replace(/^m\(maj(\d*)\)|^mmaj(\d*)/,(a,x,y)=>'m^'+(x??y)).replace(/^(maj|t(?=\d|$))/,'^')
+    :n.replace(/^m[\^t](\d*)/,(a,d)=>'m(maj'+(d||7)+')').replace(/^[\^t](?!\d)/,'maj7').replace(/^[\^t]/,'maj');
+  n=jazzMarks.half==='ring'?n.replace(/^(m7b5|\u00f87?)/,'0'):n.replace(/^[0\u00f8](7(?!\d)|(?!\d))/,'m7b5');
+  return jazzMarks.dim==='ring'?n.replace(/^(dim|\u00b0)/,'o'):n.replace(/^(o(?!mit)|\u00b0)/,'dim');
+}
+const signedXml=x=>x.replace(/<Harmony>[\s\S]*?<\/Harmony>/g,h=>h.replace(/<name>([^<]*)<\/name>/,(all,n)=>'<name>'+signed(n)+'</name>'));
 const jazzSigns=x=>x.replace(/<Harmony>[\s\S]*?<\/Harmony>/g,h=>h.replace(/<name>(\^|o(?=\d*<))/,(all,sign)=>'<name>'+(sign==='^'?'\u25b3':'\u00b0')));
 // ids of the staves whose instrument is written in another key than it sounds
 // the numbers of the staves of the parts that pass the test. Newer files give no number inside the part: they are counted
@@ -1084,7 +1126,7 @@ async function fitPages(stored,key,want,change,again=2){
   // one engraving with the notes set closer or smaller; drawn only when `use` says so
   const attempt=async([space,size,down=1],chord,use)=>{
     const tight={...files};
-    if(jazz)tight[name]=jazzSigns(files[name]);
+    if(jazz)tight[name]=jazzSigns(signedXml(files[name]));
     for(const n of Object.keys(tight))if(n.endsWith('.mss')){
       let s=setStyle(files[n],'measureSpacing',(styleNumber(files[n],'measureSpacing',1.5)*space).toFixed(3));
       s=setStyle(s,'Spatium',(styleNumber(files[n],'Spatium',1.74978)*size).toFixed(5));
@@ -1306,7 +1348,7 @@ const moveTpc=(v,d,key)=>{v=capTpc(v+d);if([6,7,25,26].includes(v)&&(v<13+key||v
 const NATURAL={F:13,C:14,G:15,D:16,A:17,E:18,B:19,H:19};
 const letter=(tpc,german)=>{const a=Math.floor((tpc-13)/7),l='FCGDAEB'[mod(tpc-13,7)];return(german&&l==='B'&&a>=0?'H':l)+(a>0?'♯'.repeat(a):'♭'.repeat(-a));};
 const pretty=n=>n.replace(/\^/g,'△').replace(/^0/,'ø').replace(/^o(?!mit)/,'°').replace(/b(?=\d)/g,'♭').replace(/#/g,'♯');
-const chordName=(c,jazz,german)=>(c.r==null?'':letter(c.r,german))+pretty((c.n||'').trim())+(c.b==null?'':'/'+letter(c.b,german));
+const chordName=(c,jazz,german)=>(c.r==null?'':letter(c.r,german))+pretty(jazz?signed((c.n||'').trim()):(c.n||'').trim())+(c.b==null?'':'/'+letter(c.b,german));
 const ALT=['b5','#5','b9','#9','#11','b13'],ADD=['alt','add2','add4','add9','add11','add13','no3','no5'];
 const bare=()=>({type:'',num:'',maj:false,alts:[],adds:[]});
 // a chord name taken apart into the pieces the buttons stand for; null when it holds something they don't
@@ -1403,163 +1445,6 @@ function inOrder(list,line,of=h=>h){
   const weight=h=>(isLifted(h,line)?8:0)+(inBrackets(h)?4:0)+(txt(h,'italic')==='1'?2:0)+(kid(h,'size')?1:0);
   return[...list].sort((a,b)=>weight(of(a))-weight(of(b))||height(of(b))-height(of(a)));
 }
-/* ---------- the words, under the chord sheet ---------- */
-// What stands under the notes is put together from the syllables and read in the order it is sung (repeats, endings,
-// D.S. and coda). Verses printed under the music follow as they are written.
-const vowelGroups=t=>(t.toLowerCase().match(/[aeiouyæøåäöáàéèêíóòôú]+/g)||[]).length;
-const WIDE=38; // letters on a line of words that has no lines of its own
-function songWords(xml){
-  const score=kid(new DOMParser().parseFromString(xml,'application/xml').documentElement,'Score'),staff=kids(score,'Staff')[0];
-  const bars=[],blocks=[],numbers=[];
-  const written=t=>{
-    const w=words(t).replace(/\r/g,'');
-    if(verseNumber(w))numbers.push(w.trim());
-    else if(w.split('\n').length>=3)blocks.push(w.split('\n').map(x=>x.trim()).filter(Boolean));
-  };
-  for(const m of staff.children){
-    if(m.tagName!=='Measure'){
-      if(bars.length&&/Box$/.test(m.tagName))m.querySelectorAll('Text').forEach(written);
-      continue;
-    }
-    const bar={rs:!!kid(m,'startRepeat'),re:num(m,'endRepeat'),endings:null,span:1,markers:kids(m,'Marker').map(x=>txt(x,'label')),
-      jump:kid(m,'Jump'),mark:'',sung:[]};
-    for(const v of kids(m,'voice'))for(const e of v.children){
-      if(e.tagName==='Chord'||e.tagName==='Rest'){
-        for(const l of kids(e,'Lyrics')){
-          const text=(kid(l,'text')?.textContent||'').trim();if(!text)continue;
-          const verse=num(l,'no'),joins=/^(begin|middle)$/.test(txt(l,'syllabic')||'');
-          (bar.sung[verse]??=[]).push({text,joins});
-        }
-      }else if(e.tagName==='StaffText'||e.tagName==='SystemText')written(e);
-      else if(e.tagName==='RehearsalMark')bar.mark=words(e);
-      else if(e.tagName==='Spanner'&&e.getAttribute('type')==='Volta'&&kid(e,'Volta')){
-        bar.endings=(txt(e,'Volta/endings')||'1').split(/[,\s]+/).map(Number);bar.span=num(e,'next/location/measures',1);
-      }
-    }
-    bars.push(bar);
-  }
-  if(!bars.some(b=>b.sung.length))return null;
-  // the order the bars are played in; a bar sung for the second time takes the second line of words
-  const at=label=>bars.findIndex(b=>b.markers.includes(label));
-  const times=bars.map(()=>0),used=bars.map(()=>new Set()),parts=[];
-  let part=null,i=0,from=0,pass=1,back=null;
-  const fresh=mark=>{if(part?.syl.length||!part)parts.push(part={mark,syl:[]});else if(mark)part.mark=mark;};
-  for(let steps=0;i<bars.length&&steps<bars.length*12;steps++){
-    const b=bars[i];
-    if(b.rs&&from!==i&&!back){from=i;pass=1;}
-    if(b.endings&&!b.endings.includes(pass)){
-      const next=bars.findIndex((x,k)=>k>i&&x.endings?.includes(pass));
-      i=next>i?next:i+b.span;continue;
-    }
-    if(!part||b.mark)fresh(b.mark);
-    const verse=b.sung[times[i]]?times[i]:b.sung.length===1&&b.sung[0]?0:null;
-    if(verse!=null){part.syl.push(...b.sung[verse]);used[i].add(verse);}
-    times[i]++;
-    // after a D.S. or D.C. you leave at the coda sign, or stop at Fine
-    if(back&&back.until&&b.markers.includes(back.until)){
-      if(back.to>=0){i=back.to;back.until=null;fresh('');continue;}
-      break;
-    }
-    if(b.re&&!back&&pass<b.re){pass++;i=from;fresh('');continue;}
-    if(b.jump&&!back){
-      const to=txt(b.jump,'jumpTo'),until=txt(b.jump,'playUntil'),on=txt(b.jump,'continueAt');
-      back={until:until==='end'?null:until,to:on?at(on):-1};
-      i=Math.max(0,to==='start'?0:at(to));pass=Math.max(2,...bars.map(x=>x.re));fresh('');continue;
-    }
-    if(b.re&&!back){from=i+1;pass=1;}
-    i++;
-  }
-  // verses written under each other where nothing is repeated
-  const left=[];
-  bars.forEach((b,k)=>b.sung.forEach((syl,v)=>{if(syl&&v&&!used[k].has(v))(left[v]??=[]).push(...syl);}));
-
-  // syllables to words, words to lines
-  const join=syl=>{
-    const out=[];let open=false;
-    for(const s of syl){
-      const n=Math.max(1,vowelGroups(s.text));
-      if(open){const w=out.at(-1);w.text+=s.text;w.n+=n;}else out.push({text:s.text,n});
-      open=s.joins;
-    }
-    if(out[0])out[0].text=out[0].text.replace(/^\d+\.\s*/,'');
-    return out;
-  };
-  // lines as long (counted in syllables) as those of the verses printed below; else by punctuation and length
-  const shape=blocks[0]?.map(vowelGroups),total=shape?.reduce((a,b)=>a+b,0);
-  const lines=all=>{
-    const n=all.reduce((a,w)=>a+w.n,0),out=[];
-    if(shape&&Math.abs(n-total)<=Math.max(2,total*.08)){
-      let k=0,sum=0,line=[];
-      for(const[j,w]of all.entries()){
-        line.push(w.text);sum+=w.n;
-        if(k<shape.length-1&&(sum>=shape.slice(0,k+1).reduce((a,b)=>a+b,0)||j===all.length-1)){out.push(line.join(' '));line=[];k++;}
-      }
-      if(line.length)out.push(line.join(' '));
-      return out;
-    }
-    // phrases end at punctuation; a short one shares its line with the next, a long one is cut in even pieces
-    const phrases=[[]];
-    for(const w of all){phrases.at(-1).push(w.text);if(/[.,;:!?]["”»')]*$/.test(w.text))phrases.push([]);}
-    const long=p=>p.join(' ').length,rows=[];
-    for(const p of phrases.filter(p=>p.length)){
-      const last=rows.at(-1);
-      if(last&&long(last)<16&&long(last)+long(p)<WIDE)last.push(...p);else rows.push([...p]);
-    }
-    for(const row of rows){
-      const k=Math.ceil(long(row)/WIDE),even=long(row)/k;let line='',done=0;
-      for(const w of row){
-        if(line&&done<k-1&&line.length+w.length/2>even){out.push(line);line='';done++;}
-        line+=(line?' ':'')+w;
-      }
-      if(line)out.push(line);
-    }
-    return out;
-  };
-  // the words that lead in to a section are sung at the end of the one before; they are moved to where they belong
-  const read=parts.map(p=>({mark:p.mark,words:join(p.syl)})).filter(p=>p.words.length);
-  for(let i=0;i+1<read.length;i++){
-    const a=read[i].words,b=read[i+1].words;
-    let cut=a.length;
-    while(cut&&!/[.,;:!?]["”»')]*$/.test(a[cut-1].text))cut--;
-    if(a.length-cut&&a.length-cut<=3&&/^\p{Ll}/u.test(b[0].text))b.unshift(...a.splice(cut));
-  }
-  const verses=[],sung=read.filter(p=>p.words.length).map(p=>{
-    const l=lines(p.words);l[0]=l[0].replace(/^\p{Ll}/u,c=>c.toUpperCase());
-    return{head:p.mark,mark:!!p.mark,lines:l};
-  });
-  const strophes=left.filter(Boolean).length+blocks.length;
-  if(sung.length){
-    if(strophes&&sung.length===1){sung[0].head='1.';sung[0].mark=false;}
-    verses.push(...sung);
-  }
-  let next=2;
-  for(const syl of left.filter(Boolean)){const l=lines(join(syl));if(l.length)verses.push({head:next+++'.',lines:l});}
-  blocks.forEach((b,k)=>{
-    const own=b[0].match(/^(\d{1,2}\.)\s*/);
-    verses.push({head:own?.[1]??(numbers.length===blocks.length?numbers[k]:next+k+'.'),lines:own?[b[0].slice(own[0].length),...b.slice(1)].filter(Boolean):b});
-  });
-  return verses.length?verses:null;
-}
-// «Tekst» shows how each verse begins, enough to know where you are. Putting every word of every verse together from a
-// score went wrong too often (repeats, endings, jumps); all the words stand under the notes.
-function cueWords(verses){
-  if(!verses)return verses;
-  const out=[],seen=new Set();let open=false;
-  for(const v of verses){
-    // a piece that carries on a sentence, or starts inside one, is not the start of a verse
-    const carried=(open&&!v.head)||/^\p{Ll}/u.test(v.lines[0]);
-    open=!/[.,;:!?…]["”»')]*$/.test(v.lines.at(-1));
-    if(carried&&out.length)continue;
-    let first=v.lines[0];
-    if(first.length<14&&v.lines[1])first+=' '+v.lines[1];
-    const same=first.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
-    if(seen.has(same))continue;
-    seen.add(same);
-    out.push({...v,lines:[first.replace(/[\s.,;:–-]+$/,'')+' …']});
-  }
-  return out;
-}
-
 function readChart(xml,easy,opt={}){
   const doc=new DOMParser().parseFromString(xml,'application/xml'),score=kid(doc.documentElement,'Score');
   const drums=stavesOf(score,isDrums);
@@ -1805,12 +1690,13 @@ async function drawSigns(files,items){
   const all=[probe(''),{kind:'text',x:'H',size:20},probe(STYLE_B),...items];
   const hide=(...d)=>d.map(t=>`<Rest><visible>0</visible><durationType>${t}</durationType></Rest>`).join('');
   const whole='<Rest><visible>0</visible><durationType>measure</durationType><duration>4/4</duration></Rest>';
+  const inJazz=/<chordSymbolAFontFace>MuseJazz/.test(files[style]);
   const after={whole:[],half:['half'],quarter:['quarter','half'],eighth:['eighth','quarter','half'],'16th':['16th','eighth','quarter','half']};
   const bars=all.map((item,i)=>{
     const id=i+1,color=`<autoplace>0</autoplace><color r="0" g="${id>>8}" b="${id&255}" a="255"/>`;
     let body;
     // last inside the chord: a text style named after the colour would set it back to black (his «Harmony B»)
-    if(item.kind==='chord')body=item.x.replace('</Harmony>',()=>color+'</Harmony>')+whole;
+    if(item.kind==='chord')body=(inJazz?jazzSigns(signedXml(item.x)):item.x).replace('</Harmony>',()=>color+'</Harmony>')+whole;
     else if(item.kind==='rest')body=item.x==='whole'?`<Rest>${color}<durationType>measure</durationType><duration>4/4</duration></Rest>`
       :`<Rest>${color}<durationType>${item.x}</durationType></Rest>`+hide(...after[item.x]);
     else body=`<StaffText>${color}<text><font face="Edwin"/><font size="${item.size}"/>${item.bold?'<b>':''}${item.x}${item.bold?'</b>':''}</text></StaffText>`+whole;
@@ -1971,7 +1857,7 @@ function markParts(t){
 const shortLabel=w=>{const low=w.toLowerCase().replace(/[\s\d.]+$/,'');return escXml(SHORT[low]?SHORT[low]+w.slice(low.length):w);};
 const digit=d=>`<sym>timeSig${d}</sym>`;
 // everything the engine has to draw for this chart
-function signsFor(chart,sizes,footer,key,verses){
+function signsFor(chart,sizes,footer,key){
   const list=new Map(),add=i=>list.set(signKey(i),i);
   for(const b of chart.bars){
     for(const c of[...b.chords,...(b.carry?[b.carry]:[])]){add({kind:'chord',x:c.x});for(const x of c.alts??[])add({kind:'chord',x});}
@@ -1997,7 +1883,6 @@ function signsFor(chart,sizes,footer,key,verses){
   }
   for(const[k,v]of Object.entries(chart.head))add(text(v,sizes[k]));
   if(footer)add(text(footer,9));
-  if(verses){add(text('Åg',11));for(const v of verses){if(v.head)add(v.mark?text(shortLabel(v.head),13,true):text(escXml(v.head),11,true));for(const l of v.lines)add(text(escXml(l),11));}}
   if(key)add(text(escXml(key),KEY_SIZE));
   return[...list.values()];
 }
@@ -2160,7 +2045,7 @@ function roomier(bars,first,draw,lowest){
   }
 }
 
-function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,between=3,verses,wordScale=1}){
+function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,between=3}){
   const sp=SP*s,sign=i=>signs.get(signKey(i)),{bars}=chart;
   const markWidth=(g,h,name)=>isLetter(name)?Math.max(h,g.w*s+sp*1.6):g.w*s+sp*2.4;
   // section names stand over the first bar of the line; where the page has no room for that, beside the line
@@ -2342,8 +2227,7 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,b
   const down=PAGE.h-PAGE.b-headEnd,long=bars.length>=32||(bars.length>=24&&used>down*.55);
   const want=reach?(reach*PAGE.h-headEnd)*(chart.section?chart.share:1):long?down:used+sp*2.6*(rows.length-1);
   // never so far apart that the lines no longer belong together
-  // (with the words under them the lines are not spread)
-  const air=verses?0:Math.max(0,Math.min(sp*6,(Math.min(down,want)-used-1)/Math.max(1,rows.length-1)));
+  const air=Math.max(0,Math.min(sp*6,(Math.min(down,want)-used-1)/Math.max(1,rows.length-1)));
   rows.forEach((row,r)=>{
     let gap=r?sp*between+air+row.section:0;
     if(y+gap+row.h>PAGE.h-PAGE.b&&y>headEnd){page();gap=0;}
@@ -2447,41 +2331,7 @@ function setPage(chart,signs,{s,fixed,slack=1.02,sizes,footer,look={},key,side,b
   });
   if(chart.tailRefs?.length){y+=sp*1.8;if(y+sp*3.6>PAGE.h-PAGE.b)page();repeats(chart.tailRefs,y);y+=sp*3.6;}
   for(const b of tailBoxes){const h=Math.max(sp*3,((sign(b)?.up||0)+(sign(b)?.down||0))*s+sp*1.2);y+=sp*1.5;if(y+h>PAGE.h-PAGE.b)page();box(b,x0,y,h);y+=h;}
-  if(verses)setWords(verses);
   if(footer){const g=sign(text(footer,9));if(g)out.forEach(p=>p.push(`<g transform="translate(${((PAGE.w-g.w)/2-g.x).toFixed(2)} ${(PAGE.h-80-g.base).toFixed(2)})">${g.body}</g>`));}
-
-  // the words under the chords: two columns read downwards, each verse kept together
-  function setWords(verses){
-    const k=Math.max(.85,Math.min(1.15,s))*wordScale,ref=sign(text('Åg',11));if(!ref)return;
-    const lh=(ref.up+ref.down)*1.1*k,gap=lh*.8,gutter=sp*3,colW=(PAGE.w-PAGE.l-PAGE.r-gutter)/2;
-    // a section name stands in its circle or box, as over the bars; a verse number stands as it is
-    const heads=verses.map(v=>v.head&&sign(v.mark?text(shortLabel(v.head),13,true):text(escXml(v.head),11,true)));
-    const indent=Math.max(0,...heads.map((g,i)=>g?verses[i].mark?markWidth(g,sp*MARK,shortLabel(verses[i].head)):g.w*k:0))+sp;
-    const hs=verses.map(v=>v.lines.length*lh),tall=(a,b)=>hs.slice(a,b).reduce((t,h)=>t+h+gap,-gap);
-    let cut=1;
-    // of two equal ways the first column takes the odd one: 1 2 3 and then 4 5
-    for(let j=2;j<verses.length;j++)if(Math.max(tall(0,j),tall(j,verses.length))<=Math.max(tall(0,cut),tall(cut,verses.length)))cut=j;
-    let start=y+sp*4,col=0,cy=start;
-    const both=start+Math.max(tall(0,cut),tall(cut,verses.length))<=PAGE.h-PAGE.b;
-    const put=(g,x,base,wide)=>{if(g)glyph(g,x,base,Math.min(k,wide/g.w),' class="Words"');};
-    verses.forEach((v,i)=>{
-      if(both){if(i===cut){col=1;cy=start;}}
-      else if(cy+hs[i]>PAGE.h-PAGE.b){
-        if(!col){col=1;cy=start;}
-        if(cy+hs[i]>PAGE.h-PAGE.b){page();col=0;start=cy=y;}
-      }
-      const x=PAGE.l+col*(colW+gutter);
-      v.lines.forEach((l,j)=>{
-        const base=cy+j*lh+ref.up*k;
-        if(!j&&heads[i]){
-          if(v.mark)box(text(shortLabel(v.head),13,true),x,base-ref.up*k/2-sp*MARK/2,sp*MARK,shortLabel(v.head));
-          else put(heads[i],x,base,indent);
-        }
-        put(sign(text(escXml(l),11)),x+indent,base,colW-indent);
-      });
-      cy+=hs[i]+gap;
-    });
-  }
 
   function drawRhythm(m,xs,l,rr,top){
     const head=top+sp*6.3,up=top+sp*4.2;
@@ -2597,7 +2447,7 @@ const halved=(lines,from)=>lines.flatMap(l=>{if(l.length<from)return[l];const k=
 // On a phone the whole page is made small to fit, so «Auto» there takes larger signs, and A− and A+ count from that
 const autoSize=()=>window.innerWidth<600?3:0;
 const sizeOf=song=>(song.zoom||0)+autoSize();
-const chartTag=(song,easy)=>(easy?' enkel':'')+(sizeOf(song)?' '+sizeOf(song):'')+(song.lyrics?' tekst':'')+(song.style?' '+song.style:'');
+const chartTag=(song,easy)=>(easy?' enkel':'')+(sizeOf(song)?' '+sizeOf(song):'')+(song.style?' '+song.style:'');
 // The chords in the other style than the file's: the names are written the way of that style, and so is the look
 const jazzName=n=>n.replace(/^maj/,'^').replace('(maj','^').replace(/^(m\^\d+)\)/,'$1').replace(/^m7b5$/,'0').replace(/^dim/,'o').replace(/^aug/,'+');
 const standardName=n=>n.replace(/^\^$/,'maj7').replace(/^t$/,'maj7').replace(/^m\^(\d*)$/,(a,d)=>'m(maj'+(d||7)+')').replace('^','maj')
@@ -2640,10 +2490,8 @@ async function drawChart(song,key,easy,plain){
     .map(v=>v.replace(/\$[cC]/g,copyright).replace(/\$:\w+:|\$./g,'').trim()).filter(Boolean).join('   ');
   const footer=song.kind==='score'?[own,OWN_USE].filter(Boolean).join('   '):noticeFor(song.rec?.chart?.noted);
   const look=await notesLook(song),keyText=keyName(key,song.minor);
-  const sung=songWords(files[name]);song.hasWords=!!sung;
-  const verses=song.lyrics?cueWords(sung):null;
-  const signs=await drawSigns(files,signsFor(chart,sizes,footer,keyText,verses));
-  const at=(s,fixed,slack,side,between,under)=>setPage(chart,signs,{s,fixed,slack,sizes,footer,look,key:keyText,side,between,...under});
+  const signs=await drawSigns(files,signsFor(chart,sizes,footer,keyText));
+  const at=(s,fixed,slack,side,between)=>setPage(chart,signs,{s,fixed,slack,sizes,footer,look,key:keyText,side,between});
   // section names over the bars if it can be done, else beside the lines
   const sides=chart.bars.some(b=>b.labels.length)?[false,true]:[false];
   const SIZES=[1.25,1.16,1.08,1,.93,.86,.79,.72];
@@ -2668,20 +2516,11 @@ async function drawChart(song,key,easy,plain){
   if(step){
     // your own size: the bars per line follow from it, and it may take more pages
     const{s,lines}=song[plan],own=step>0?halved(lines,step>2?4:step>1?5:6):step<-1?pairUp(chart.bars,lines):lines;
-    const own_size=Math.max(.55,s*STEP**step),under=verses&&{verses},r=at(own_size,own,1,false,undefined,under);
+    const own_size=Math.max(.55,s*STEP**step),r=at(own_size,own,1);
     if(r.svgs.length===1)return finish(r);
     // when only a little spills over, the lines move closer instead
-    const close=at(own_size,own,1,false,1.2,under);
+    const close=at(own_size,own,1,false,1.2);
     return finish(close.svgs.length<r.svgs.length?close:r);
-  }
-  if(verses){
-    // the same lines with the words under them: drawn closer, then a little smaller, to stay on one page
-    const{s,lines,side}=song[plan];let first;
-    for(const[f,wordScale,between]of[[1,1,3],[1,1,1.5],[.93,1,1.2],[.93,.92,1.2],[.86,.86,1.2],[.79,.86,1.2]]){
-      const r=at(s*f,lines,1.12,side,between,{verses,wordScale});first??=r;
-      if(r.svgs.length===1)return finish(r);
-    }
-    return finish(first);
   }
   if(chosen)return finish(chosen);
   let out=null;
@@ -3312,7 +3151,7 @@ async function render(){
     const pages=await songPages(token);
     if(view.mode==='score'&&(view.editing||play.open)&&view.song.pdfData)await scorePlaces(view.song,written());
     if(token!==view.token)return;
-    busy('');view.failed=false;view.pages=pages;wordsButton();layout();
+    busy('');view.failed=false;view.pages=pages;layout();
     if(view.set)setTimeout(()=>{if(token===view.token)preload();},400);
   }catch(e){
     if(token!==view.token)return;
@@ -3415,7 +3254,6 @@ function sync(){
   $('look-group').hidden=view.mode!=='chords';
   for(const b of document.querySelectorAll('#look-group button'))b.setAttribute('aria-pressed',(b.dataset.look==='jazz')===inJazz);
   $('smaller').disabled=sizeOf(view.song)<=SMALLEST;$('bigger').disabled=sizeOf(view.song)>=LARGEST;$('size-auto').style.visibility=zoom?'':'hidden';
-  wordsButton();
   $('m-notes').hidden=!view.song.views.includes('notes')&&view.song.views.length<2;
   $('m-notes').parentElement.hidden=view.song.views.length<2;
   $('chord-group').hidden=view.mode==='notes'||view.mode==='score';
@@ -3476,8 +3314,6 @@ function setEasy(on){
 }
 function setKey(f){view.key=f;closePanels();sync();render();retune(true);if(play.open)playUi();}
 // the words are offered where the file has them; whether they show is kept for each song on the device
-const wordsButton=()=>{$('words-group').hidden=view.mode!=='chords'||!view.song.hasWords;$('words').setAttribute('aria-pressed',!!view.song.lyrics);$('words').textContent=view.song.lyrics?'På':'Av';};
-let worded={};try{worded=JSON.parse(localStorage.getItem('noteapp-words'))||{};}catch(e){}
 // E♭ minor is met far more often than D♯ minor
 const step=d=>{const pc=mod(mod(view.key*7,12)+d,12);setKey(pc===6&&(view.song.orig<0||view.song.minor)?-6:PREF[pc]);};
 async function setMinor(minor){
@@ -3523,7 +3359,7 @@ function loadSong(rec){
   const stamp=stampOf(rec),had=opened.get(rec.id);
   if(had&&had.stamp===stamp){opened.delete(rec.id);opened.set(rec.id,had);return had.load.then(song=>{song.rec=rec;return song;});}
   drop(had);
-  const fresh=()=>({rec,title:rec.title,zoom:zooms[rec.id]||0,style:looks[rec.id]??'',lyrics:!!worded[rec.id],edits:{full:{},easy:{}},cache:new Map(),charts:new Map(),info:new Map(),noteInfo:new Map(),scoreInfo:new Map()});
+  const fresh=()=>({rec,title:rec.title,zoom:zooms[rec.id]||0,style:looks[rec.id]??'',edits:{full:{},easy:{}},cache:new Map(),charts:new Map(),info:new Map(),noteInfo:new Map(),scoreInfo:new Map()});
   const copy=()=>({full:{},easy:{},...JSON.parse(JSON.stringify(rec.edits||{}))});
   const moded=(song,auto)=>{modes.set(modeKey(rec),auto);song.minor=rec.minor??auto;return song;};
   const load=rec.kind==='sheet'||rec.kind==='score'?Promise.resolve().then(async()=>{
@@ -4477,7 +4313,18 @@ function shownChoices(){
   for(const b of document.querySelectorAll('[data-hb]'))b.setAttribute('aria-pressed',b.dataset.hb===hb);
   let theme='auto';try{theme=localStorage.getItem('noteapp-tema')||'auto';}catch(e){}
   for(const b of document.querySelectorAll('[data-theme-choice]'))b.setAttribute('aria-pressed',b.dataset.themeChoice===theme);
+  for(const b of document.querySelectorAll('[data-sign] button'))b.setAttribute('aria-pressed',b.dataset.v===jazzMarks[b.parentNode.dataset.sign]);
 }
+for(const b of document.querySelectorAll('[data-sign] button'))b.onclick=()=>{
+  const kind=b.parentNode.dataset.sign;
+  if(jazzMarks[kind]===b.dataset.v)return;
+  jazzMarks[kind]=b.dataset.v;try{localStorage.setItem(SIGNS,JSON.stringify(jazzMarks));}catch(err){}
+  shownChoices();
+  // every page drawn with the other sign is drawn anew
+  for(const entry of opened.values())drop(entry);
+  opened.clear();renderSets();
+  if(view.song)redraw();else blank();
+};
 for(const b of document.querySelectorAll('[data-theme-choice]'))b.onclick=()=>{
   try{localStorage.setItem('noteapp-tema',b.dataset.themeChoice);}catch(err){}
   applyTheme();shownChoices();
@@ -4500,12 +4347,6 @@ for(const b of document.querySelectorAll('[data-hb]'))b.onclick=()=>{
 shownChoices();
 $('smaller').onclick=()=>setSize((view.song.zoom||0)-1);$('bigger').onclick=()=>setSize((view.song.zoom||0)+1);
 $('size-auto').onclick=()=>setSize(0);
-$('words').onclick=()=>{
-  const song=view.song;song.lyrics=!song.lyrics;
-  if(song.lyrics)worded[song.rec.id]=1;else delete worded[song.rec.id];
-  try{localStorage.setItem('noteapp-words',JSON.stringify(worded));}catch(e){}
-  closePanels();view.page=0;sync();render();
-};
 $('easy').onclick=()=>setEasy(true);
 $('full').onclick=()=>setEasy(false);
 const setOctave=d=>{view.octave=Math.max(-1,Math.min(1,view.octave+d));sync();render();retune();};
@@ -4513,7 +4354,14 @@ $('oct-down').onclick=()=>setOctave(-1);$('oct-up').onclick=()=>setOctave(1);
 $('m-notes').onclick=()=>view.song?setMode(view.song.views.includes('score')?'score':'notes'):hint('Velg en låt først');
 $('m-chords').onclick=()=>view.song?setMode('chords'):hint('Velg en låt først');
 $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
-// tap the left or right part to turn the page, the middle to hide or show the buttons
+// the width the taps are measured on: the sheet, not the window, which may be much wider
+function sheetSpan(){
+  const stage=$('stage').getBoundingClientRect();
+  const pages=[...$('spread').children].map(e=>e.getBoundingClientRect()).filter(r=>r.width);
+  const left=Math.max(stage.left,Math.min(...pages.map(r=>r.left))),right=Math.min(stage.right,Math.max(...pages.map(r=>r.right)));
+  return right>left?{left,width:right-left}:stage;
+}
+// tap the left or right part of the sheet, or beside it, to turn the page, the middle to hide or show the buttons
 $('stage').onclick=e=>{
   if(e.target.closest('#guide button'))return;
   // laid over a song, a tap anywhere takes the first screen away again
@@ -4528,7 +4376,7 @@ $('stage').onclick=e=>{
     if(folds)layout();
     return;
   }}
-  const r=$('stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+  const r=sheetSpan(),x=(e.clientX-r.left)/r.width;
   if(x<.25)turn(-1);else if(x>.75)turn(1);
   // with the box of the player up, a tap on the page folds it to the small bar, and every bar can be tapped
   else if(play.open&&play.full){play.full=false;playUi();layout();}
@@ -5344,12 +5192,21 @@ for(const type of['gesturestart','gesturechange'])document.addEventListener(type
 // under the buttons at the top, and the sheet in the room to the left of them.
 function dockGeo(){
   const vw=innerWidth,vh=innerHeight;
+  if(vh<500&&vw>vh&&vw>=560)return{x:6,width:Math.min(460,Math.max(400,Math.round(vw*.52))),foot:6,low:true};
   if(vw<900||vw<=vh*1.1)return null;
   const small=matchMedia('(hover:hover) and (pointer:fine)').matches?.84:1,scale=small*Math.min(vw/1180,vh/800,1.3);
   const x=Math.max(10,(vw/scale-1160)/2)*scale;
   return{x,width:Math.max(344,Math.round(vw-2*x-750*scale)),foot:10*scale};
 }
 const docked=()=>$('song').classList.contains('dock');
+// the measures of the keys, from the table the chart editor uses, at the scale it draws the whole editor in
+function sizeKeys(){
+  const{scale,geo}=Skjema.screen(innerWidth,innerHeight,matchMedia('(hover:hover) and (pointer:fine)').matches),z=Skjema.measures(geo);
+  const root=document.documentElement.style;
+  for(const[name,value]of Object.entries(z))root.setProperty('--k-'+name,value*scale+'px');
+  root.setProperty('--k-radius',22*scale+'px');root.setProperty('--k-u',scale);
+}
+sizeKeys();addEventListener('resize',sizeKeys);
 function docking(){
   const song=$('song'),geo=song.classList.contains('editing')?dockGeo():null;
   song.classList.toggle('dock',!!geo);
@@ -5360,7 +5217,7 @@ function dockPanel(panel){
   const geo=dockGeo(),stage=$('stage').getBoundingClientRect(),song=$('song').getBoundingClientRect();
   if(!geo)return;
   panel.className='panel pad side dock';shift=0;place();
-  Object.assign(panel.style,{width:geo.width+'px',right:geo.x+'px',top:stage.top-song.top+'px',bottom:geo.foot+'px',maxHeight:''});
+  Object.assign(panel.style,{width:geo.width+'px',right:geo.x+'px',top:(geo.low?6:stage.top-song.top)+'px',bottom:geo.foot+'px',maxHeight:''});
   panel.hidden=false;
 }
 // beside the sheet the keys are there as soon as one corrects, on the first chord of the page that shows
@@ -5408,8 +5265,8 @@ function markSpot(){
 }
 /* ---------- the chord keys (the same as in the chords you write yourself) ---------- */
 // the chords of the key, as steps on the circle of fifths from its first note
-const DIATONIC={major:[[0,''],[2,'m'],[4,'m'],[-1,''],[1,''],[3,'m'],[5,'m7b5'],[-2,'']],
-  minor:[[0,'m'],[2,'m7b5'],[-3,''],[-1,'m'],[1,'m'],[1,''],[-4,''],[-2,'']]};
+const DIATONIC={major:[[0,''],[-1,''],[1,''],[3,'m'],[2,'m'],[4,'m'],[5,'m7b5']],
+  minor:[[0,'m'],[-1,'m'],[1,''],[-2,''],[-3,''],[-4,''],[2,'m7b5']]};
 const SUFFIX_ROWS=[['sus2','9','maj9','7b9','7#9'],['7sus4','11','7#11'],['m7b5','dim','dim7','aug','7#5'],['6/9','13']]; // rows of five; m6, m9, m11 come with «m»
 const TO_MINOR={'':'m','7':'m7','6':'m6','6/9':'m6/9','9':'m9','11':'m11','13':'m13','maj7':'m(maj7)','maj9':'m(maj9)','add9':'madd9'};
 const TO_MAJOR=Object.fromEntries(Object.entries(TO_MINOR).map(([a,b])=>[b,a]));
@@ -5426,7 +5283,7 @@ const padSay=t=>{$('ed-msg').textContent=t;$('ed-msg').hidden=!t;};
 function padDraw(){
   if(!spot)return;
   const{german,jazz}=spot.info,now=spot.now,rooted=!!now&&now.r!=null,q=rooted?spell(now.n):'',f=keyHere();
-  const name=n=>pretty(notate(n,jazz)),noteName=t=>letter(t,german);
+  const name=n=>pretty(jazz?signed(notate(n,jazz)):n),noteName=t=>letter(t,german);
   $('ed-chord').textContent=now?chordName(now,jazz,german):'';
   const where=placeName(spot.pos,spot.beat); // no bar number: the sheet has none
   $('ed-where').textContent=(spot.no===0?'Opptakt, '+where:where[0].toUpperCase()+where.slice(1))+(spot.layer==='easy'?' · Enkel':'')+(spot.carried?' · fortsetter fra takten før':'');
@@ -5445,10 +5302,10 @@ function padDraw(){
   const keys=$('ed-keys');keys.textContent='';keys.className=otherOpen?'notes':'';
   // a name in a key, made smaller where the key is narrow
   const fitted=(b,text)=>{const w=document.createElement('span');w.className='fit';w.textContent=text;w.style.fontSize=`min(1em, calc((100cqi - 8px) / ${(text.length*.62).toFixed(2)}))`;b.textContent='';b.append(w);return b;};
-  $('ed-back').hidden=$('ed-acc').hidden=!otherOpen;$('ed-prev').hidden=$('ed-next').hidden=otherOpen;
+  $('ed-back').hidden=$('ed-acc').hidden=!otherOpen;$('ed-nc').hidden=otherOpen||bassOpen;
   if(otherOpen){
     // the black keys are named after the chosen chord, else after the key, until you choose
-    const acc=spot.acc??(rooted&&now.r>=20?1:rooted&&now.r<=12?-1:f>0?1:-1);
+    const acc=spot.acc??keptSigns()[view.song.rec.id]??(rooted&&now.r>=20?1:rooted&&now.r<=12?-1:f>0?1:-1);
     for(const b of $('ed-acc').children)b.setAttribute('aria-pressed',Number(b.dataset.acc)===acc);
     const note=(t,column,black)=>{const b=make(keys,noteName(t),()=>{
         // the ending stays; a bass note belongs to the chord that was there
@@ -5464,7 +5321,6 @@ function padDraw(){
       const c={r:near(tonic+step,f),n:notate(kind,jazz),b:null},name=chordName(c,jazz,german);
       fitted(make(keys,name,()=>put(c)),name);
     }
-    make(keys,'N.C.',()=>put({r:null,n:'N.C.',b:null}),'nc').setAttribute('aria-label','N.C., ingen akkord');
     const other=make(keys,'',()=>{spot.other=true;spot.bass=spot.more=false;padDraw();},'other');
     other.innerHTML='<svg aria-hidden="true" width="30" height="22" viewBox="0 0 30 22"><rect x="1" y="1" width="28" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.3 1V21M19.7 1V21" stroke="currentColor" stroke-width="1.6"/><path d="M7.6 1h5.4v11H7.6zM17 1h5.4v11H17z" fill="currentColor"/></svg><span>Annen tone</span>';
   }
@@ -5489,7 +5345,7 @@ function padDraw(){
   const suffix=$('ed-suffix');suffix.textContent='';
   if(moreOpen)for(const row of SUFFIX_ROWS)row.forEach((base,i)=>{
     const x=modeOf(q)==='moll'&&base in TO_MINOR?TO_MINOR[base]:base;
-    const b=make(suffix,pretty(notate(base,jazz)),()=>{spot.more=false;put({...now,n:notate(x,jazz)});});
+    const b=make(suffix,pretty(jazz?signed(notate(base,jazz)):base),()=>{spot.more=false;put({...now,n:notate(x,jazz)});});
     if(!i)b.style.gridColumnStart=1;
     on(b,x===q);
   });
@@ -5508,7 +5364,7 @@ function padDraw(){
     on(make(pair,label,()=>{if(!is)put({...now,n:notate(toMode(mode),jazz)});}),is).disabled=!rooted;
   }
   const endings=[['7','7',minor?(q==='m7'?'m':'m7'):({'7':'',sus4:'7sus4','7sus4':'sus4','m7b5':'m7b5'}[q]??'7'),['7','m7','7sus4'].includes(q)],
-    [jazz?'△7':'maj7','maj7',minor?(q==='m(maj7)'?'m':'m(maj7)'):(q==='maj7'?'':'maj7'),q==='maj7'||q==='m(maj7)'],
+    [jazz&&jazzMarks.maj==='tri'?'△7':'maj7','maj7',minor?(q==='m(maj7)'?'m':'m(maj7)'):(q==='maj7'?'':'maj7'),q==='maj7'||q==='m(maj7)'],
     ['sus4','sus4',{sus4:'','7':'7sus4','7sus4':'7'}[q]??'sus4',/sus4/.test(q)],
     ['6','6',minor?(q==='m6'?'m':'m6'):(q==='6'?'':'6'),q==='6'||q==='m6'],
     ['add9','add9',minor?(q==='madd9'?'m':'madd9'):(q==='add9'?'':'add9'),q==='add9'||q==='madd9']];
@@ -5547,7 +5403,7 @@ function beatRow(jazz,german){
     const there=chosen?spot.now:chord?.p,carried=chosen?spot.carried:chord?.carried;
     const whole=spot.beat===720||step===spot.beat?pos%step===0:pos%spot.beat===0;
     const b=document.createElement('button');b.type='button';
-    b.className=[whole?'whole':'',there?'':'empty'].join(' ').trim();
+    b.className=[whole?'whole':'',pos%eighthOf(spot.beat)?'short':'',there?'':'empty'].filter(Boolean).join(' ');
     b.setAttribute('aria-pressed',chosen);b.setAttribute('aria-label',placeName(pos,spot.beat).replace(/^./,c=>c.toUpperCase()));
     b.dataset.pos=pos;if(there&&!carried)b.dataset.drag=pos; // a chord that stands here can be dragged
     b.innerHTML='<small></small><b></b>';
@@ -5695,10 +5551,16 @@ $('fx-open').onclick=()=>{closeMenu();closePanels();showFixes();};
 $('fx-all').onclick=dropFixes;
 $('ed-list').onclick=()=>showFixes();
 $('ed-undo').onclick=takeBack;
+$('ed-nc').onclick=()=>put({r:null,n:'N.C.',b:null});
 $('ed-sound').onclick=()=>{setChordSound(!chordSound);padDraw();};
 $('ed-nobass').onclick=()=>{spot.bass=false;put({...spot.now,b:null});};
 $('ed-back').onclick=()=>{spot.other=false;spot.acc=null;padDraw();};
-for(const b of $('ed-acc').children)b.onclick=()=>{spot.acc=Number(b.dataset.acc);padDraw();};
+for(const b of $('ed-acc').children)b.onclick=()=>{
+  spot.acc=Number(b.dataset.acc);
+  // kept for the song, on the device
+  try{localStorage.setItem(SHARPS,JSON.stringify({...keptSigns(),[view.song.rec.id]:spot.acc}));}catch(e){}
+  padDraw();
+};
 $('flere-back').onclick=()=>{if(spot){spot.more=false;padDraw();}};
 $('ed-type').onsubmit=e=>{
   e.preventDefault();
@@ -6194,6 +6056,8 @@ const CHORDSOUND='noteapp-akkordlyd';
 let chordSound=false;try{chordSound=localStorage.getItem(CHORDSOUND)==='1';}catch(e){}
 const setChordSound=on=>{chordSound=on;try{localStorage.setItem(CHORDSOUND,on?'1':'0');}catch(e){}if(on)wake();};
 let chordAt=-1e9; // when a chord last sounded
+const SHARPS='noteapp-fortegn';
+const keptSigns=()=>{try{return JSON.parse(localStorage.getItem(SHARPS))||{};}catch(e){return{};}};
 const soundChord=chord=>{
   wake(!sounding()&&performance.now()-chordAt>15000);chordAt=performance.now();
   const down=pc=>pc===null?null:mod(pc-7*INSTRUMENTS[instrument],12);
@@ -6203,9 +6067,10 @@ const soundChord=chord=>{
   clockRuns().then(()=>{if(play.ctx!==ctx)strike();});
 };
 function editChart(info,chart){
+  if(view.editing)$('edit').onclick(); // one editing at a time: the correcting ends first
   closeLib();closePlayer();closePanels();closeMenu();unguide();
   writing=info;
-  Skjema.open({state:chart,hb,sound:soundChord,soundOn:()=>chordSound,setSound:setChordSound,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
+  Skjema.open({state:chart,hb,signs:jazzMarks,sound:soundChord,soundOn:()=>chordSound,setSound:setChordSound,base:info.base,untitled:untitled(info.id),onDraft:keepDraft,onFinish:finishChart,onCancel:()=>{dropDraft();endChart();if(!view.song)guide();}});
 }
 const keepDraft=chart=>{try{localStorage.setItem(DRAFT,JSON.stringify({info:{id:writing.id,orig:writing.orig,opened:writing.opened,set:writing.set,base:writing.base},chart}));}catch(e){}};
 const dropDraft=()=>{try{localStorage.removeItem(DRAFT);}catch(e){}};
